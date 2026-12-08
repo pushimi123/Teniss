@@ -1,0 +1,8 @@
+{
+  "name": "CourtTape",
+  "description": "Live Kalshi tennis prediction market terminal tracking ATP, WTA, Challenger, and team tennis odds, order books, and trade tape in real time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

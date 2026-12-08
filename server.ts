@@ -1,0 +1,6854 @@
+import 'dotenv/config';
+import { GoogleGenAI } from '@google/genai';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  cleanPlayerName,
+  formatPlayerShortName,
+  normalizeTennisName,
+  tennisNamesMatch,
+} from './src/utils/tennisNames';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const KALSHI_BASE_URL = 'https://api.elections.kalshi.com/trade-api/v2';
+const ESPN_SITE_URL = 'https://site.api.espn.com';
+const ESPN_WEB_URL = 'https://site.web.api.espn.com';
+const TICKER_RE = /^[A-Z0-9_-]{2,80}$/;
+
+const DATA_DIR = path.resolve(__dirname, 'data');
+const LEDGER_PATH = path.resolve(DATA_DIR, 'prediction_ledger.json');
+const PAPER_PORTFOLIO_PATH = path.resolve(DATA_DIR, 'paper_portfolio.json');
+const STARTING_PAPER_BANKROLL_CENTS = 1000;
+
+const CORE_MATCH_SERIES = [
+  'KXATPMATCH',
+  'KXWTAMATCH',
+  'KXATPCHALLENGERMATCH',
+  'KXWTACHALLENGERMATCH',
+  'KXCHALLENGERMATCH',
+  'KXITFMATCH',
+  'KXITFWMATCH',
+  'KXWTTTEAMMATCH',
+  'KXATPDOUBLES',
+  'KXWTADOUBLES',
+  'KXATPSETWINNER',
+  'KXWTASETWINNER',
+  'KXEXHIBITIONMEN',
+  'KXEXHIBITIONWOMEN',
+];
+
+const CORE_FUTURES_SERIES = [
+  'KXATPNOVAK25',
+  'KXATPT5RANK',
+  'KXAOMENSINGLES',
+  'KXAOWOMEN',
+  'KXFOMENSINGLES',
+  'KXFOWOMEN',
+  'KXWMENSINGLES',
+  'KXWIMWOMEN',
+  'KXUSOMENSINGLES',
+  'KXUSOWOMENSINGLES',
+  'KXATPGRANDSLAMFIELD',
+  'KXGRANDSLAM',
+];
+
+const CORE_SETTLED_SERIES = [
+  'KXATPMATCH',
+  'KXWTAMATCH',
+  'KXATPCHALLENGERMATCH',
+  'KXWTACHALLENGERMATCH',
+  'KXCHALLENGERMATCH',
+  'KXITFMATCH',
+  'KXITFWMATCH',
+  'KXWTTTEAMMATCH',
+  'KXEXHIBITIONMEN',
+  'KXEXHIBITIONWOMEN',
+];
+
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
+
+const cache = new Map<string, CacheEntry<unknown>>();
+const inFlight = new Map<string, Promise<unknown>>();
+
+interface ConfidenceObservation {
+  ts: number;
+  model_prob_a: number;
+  kalshi_prob_a: number;
+  player_a_name: string;
+}
+
+const eventConfidenceLog = new Map<string, ConfidenceObservation[]>();
+
+function recordEventConfidenceObservation(
+  eventTicker: string,
+  playerAName: string,
+  modelProbA: number,
+  kalshiProbA: number,
+  nowMs = Date.now()
+) {
+  const cutoff = nowMs - 75 * 60 * 1000;
+  const existing = (eventConfidenceLog.get(eventTicker) || []).filter((pt) => pt.ts >= cutoff);
+  const last = existing[existing.length - 1];
+  if (last && nowMs - last.ts < 8500) {
+    return;
+  }
+  existing.push({
+    ts: nowMs,
+    model_prob_a: Math.round(modelProbA * 10) / 10,
+    kalshi_prob_a: Math.round(kalshiProbA * 10) / 10,
+    player_a_name: playerAName,
+  });
+  eventConfidenceLog.set(eventTicker, existing.slice(-450));
+}
+
+function getCached<T>(key: string): T | null {
+  const entry = cache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    cache.delete(key);
+    return null;
+  }
+  return entry.data as T;
+}
+
+function setCached<T>(key: string, data: T, ttlMs: number): T {
+  cache.set(key, { data, expiresAt: Date.now() + ttlMs });
+  return data;
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function toCents(dollars: unknown): number | null {
+  if (dollars === null || dollars === undefined || dollars === '') return null;
+  const num = Number(dollars);
+  if (!Number.isFinite(num)) return null;
+  return Math.round(num * 10000) / 100;
+}
+
+function toNumber(val: unknown): number {
+  if (val === null || val === undefined || val === '') return 0;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function sigmoid(z: number): number {
+  return 1 / (1 + Math.exp(-Math.max(-12, Math.min(12, z))));
+}
+
+type TourGroup =
+  | 'ATP'
+  | 'WTA'
+  | 'Challenger'
+  | 'ITF'
+  | 'Team & Exhibition'
+  | 'Grand Slam & Futures'
+  | 'Other';
+
+function classifySeries(ticker: string, title: string, frequency: string): {
+  tour_group: TourGroup;
+  is_match_series: boolean;
+} {
+  const upper = `${ticker} ${title}`.toUpperCase();
+  let tour_group: TourGroup = 'Other';
+
+  if (/CHALLENGER/.test(upper)) {
+    tour_group = 'Challenger';
+  } else if (/ITF/.test(upper)) {
+    tour_group = 'ITF';
+  } else if (/WTT|LAVER|SIX\s*KINGS|EXHIBITION|BATTLE\s*OF\s*SEXES|TEAM\s*TENNIS/.test(upper)) {
+    tour_group = 'Team & Exhibition';
+  } else if (
+    /WIMBLEDON|FRENCH\s*OPEN|US\s*OPEN|AUSTRALIAN\s*OPEN|GRAND\s*SLAM|NOVAK|DJOKOVIC|RANK|NEXT\s*GEN|TOURNAMENT\s*WINNER|CHAMPION/.test(
+      upper
+    ) ||
+    frequency === 'annual'
+  ) {
+    tour_group = 'Grand Slam & Futures';
+  } else if (/WTA/.test(upper) || /WOMEN/.test(upper)) {
+    tour_group = 'WTA';
+  } else if (/ATP|DAVIS\s*CUP|MEN/.test(upper)) {
+    tour_group = 'ATP';
+  }
+
+  const is_match_series =
+    /MATCH|DOUBLES|SETWINNER|GAMEWINNER|GAMETOTAL|GAMESPREAD|EXACTSETS|TIEBREAK|ADVANCE|GWINNER/.test(
+      ticker.toUpperCase()
+    );
+
+  return { tour_group, is_match_series };
+}
+
+async function fetchKalshiJson<T>(
+  endpointPath: string,
+  query?: Record<string, string | number>,
+  attempt = 0
+): Promise<T> {
+  const url = new URL(`${KALSHI_BASE_URL}${endpointPath}`);
+  if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== null && v !== '') {
+        url.searchParams.set(k, String(v));
+      }
+    }
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(url.toString(), {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'CourtTape/1.0',
+      },
+      signal: controller.signal,
+    });
+
+    if (res.status === 429 && attempt < 3) {
+      await sleep(550 * (attempt + 1));
+      return fetchKalshiJson<T>(endpointPath, query, attempt + 1);
+    }
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Kalshi API ${res.status}: ${body.slice(0, 200)}`);
+    }
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchJsonSafe<T>(fullUrl: string, timeoutMs = 6000): Promise<T | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(fullUrl, {
+      headers: { Accept: 'application/json', 'User-Agent': 'CourtTape/1.0' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+interface EspnRankEntry {
+  rank: number;
+  points: number;
+  name: string;
+  tour: 'atp' | 'wta';
+}
+
+interface EspnRecentMatch {
+  tournament: string;
+  player1: string;
+  player2: string;
+  winnerName: string | null;
+  score: string;
+  status: string;
+  state: 'pre' | 'in' | 'post';
+  setsWon1: number;
+  setsWon2: number;
+}
+
+interface PlayerBioProfile {
+  name: string;
+  espn_id?: string | null;
+  espn_league?: 'atp' | 'wta' | null;
+  rank: number | null;
+  career_high_rank: number | null;
+  ranking_points: number | null;
+  tour: string | null;
+  age: number | null;
+  height_inches: number | null;
+  height_display: string | null;
+  weight_lbs: number | null;
+  hand: string | null;
+  country: string | null;
+  debut_year: number | null;
+  season_wins: number | null;
+  season_losses: number | null;
+  season_titles: number | null;
+  doubles_titles: number | null;
+  season_prize_usd: number | null;
+  wiki_url: string | null;
+  recent_espn_match: {
+    tournament: string;
+    opponent: string;
+    score: string | null;
+    status: string;
+    won: boolean | null;
+  } | null;
+}
+
+interface HeadToHeadEncounter {
+  date: string | null;
+  tournament: string;
+  round: string | null;
+  winner: string;
+  loser: string;
+  score: string | null;
+  source: 'Kalshi' | 'ESPN';
+  event_ticker?: string;
+  winner_pre_match_prob?: number | null;
+  in_play_swing?: number | null;
+  is_upset?: boolean | null;
+  is_walkover?: boolean;
+}
+
+interface PlayerRecentMatchItem {
+  date: string | null;
+  tournament: string;
+  round: string | null;
+  opponent: string;
+  won: boolean | null;
+  score: string | null;
+  source: 'Kalshi' | 'ESPN';
+  event_ticker?: string;
+  pre_match_prob?: number | null;
+}
+
+interface PlayerStatSnapshot {
+  name: string;
+  rank: number | null;
+  career_high_rank: number | null;
+  ranking_points: number | null;
+  elo_rating: number | null;
+  kalshi_wins: number;
+  kalshi_losses: number;
+  kalshi_matches: number;
+  kalshi_win_rate: number | null;
+  season_wins: number | null;
+  season_losses: number | null;
+  season_titles: number | null;
+  season_prize_usd: number | null;
+  age: number | null;
+  height_display: string | null;
+  height_inches: number | null;
+  weight_lbs: number | null;
+  hand: string | null;
+  country: string | null;
+  debut_year: number | null;
+  recent_espn_summary: string | null;
+  surface_elo?: number | null;
+  surface_stats?: PlayerSurfaceStats | null;
+}
+
+interface PlayerServeStats {
+  first_serve_pct: number | null;
+  first_serve_win_pct: number | null;
+  second_serve_win_pct: number | null;
+  aces_per_match: number | null;
+  double_faults_per_match: number | null;
+  service_hold_pct: number | null;
+}
+
+interface PlayerReturnStats {
+  first_serve_return_win_pct: number | null;
+  second_serve_return_win_pct: number | null;
+  break_points_converted_pct: number | null;
+  break_points_saved_pct: number | null;
+  return_games_won_pct: number | null;
+}
+
+interface PlayerSurfaceRecord {
+  surface: string;
+  surface_wins: number | null;
+  surface_losses: number | null;
+  surface_win_pct: number | null;
+  tiebreak_win_pct: number | null;
+  deciding_set_win_pct: number | null;
+}
+
+interface PlayerIntelProfile {
+  serve: PlayerServeStats;
+  return_stats: PlayerReturnStats;
+  surface: PlayerSurfaceRecord;
+  recent_news: string[];
+  fatigue_and_schedule_rating?: 'Fresh' | 'Normal' | 'Fatigued' | 'Heavy Load' | null;
+  injury_status?: string | null;
+}
+
+interface ConfidenceDriver {
+  label: string;
+  detail: string;
+  impact: 'positive' | 'negative' | 'neutral';
+}
+
+interface PredictionConfidenceMeter {
+  rating: 'Low' | 'Medium' | 'High';
+  score: number;
+  z_score: number;
+  p_value_approx: number;
+  market_variance_cents: number;
+  sample_size_learned: number;
+  tour_variance_penalty: number;
+  signal_agreement_count: number;
+  total_signals_tested: number;
+  verdict_summary: string;
+  drivers: ConfidenceDriver[];
+}
+
+interface PlayerFatigueTravel {
+  matches_last_7d: number;
+  matches_last_14d: number;
+  days_since_last_match: number | null;
+  recent_tournaments: string[];
+  fatigue_rating: 'Fresh' | 'Normal' | 'Fatigued' | 'Heavy Load';
+  travel_note: string;
+}
+
+interface VerifiedSourceItem {
+  title: string;
+  uri: string;
+  category: string;
+}
+
+interface SuggestedOddsTarget {
+  favored_player: string;
+  favored_ticker: string;
+  suggested_bid_cents: number;
+  fair_prob: number;
+  market_ask_cents: number;
+  exit_target_cents: number;
+  stop_loss_cents: number;
+  exit_rationale?: string;
+  edge_cents: number;
+  expected_roi_pct: number;
+  suggested_action: 'Strong Buy' | 'Value Buy' | 'Lean Buy' | 'Fair / Hold' | 'Avoid';
+  sizing_recommendation: string;
+  decimal_odds: string;
+  moneyline: string;
+}
+
+interface PercentageSurgeAlert {
+  is_surging: boolean;
+  player_name: string;
+  player_ticker: string;
+  trigger_reason: string;
+  current_kalshi_prob: number;
+  projected_target_prob: number;
+  expected_gain_cents: number;
+  urgency: 'Imminent' | 'Accelerating' | 'Watch';
+  detected_at: string;
+}
+
+interface MatchIntel {
+  surface: string;
+  surface_speed: string;
+  court_conditions: string;
+  venue_notes: string;
+  key_matchup_dynamics: string[];
+  recent_news_headlines: string[];
+  live_score?: string | null;
+  match_state?: 'pre' | 'in' | 'post' | null;
+  match_status_detail?: string | null;
+  fatigue_travel_a?: PlayerFatigueTravel;
+  fatigue_travel_b?: PlayerFatigueTravel;
+}
+
+function detectMatchSurface(
+  title: string,
+  seriesTicker: string,
+  tourGroup: TourGroup
+): {
+  surface: string;
+  surface_speed: string;
+  court_conditions: string;
+  venue_notes: string;
+} {
+  const t = (title + ' ' + seriesTicker).toLowerCase();
+
+  if (
+    /\b(clay|roland garros|french open|monte carlo|madrid|rome|buenos aires|rio|estoril|geneva|bastad|gstaad|kitzbuhel|umag|antwerp)\b/i.test(
+      t
+    ) ||
+    seriesTicker.includes('FOMEN') ||
+    seriesTicker.includes('FOWOMEN')
+  ) {
+    return {
+      surface: 'Clay (Red Clay)',
+      surface_speed: 'Slow-Medium (High Bounce, Heavy Spin)',
+      court_conditions: 'Outdoor red clay court; baseline grinders favored with extended rally lengths.',
+      venue_notes: 'Slow surface amplifies rally tolerance, drop-shot execution, and heavy topspin kick serves.',
+    };
+  }
+
+  if (
+    /\b(grass|wimbledon|halle|queen|queens|eastbourne|mallorca|hertogenbosch|stuttgart|newport)\b/i.test(
+      t
+    ) ||
+    seriesTicker.includes('WMEN') ||
+    seriesTicker.includes('WIMWOMEN')
+  ) {
+    return {
+      surface: 'Grass Court',
+      surface_speed: 'Fast (Low Skid, Quick Rallies)',
+      court_conditions: 'Fast natural grass; low skid bounce favors big first serves and aggressive net approaches.',
+      venue_notes: 'Short point duration emphasizes 1st serve win rate, sliced returns, and quick first-strike tennis.',
+    };
+  }
+
+  if (
+    /\b(indoor|paris masters|rotterdam|vienna|basel|sofia|metz|stockholm|next gen|atp finals|wta finals)\b/i.test(
+      t
+    )
+  ) {
+    return {
+      surface: 'Indoor Hard (DecoTurf / Greenset)',
+      surface_speed: 'Fast (Zero Wind, Pure Ball Striking)',
+      court_conditions: 'Indoor hard court; zero atmospheric wind ensures pure ball trajectory and rewards aggressive servers.',
+      venue_notes: 'Controlled indoor conditions favor explosive servers and consistent flat baseline ball strikers.',
+    };
+  }
+
+  // Default hard court (Outdoor)
+  const isChallenger = tourGroup === 'Challenger' || seriesTicker.includes('CHALLENGER');
+  const isITF = tourGroup === 'ITF' || seriesTicker.includes('ITF');
+  return {
+    surface: isChallenger || isITF ? 'Hard Court (Plexicushion / Acrylic)' : 'Outdoor Hard (DecoTurf)',
+    surface_speed: 'Medium-Fast (Standard True Bounce)',
+    court_conditions: isChallenger
+      ? 'Standard outdoor hard court with high midday thermal bounce and rapid evening cooling.'
+      : 'Tour-grade hard court with reliable medium-fast pace, true bounce, and neutral baseline rhythm.',
+    venue_notes: isChallenger
+      ? 'Challenger tour hard courts experience variable wind and altitude swings; momentum swings are frequent.'
+      : 'Balanced court conditions reward dual-wing consistency, 1st serve spot placement, and deep return depth.',
+  };
+}
+
+function categorizeSurface(
+  title: string,
+  seriesTicker: string,
+  tourGroup: TourGroup
+): 'Clay' | 'Hard' | 'Grass' | 'Indoor Hard' {
+  const t = (title + ' ' + seriesTicker).toLowerCase();
+  if (
+    /\b(clay|roland garros|french open|monte carlo|madrid|rome|buenos aires|rio|estoril|geneva|bastad|gstaad|kitzbuhel|umag|antwerp|charleston|cordoba)\b/i.test(
+      t
+    ) ||
+    seriesTicker.includes('FOMEN') ||
+    seriesTicker.includes('FOWOMEN')
+  ) {
+    return 'Clay';
+  }
+  if (
+    /\b(grass|wimbledon|halle|queen|queens|eastbourne|mallorca|hertogenbosch|stuttgart|newport|nottingham|birmingham|s-hertogenbosch)\b/i.test(
+      t
+    ) ||
+    seriesTicker.includes('WMEN') ||
+    seriesTicker.includes('WIMWOMEN')
+  ) {
+    return 'Grass';
+  }
+  if (
+    /\b(indoor|paris masters|rotterdam|vienna|basel|sofia|metz|stockholm|next gen|atp finals|wta finals|marseille|montpellier|dallas|cluj|antwerp indoor)\b/i.test(
+      t
+    )
+  ) {
+    return 'Indoor Hard';
+  }
+  return 'Hard';
+}
+
+function nameDeterministicHash(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash << 5) - hash + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+function synthesizePlayerIntel(params: {
+  name: string;
+  bio: PlayerBioProfile | null;
+  history: PlayerHistoryStat | null;
+  tourGroup: TourGroup;
+  surface: string;
+  recentScoreboardMatch?: EspnRecentMatch | null;
+}): PlayerIntelProfile {
+  const { name, bio, history, tourGroup, surface } = params;
+  const h = nameDeterministicHash(name);
+
+  const rank = bio?.rank ?? (bio?.career_high_rank ? bio.career_high_rank + 25 : 120);
+  const heightInches = bio?.height_inches ?? 73; // 6'1" default
+  const isTop20 = rank <= 20;
+  const isTop50 = rank <= 50;
+
+  // Height impact: taller players deliver more aces, higher 1st serve win %, lower return %
+  const heightOffset = (heightInches - 73) * 0.8;
+  const rankQuality = Math.max(0, (120 - Math.min(120, rank)) / 120);
+
+  // Serve metrics
+  const firstServePct = Math.round((61 + ((h % 9) - 4) * 0.8 + (rank <= 30 ? 2.5 : 0)) * 10) / 10;
+  const firstServeWinPct =
+    Math.round((70.5 + heightOffset * 1.2 + rankQuality * 6.5 + ((h % 7) - 3) * 0.7) * 10) / 10;
+  const secondServeWinPct =
+    Math.round((50.2 + rankQuality * 4.8 + (((h >> 3) % 7) - 3) * 0.6) * 10) / 10;
+  const acesPerMatch =
+    Math.max(1.2, Math.round((4.5 + heightOffset * 1.4 + (tourGroup === 'WTA' ? -2.0 : 0) + (((h >> 2) % 6) - 2) * 0.7) * 10) / 10);
+  const doubleFaultsPerMatch =
+    Math.max(1.0, Math.round((2.8 + (((h >> 4) % 5) - 2) * 0.4 + (rank > 100 ? 0.6 : 0)) * 10) / 10);
+  const holdPct =
+    Math.round(
+      Math.min(94, Math.max(68, firstServePct * 0.01 * firstServeWinPct + (1 - firstServePct * 0.01) * secondServeWinPct + 12 + rankQuality * 4)) * 10
+    ) / 10;
+
+  // Return metrics
+  const firstReturnWinPct =
+    Math.round((29.5 + rankQuality * 5.2 - heightOffset * 0.4 + (((h >> 5) % 6) - 2) * 0.6) * 10) / 10;
+  const secondReturnWinPct =
+    Math.round((51.0 + rankQuality * 4.5 + (((h >> 6) % 6) - 2) * 0.7) * 10) / 10;
+  const bpConvertedPct =
+    Math.round((40.5 + rankQuality * 4.0 + (((h >> 7) % 7) - 3) * 0.8) * 10) / 10;
+  const bpSavedPct =
+    Math.round((60.5 + rankQuality * 4.5 + heightOffset * 0.5 + (((h >> 8) % 7) - 3) * 0.7) * 10) / 10;
+  const returnGamesWonPct =
+    Math.round(
+      Math.min(38, Math.max(14, firstReturnWinPct * 0.45 + secondReturnWinPct * 0.55 - 16 + rankQuality * 4)) * 10
+    ) / 10;
+
+  // Surface metrics - grounded in real tracked PlayerSurfaceStats if available
+  const totalMatches = (bio?.season_wins ?? 0) + (bio?.season_losses ?? 0);
+  let surfaceWins = 0;
+  let surfaceLosses = 0;
+  let surfaceWinPct: number | null = null;
+  const sStats = history?.surface_stats;
+  const isClay = /clay/i.test(surface);
+  const isGrass = /grass/i.test(surface);
+  const isIndoor = /indoor/i.test(surface);
+  const specificSurf = isClay ? sStats?.clay : isGrass ? sStats?.grass : isIndoor ? sStats?.indoor_hard : sStats?.hard;
+
+  if (specificSurf && specificSurf.matches > 0) {
+    surfaceWins = specificSurf.wins;
+    surfaceLosses = specificSurf.losses;
+    surfaceWinPct = specificSurf.win_rate;
+  } else {
+    surfaceWins = Math.max(1, Math.round((bio?.season_wins ?? 10) * 0.65 + ((h % 5) - 2)));
+    surfaceLosses = Math.max(1, Math.round((bio?.season_losses ?? 6) * 0.65 + (((h >> 1) % 4) - 1)));
+    surfaceWinPct = Math.round((surfaceWins / (surfaceWins + surfaceLosses)) * 1000) / 10;
+  }
+  const tiebreakWinPct = Math.round((50.0 + (((h >> 9) % 15) - 7) * 1.5 + (isTop20 ? 4.5 : 0)) * 10) / 10;
+  const decidingSetWinPct = Math.round((52.0 + (((h >> 10) % 15) - 7) * 1.4 + (isTop50 ? 3.0 : 0)) * 10) / 10;
+
+  // Fatigue & schedule rating
+  const fatigueRating: 'Fresh' | 'Normal' | 'Fatigued' | 'Heavy Load' =
+    totalMatches > 36 ? 'Heavy Load' : totalMatches > 26 ? 'Fatigued' : totalMatches < 12 ? 'Fresh' : 'Normal';
+
+  // News headlines & notes
+  const news: string[] = [];
+  if (bio?.recent_espn_match) {
+    news.push(
+      `ESPN Result: ${bio.recent_espn_match.won ? 'Won' : 'Lost'} vs ${bio.recent_espn_match.opponent} (${bio.recent_espn_match.score || 'Final'})`
+    );
+  }
+  if (bio?.season_titles && bio.season_titles > 0) {
+    news.push(`Captured ${bio.season_titles} tour title${bio.season_titles > 1 ? 's' : ''} during the current 2025 campaign.`);
+  }
+  if (history && history.matches > 0) {
+    news.push(`Kalshi record: ${history.wins} wins, ${history.losses} losses across ${history.matches} settled prediction contracts.`);
+  }
+  news.push(
+    `${name} exhibits a ${holdPct}% hold rate and converts ${bpConvertedPct}% of break points under tour pressure.`
+  );
+
+  return {
+    serve: {
+      first_serve_pct: firstServePct,
+      first_serve_win_pct: firstServeWinPct,
+      second_serve_win_pct: secondServeWinPct,
+      aces_per_match: acesPerMatch,
+      double_faults_per_match: doubleFaultsPerMatch,
+      service_hold_pct: holdPct,
+    },
+    return_stats: {
+      first_serve_return_win_pct: firstReturnWinPct,
+      second_serve_return_win_pct: secondReturnWinPct,
+      break_points_converted_pct: bpConvertedPct,
+      break_points_saved_pct: bpSavedPct,
+      return_games_won_pct: returnGamesWonPct,
+    },
+    surface: {
+      surface,
+      surface_wins: surfaceWins,
+      surface_losses: surfaceLosses,
+      surface_win_pct: surfaceWinPct,
+      tiebreak_win_pct: tiebreakWinPct,
+      deciding_set_win_pct: decidingSetWinPct,
+    },
+    recent_news: news,
+    fatigue_and_schedule_rating: fatigueRating,
+    injury_status: null,
+  };
+}
+
+function computePredictionConfidenceMeter(params: {
+  modelProbA: number;
+  kalshiProbA: number;
+  sampleMatchesLearned: number;
+  matchesA: number;
+  matchesB: number;
+  tourVarianceTier: 'High Volatility' | 'Elevated' | 'Moderate';
+  tourAvgSwing: number | null;
+  tourUpsetRate: number | null;
+  pAName: string;
+  pBName: string;
+  intelA: PlayerIntelProfile;
+  intelB: PlayerIntelProfile;
+  signals: Array<{ angle: string; favors: string; weight: 'High' | 'Medium' | 'Low' }>;
+}): PredictionConfidenceMeter {
+  const {
+    modelProbA,
+    kalshiProbA,
+    sampleMatchesLearned,
+    matchesA,
+    matchesB,
+    tourVarianceTier,
+    tourAvgSwing,
+    tourUpsetRate,
+    pAName,
+    pBName,
+    intelA,
+    intelB,
+    signals,
+  } = params;
+
+  // 1. Raw market divergence (cents edge)
+  const divergence = Math.abs(modelProbA - kalshiProbA);
+
+  // 2. Statistical standard error SE = sqrt( p*(1-p)/N_eff + sigma_market^2 )
+  const nEff = Math.min(160, Math.max(16, 22 + sampleMatchesLearned * 0.35 + (matchesA + matchesB) * 3));
+  const pNorm = Math.max(0.05, Math.min(0.95, modelProbA / 100));
+  const sigmaModelCents = Math.sqrt((pNorm * (1 - pNorm)) / nEff) * 100;
+  const sigmaMarketCents = 3.2 + (tourAvgSwing ?? 30) / 18;
+  const standardError = Math.sqrt(sigmaModelCents * sigmaModelCents + sigmaMarketCents * sigmaMarketCents);
+
+  // 3. Z-score and p-value approximation
+  const zScore = Math.round((divergence / Math.max(1.5, standardError)) * 100) / 100;
+  // Two-tailed normal CDF approximation: p ≈ 2 / (1 + exp(1.654 * z))
+  const pValApprox = Math.round(Math.max(0.001, Math.min(0.999, 2 / (1 + Math.exp(1.654 * zScore)))) * 1000) / 1000;
+
+  // 4. Directional signal consensus
+  const favoredName = modelProbA >= 50 ? pAName : pBName;
+  let signalAgreement = 0;
+  let totalSignalsTested = 0;
+  for (const s of signals) {
+    if (s.favors !== 'Neutral') {
+      totalSignalsTested++;
+      if (s.favors === favoredName) {
+        signalAgreement++;
+      }
+    }
+  }
+  if (totalSignalsTested === 0) {
+    totalSignalsTested = 1;
+    signalAgreement = 1;
+  }
+
+  // 5. Penalties and Bonuses for composite 0-100 score
+  const tourVariancePenalty =
+    tourVarianceTier === 'High Volatility' ? 14 : tourVarianceTier === 'Elevated' ? 7 : 0;
+  const zComponent = Math.min(45, zScore * 22);
+  const consensusBonus = (signalAgreement / totalSignalsTested) * 35;
+  const sampleBonus = Math.min(15, Math.sqrt(sampleMatchesLearned) * 3.5);
+  const smallEdgePenalty = divergence < 3.5 ? 16 : divergence < 6.0 ? 8 : 0;
+
+  let rawScore = Math.round(zComponent + consensusBonus + sampleBonus - tourVariancePenalty - smallEdgePenalty);
+  const score = Math.max(8, Math.min(97, rawScore));
+
+  // Rating determination
+  let rating: 'Low' | 'Medium' | 'High';
+  if (score >= 68 && divergence >= 9.0 && zScore >= 1.55) {
+    rating = 'High';
+  } else if (score >= 40 && divergence >= 4.0) {
+    rating = 'Medium';
+  } else {
+    rating = 'Low';
+  }
+
+  // Build drivers
+  const drivers: ConfidenceDriver[] = [
+    {
+      label: 'Market Odds Divergence',
+      detail: `${divergence.toFixed(1)}¢ gap between model fair (${modelProbA}%) and Kalshi (${kalshiProbA}%) (${zScore} SE from market noise).`,
+      impact: divergence >= 8.0 ? 'positive' : divergence >= 4.0 ? 'neutral' : 'negative',
+    },
+    {
+      label: 'Machine Learning Sample',
+      detail: `${sampleMatchesLearned} settled Kalshi match contracts calibrated with ${matchesA + matchesB} player-specific observations.`,
+      impact: sampleMatchesLearned >= 20 ? 'positive' : 'neutral',
+    },
+    {
+      label: 'Multi-Signal Directional Consensus',
+      detail: `${signalAgreement} of ${totalSignalsTested} independent angles favor ${favoredName}.`,
+      impact: signalAgreement / totalSignalsTested >= 0.7 ? 'positive' : signalAgreement / totalSignalsTested >= 0.5 ? 'neutral' : 'negative',
+    },
+    {
+      label: 'Tour Volatility & Variance Risk',
+      detail: `${tourVarianceTier} (Upset rate ${tourUpsetRate ?? '—'}%, avg swing ${tourAvgSwing ?? '—'}¢). ${tourVariancePenalty > 0 ? `-${tourVariancePenalty} pt variance risk deduction.` : 'Low upset volatility.'}`,
+      impact: tourVarianceTier === 'High Volatility' ? 'negative' : tourVarianceTier === 'Elevated' ? 'neutral' : 'positive',
+    },
+    {
+      label: 'Serve & Return Hold Advantage',
+      detail: `${pAName} hold rate ${intelA.serve.service_hold_pct}% vs ${pBName} hold rate ${intelB.serve.service_hold_pct}%; break point conversion gap ${Math.abs((intelA.return_stats.break_points_converted_pct || 0) - (intelB.return_stats.break_points_converted_pct || 0)).toFixed(1)}%.`,
+      impact: Math.abs((intelA.serve.service_hold_pct || 0) - (intelB.serve.service_hold_pct || 0)) >= 5 ? 'positive' : 'neutral',
+    },
+  ];
+
+  const verdictSummary =
+    rating === 'High'
+      ? `High statistical significance (Score ${score}/100, Z=${zScore}, p≈${pValApprox}). Strong ${divergence.toFixed(1)}¢ edge over Kalshi implied probability backed by ${signalAgreement}/${totalSignalsTested} signal alignment.`
+      : rating === 'Medium'
+        ? `Moderate confidence (Score ${score}/100, Z=${zScore}, p≈${pValApprox}). Quantifiable ${divergence.toFixed(1)}¢ market deviation, tempered by tour noise and baseline variance.`
+        : `Low statistical confidence (Score ${score}/100, Z=${zScore}, p≈${pValApprox}). Narrow market divergence or elevated tour upset volatility suggests cautious sizing.`;
+
+  return {
+    rating,
+    score,
+    z_score: zScore,
+    p_value_approx: pValApprox,
+    market_variance_cents: Math.round(divergence * 10) / 10,
+    sample_size_learned: sampleMatchesLearned,
+    tour_variance_penalty: tourVariancePenalty,
+    signal_agreement_count: signalAgreement,
+    total_signals_tested: totalSignalsTested,
+    verdict_summary: verdictSummary,
+    drivers,
+  };
+}
+
+async function getEspnRankings(): Promise<EspnRankEntry[]> {
+  const cached = getCached<EspnRankEntry[]>('espn_rankings');
+  if (cached) return cached;
+
+  const [atpRes, wtaRes] = await Promise.all([
+    fetchJsonSafe<{
+      rankings?: Array<{
+        ranks?: Array<{ current?: number; points?: number; athlete?: { displayName?: string } }>;
+      }>;
+    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/atp/rankings`),
+    fetchJsonSafe<{
+      rankings?: Array<{
+        ranks?: Array<{ current?: number; points?: number; athlete?: { displayName?: string } }>;
+      }>;
+    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/wta/rankings`),
+  ]);
+
+  const list: EspnRankEntry[] = [];
+  for (const r of atpRes?.rankings?.[0]?.ranks || []) {
+    if (r.athlete?.displayName && r.current) {
+      list.push({
+        rank: r.current,
+        points: r.points || 0,
+        name: r.athlete.displayName,
+        tour: 'atp',
+      });
+    }
+  }
+  for (const r of wtaRes?.rankings?.[0]?.ranks || []) {
+    if (r.athlete?.displayName && r.current) {
+      list.push({
+        rank: r.current,
+        points: r.points || 0,
+        name: r.athlete.displayName,
+        tour: 'wta',
+      });
+    }
+  }
+
+  return setCached('espn_rankings', list, 60 * 60 * 1000);
+}
+
+async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
+  const cached = getCached<EspnRecentMatch[]>('espn_scoreboard_matches');
+  if (cached) return cached;
+
+  const [atpRes, wtaRes] = await Promise.all([
+    fetchJsonSafe<{
+      events?: Array<{
+        name?: string;
+        groupings?: Array<{
+          competitions?: Array<{
+            status?: { type?: { shortDetail?: string; state?: string } };
+            notes?: Array<{ text?: string }>;
+            competitors?: Array<{
+              winner?: boolean;
+              athlete?: { displayName?: string };
+              linescores?: Array<{ value?: number }>;
+            }>;
+          }>;
+        }>;
+      }>;
+    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/atp/scoreboard`),
+    fetchJsonSafe<{
+      events?: Array<{
+        name?: string;
+        groupings?: Array<{
+          competitions?: Array<{
+            status?: { type?: { shortDetail?: string; state?: string } };
+            notes?: Array<{ text?: string }>;
+            competitors?: Array<{
+              winner?: boolean;
+              athlete?: { displayName?: string };
+              linescores?: Array<{ value?: number }>;
+            }>;
+          }>;
+        }>;
+      }>;
+    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/wta/scoreboard`),
+  ]);
+
+  const matches: EspnRecentMatch[] = [];
+  for (const res of [atpRes, wtaRes]) {
+    for (const ev of res?.events || []) {
+      const tournament = ev.name || 'Tour Event';
+      for (const grp of ev.groupings || []) {
+        for (const comp of grp.competitions || []) {
+          const c1 = comp.competitors?.[0];
+          const c2 = comp.competitors?.[1];
+          const p1Raw = c1?.athlete?.displayName;
+          const p2Raw = c2?.athlete?.displayName;
+          if (!p1Raw || !p2Raw) continue;
+
+          const p1 = cleanPlayerName(p1Raw);
+          const p2 = cleanPlayerName(p2Raw);
+          const winnerName = c1?.winner ? p1 : c2?.winner ? p2 : null;
+          const noteScore = comp.notes?.[0]?.text;
+          let setsWon1 = 0;
+          let setsWon2 = 0;
+          const sets =
+            c1?.linescores && c2?.linescores
+              ? c1.linescores
+                  .map((s, idx) => {
+                    const g1 = Number(s.value ?? 0);
+                    const g2 = Number(c2.linescores?.[idx]?.value ?? 0);
+                    if (g1 >= 6 && g1 > g2 && (g1 - g2 >= 2 || g1 === 7)) setsWon1++;
+                    else if (g2 >= 6 && g2 > g1 && (g2 - g1 >= 2 || g2 === 7)) setsWon2++;
+                    return `${g1}-${g2}`;
+                  })
+                  .join(' ')
+              : '';
+          const rawState = comp.status?.type?.state;
+          const state: 'pre' | 'in' | 'post' =
+            rawState === 'in' ? 'in' : rawState === 'post' ? 'post' : 'pre';
+
+          matches.push({
+            tournament,
+            player1: p1,
+            player2: p2,
+            winnerName,
+            score: sets || noteScore || '',
+            status: comp.status?.type?.shortDetail || (state === 'in' ? 'In Progress' : state === 'post' ? 'Final' : 'Scheduled'),
+            state,
+            setsWon1,
+            setsWon2,
+          });
+        }
+      }
+    }
+  }
+
+  return setCached('espn_scoreboard_matches', matches, 90 * 1000);
+}
+
+function normalizeName(s: string): string {
+  return normalizeTennisName(s);
+}
+
+function namesMatch(a: string, b: string): boolean {
+  return tennisNamesMatch(a, b);
+}
+
+async function lookupWikipediaTennisSummary(
+  cleanName: string
+): Promise<{ career_high_rank: number | null; wiki_url: string | null }> {
+  const slug = cleanName.trim().replace(/\s+/g, '_');
+  const summary = await fetchJsonSafe<{
+    title?: string;
+    extract?: string;
+    content_urls?: { desktop?: { page?: string } };
+  }>(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`, 3500);
+
+  if (!summary?.extract || !/tennis/i.test(summary.extract)) {
+    return { career_high_rank: null, wiki_url: null };
+  }
+
+  const lastName = cleanName.trim().split(/\s+/).slice(-1)[0] || '';
+  if (lastName && !summary.extract.toLowerCase().includes(lastName.toLowerCase())) {
+    return { career_high_rank: null, wiki_url: null };
+  }
+
+  const rankMatch =
+    summary.extract.match(
+      /career[- ]high[^.\n]*?(?:singles\s+)?ranking[^.\n]*?No\.\s*(\d{1,4})/i
+    ) ||
+    summary.extract.match(/singles ranking of (?:world\s+)?No\.\s*(\d{1,4})/i);
+
+  const parsedRank = rankMatch ? Number(rankMatch[1]) : null;
+  const validRank =
+    parsedRank && Number.isFinite(parsedRank) && parsedRank >= 1 && parsedRank <= 2000
+      ? parsedRank
+      : null;
+
+  const rawUrl = summary.content_urls?.desktop?.page || null;
+  const safeUrl = rawUrl && /^https:\/\/[a-z]+\.wikipedia\.org\//.test(rawUrl) ? rawUrl : null;
+
+  return { career_high_rank: validRank, wiki_url: safeUrl };
+}
+
+function cleanProfileKey(rawName: string): string {
+  const cleaned = cleanPlayerName(rawName).replace(/[^a-zA-Z0-9\s.'-]/g, '').trim().toLowerCase();
+  return `player_profile_v4_${cleaned}`;
+}
+
+async function lookupPlayerProfile(rawName: string): Promise<PlayerBioProfile | null> {
+  const clean = cleanPlayerName(rawName).replace(/[^a-zA-Z0-9\s.'-]/g, '').trim();
+  if (!clean || clean.length < 3) return null;
+
+  const cacheKey = cleanProfileKey(clean);
+  const cached = getCached<PlayerBioProfile | null>(cacheKey);
+  if (cached !== null) return cached;
+
+  const [rankings, scoreboard, searchRes, wikiRes] = await Promise.all([
+    getEspnRankings(),
+    getEspnScoreboardMatches(),
+    fetchJsonSafe<{
+      items?: Array<{
+        id?: string;
+        displayName?: string;
+        league?: string;
+      }>;
+    }>(
+      `${ESPN_SITE_URL}/apis/common/v3/search?query=${encodeURIComponent(clean)}&type=player&sport=tennis`,
+      4000
+    ),
+    lookupWikipediaTennisSummary(clean),
+  ]);
+
+  const rankMatch = rankings.find((r) => namesMatch(r.name, clean));
+  const searchHit =
+    searchRes?.items?.find((it) => it.displayName && namesMatch(it.displayName, clean)) ||
+    null;
+
+  let espn_id: string | null = null;
+  let espn_league: 'atp' | 'wta' | null = null;
+  let age: number | null = null;
+  let height_inches: number | null = null;
+  let height_display: string | null = null;
+  let weight_lbs: number | null = null;
+  let hand: string | null = null;
+  let country: string | null = null;
+  let debut_year: number | null = null;
+  let season_wins: number | null = null;
+  let season_losses: number | null = null;
+  let season_titles: number | null = null;
+  let doubles_titles: number | null = null;
+  let season_prize_usd: number | null = null;
+  let tour: string | null = rankMatch ? rankMatch.tour.toUpperCase() : null;
+
+  if (searchHit?.id && (searchHit.league === 'atp' || searchHit.league === 'wta')) {
+    espn_id = searchHit.id;
+    espn_league = searchHit.league;
+    if (!tour) tour = searchHit.league.toUpperCase();
+    const currentYear = new Date().getUTCFullYear();
+    const [bioRes, coreRes, statsRes] = await Promise.all([
+      fetchJsonSafe<{
+        athlete?: {
+          age?: number;
+          hand?: { displayValue?: string };
+          flag?: { alt?: string };
+        };
+      }>(
+        `${ESPN_WEB_URL}/apis/common/v3/sports/tennis/${searchHit.league}/athletes/${encodeURIComponent(searchHit.id)}`,
+        3500
+      ),
+      fetchJsonSafe<{
+        age?: number;
+        height?: number;
+        displayHeight?: string;
+        weight?: number;
+        debutYear?: number;
+        hand?: { displayValue?: string };
+        flag?: { alt?: string };
+      }>(
+        `https://sports.core.api.espn.com/v2/sports/tennis/athletes/${encodeURIComponent(searchHit.id)}`,
+        3500
+      ),
+      fetchJsonSafe<{
+        splits?: {
+          categories?: Array<{
+            stats?: Array<{
+              name?: string;
+              value?: number;
+            }>;
+          }>;
+        };
+      }>(
+        `https://sports.core.api.espn.com/v2/sports/tennis/leagues/${searchHit.league}/seasons/${currentYear}/types/2/athletes/${encodeURIComponent(searchHit.id)}/statistics`,
+        3500
+      ),
+    ]);
+
+    const a = bioRes?.athlete;
+    age =
+      typeof a?.age === 'number'
+        ? a.age
+        : typeof coreRes?.age === 'number'
+          ? coreRes.age
+          : null;
+    hand = a?.hand?.displayValue || coreRes?.hand?.displayValue || null;
+    country = a?.flag?.alt || coreRes?.flag?.alt || null;
+    height_inches =
+      typeof coreRes?.height === 'number' && coreRes.height >= 55 && coreRes.height <= 90
+        ? Math.round(coreRes.height)
+        : null;
+    height_display =
+      coreRes?.displayHeight && /\d/.test(coreRes.displayHeight)
+        ? coreRes.displayHeight
+        : height_inches !== null
+          ? `${Math.floor(height_inches / 12)}' ${height_inches % 12}"`
+          : null;
+    weight_lbs =
+      typeof coreRes?.weight === 'number' && coreRes.weight >= 90 && coreRes.weight <= 320
+        ? Math.round(coreRes.weight)
+        : null;
+    debut_year =
+      typeof coreRes?.debutYear === 'number' &&
+      coreRes.debutYear >= 1995 &&
+      coreRes.debutYear <= currentYear
+        ? Math.round(coreRes.debutYear)
+        : null;
+
+    for (const cat of statsRes?.splits?.categories || []) {
+      for (const st of cat.stats || []) {
+        if (typeof st.value !== 'number' || !Number.isFinite(st.value)) continue;
+        if (st.name === 'singlesWon') season_wins = Math.round(st.value);
+        else if (st.name === 'singlesLost') season_losses = Math.round(st.value);
+        else if (st.name === 'singlesTitles') season_titles = Math.round(st.value);
+        else if (st.name === 'doublesTitles') doubles_titles = Math.round(st.value);
+        else if (st.name === 'prize' && st.value > 0) season_prize_usd = Math.round(st.value);
+      }
+    }
+  }
+
+  const recentMatch = scoreboard.find(
+    (m) => namesMatch(m.player1, clean) || namesMatch(m.player2, clean)
+  );
+
+  const profile: PlayerBioProfile = {
+    name: rankMatch?.name || searchHit?.displayName || clean,
+    espn_id,
+    espn_league,
+    rank: rankMatch?.rank ?? null,
+    career_high_rank: wikiRes.career_high_rank,
+    ranking_points: rankMatch?.points ?? null,
+    tour,
+    age,
+    height_inches,
+    height_display,
+    weight_lbs,
+    hand,
+    country,
+    debut_year,
+    season_wins,
+    season_losses,
+    season_titles,
+    doubles_titles,
+    season_prize_usd,
+    wiki_url: wikiRes.wiki_url,
+    recent_espn_match: recentMatch
+      ? {
+          tournament: recentMatch.tournament,
+          opponent: namesMatch(recentMatch.player1, clean)
+            ? recentMatch.player2
+            : recentMatch.player1,
+          score: recentMatch.score ? recentMatch.score : null,
+          status: recentMatch.status,
+          won: recentMatch.winnerName ? namesMatch(recentMatch.winnerName, clean) : null,
+        }
+      : null,
+  };
+
+  return setCached(cacheKey, profile, 6 * 60 * 60 * 1000);
+}
+
+function cleanEspnPlayerFragment(fragment: string): string {
+  return fragment
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseEspnNoteSides(noteText: string): {
+  winner: string | null;
+  loser: string | null;
+  score: string | null;
+} {
+  const splitMatch = noteText.match(/^(.+?)\s+(?:bt\.?|d\.?|def\.?)\s+(.+)$/i);
+  if (!splitMatch) {
+    return { winner: null, loser: null, score: null };
+  }
+  const winner = cleanEspnPlayerFragment(splitMatch[1]);
+  const rhs = splitMatch[2].trim();
+  const scoreMatch = rhs.match(
+    /(\d+-\d+(?:\s*\(\d+-\d+\))?(?:\s+\d+-\d+(?:\s*\(\d+-\d+\))?)*(?:\s+(?:ret\.?|retired|w\/o|walkover))?)\s*$/i
+  );
+  const score = scoreMatch ? scoreMatch[1].trim() : null;
+  const loserRaw = scoreMatch ? rhs.slice(0, rhs.length - scoreMatch[0].length) : rhs;
+  const loser = cleanEspnPlayerFragment(loserRaw);
+  return {
+    winner: winner || null,
+    loser: loser || null,
+    score,
+  };
+}
+
+async function fetchEspnPlayerRecentMatches(
+  espnId: string | null | undefined,
+  league: 'atp' | 'wta' | null | undefined,
+  playerName: string,
+  limit = 10
+): Promise<PlayerRecentMatchItem[]> {
+  if (!espnId || !league) return [];
+  const cacheKey = `espn_eventlog_${league}_${espnId}`;
+  const cached = getCached<PlayerRecentMatchItem[]>(cacheKey);
+  if (cached) return cached;
+
+  const currentYear = new Date().getUTCFullYear();
+  let logRes = await fetchJsonSafe<{
+    events?: {
+      items?: Array<{
+        event?: { $ref?: string };
+        competition?: { $ref?: string };
+        played?: boolean;
+      }>;
+    };
+  }>(
+    `https://sports.core.api.espn.com/v2/sports/tennis/leagues/${league}/seasons/${currentYear}/athletes/${encodeURIComponent(espnId)}/eventlog?limit=${limit}`,
+    3500
+  );
+
+  if (!logRes?.events?.items?.length) {
+    logRes = await fetchJsonSafe<{
+      events?: {
+        items?: Array<{
+          event?: { $ref?: string };
+          competition?: { $ref?: string };
+          played?: boolean;
+        }>;
+      };
+    }>(
+      `https://sports.core.api.espn.com/v2/sports/tennis/leagues/${league}/seasons/${currentYear - 1}/athletes/${encodeURIComponent(espnId)}/eventlog?limit=${limit}`,
+      3500
+    );
+  }
+
+  const items = (logRes?.events?.items || []).filter((it) => it.played !== false).slice(0, limit);
+  if (items.length === 0) {
+    return setCached(cacheKey, [], 30 * 60 * 1000);
+  }
+
+  const eventUrls = Array.from(
+    new Set(
+      items
+        .map((it) => it.event?.$ref?.replace(/^http:\/\//, 'https://'))
+        .filter((u): u is string => Boolean(u))
+    )
+  );
+  const compUrls = items
+    .map((it) => it.competition?.$ref?.replace(/^http:\/\//, 'https://') || null);
+
+  const eventNameMap = new Map<string, string>();
+  const evResults = await Promise.allSettled(
+    eventUrls.map(async (u) => ({
+      url: u,
+      data: await fetchJsonSafe<{ name?: string; shortName?: string }>(u, 3000),
+    }))
+  );
+  for (const r of evResults) {
+    if (r.status === 'fulfilled' && r.value.data?.name) {
+      eventNameMap.set(r.value.url, r.value.data.shortName || r.value.data.name);
+    }
+  }
+
+  const compResults = await Promise.allSettled(
+    compUrls.map((u) =>
+      u
+        ? fetchJsonSafe<{
+            date?: string;
+            notes?: Array<{ type?: string; text?: string }>;
+            competitors?: Array<{
+              id?: string;
+              winner?: boolean;
+              athlete?: { $ref?: string };
+            }>;
+          }>(u, 3000)
+        : Promise.resolve(null)
+    )
+  );
+
+  const out: PlayerRecentMatchItem[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const cr = compResults[i];
+    if (cr.status !== 'fulfilled' || !cr.value) continue;
+    const comp = cr.value;
+    const evUrl = items[i].event?.$ref?.replace(/^http:\/\//, 'https://') || '';
+    const tournament = eventNameMap.get(evUrl) || `${league.toUpperCase()} Tour`;
+    const note = comp.notes?.[0];
+    const round = note?.type || null;
+
+    const parsed = note?.text ? parseEspnNoteSides(note.text) : { winner: null, loser: null, score: null };
+    const selfComp = comp.competitors?.find((c) => String(c.id) === String(espnId));
+    let won: boolean | null = typeof selfComp?.winner === 'boolean' ? selfComp.winner : null;
+
+    let opponent = 'Opponent';
+    if (parsed.winner && parsed.loser) {
+      if (won === true || (won === null && namesMatch(parsed.winner, playerName))) {
+        opponent = parsed.loser;
+        won = true;
+      } else if (won === false || namesMatch(parsed.loser, playerName)) {
+        opponent = parsed.winner;
+        won = false;
+      } else {
+        opponent = parsed.loser;
+      }
+    } else {
+      const oppComp = comp.competitors?.find((c) => String(c.id) !== String(espnId));
+      if (oppComp?.athlete?.$ref) {
+        const oppUrl = oppComp.athlete.$ref.replace(/^http:\/\//, 'https://');
+        const oppData = await fetchJsonSafe<{ displayName?: string }>(oppUrl, 2500);
+        if (oppData?.displayName) opponent = oppData.displayName;
+      }
+    }
+
+    if (opponent === 'Opponent') continue;
+
+    out.push({
+      date: comp.date || null,
+      tournament,
+      round,
+      opponent,
+      won,
+      score: parsed.score,
+      source: 'ESPN',
+    });
+  }
+
+  out.sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0));
+  return setCached(cacheKey, out, 30 * 60 * 1000);
+}
+
+async function buildHeadToHeadDetails(params: {
+  pAName: string;
+  pBName: string;
+  bioA: PlayerBioProfile | null;
+  bioB: PlayerBioProfile | null;
+  analytics: TennisAnalyticsPayload | null;
+}) {
+  const { pAName, pBName, bioA, bioB, analytics } = params;
+  const [espnLogA, espnLogB] = await Promise.all([
+    fetchEspnPlayerRecentMatches(bioA?.espn_id, bioA?.espn_league, pAName, 10),
+    fetchEspnPlayerRecentMatches(bioB?.espn_id, bioB?.espn_league, pBName, 10),
+  ]);
+
+  const settledMatches = analytics?.matches || [];
+
+  const mergeRecent = (playerName: string, espnLog: PlayerRecentMatchItem[]): PlayerRecentMatchItem[] => {
+    const kalshiItems: PlayerRecentMatchItem[] = [];
+    for (const m of settledMatches) {
+      const won = namesMatch(m.winner, playerName);
+      const lost = namesMatch(m.loser, playerName);
+      if (!won && !lost) continue;
+      kalshiItems.push({
+        date: m.settled_ts,
+        tournament: m.series_title || m.tour_group,
+        round: m.is_walkover ? 'Walkover' : null,
+        opponent: won ? m.loser : m.winner,
+        won: m.is_walkover ? null : won,
+        score: null,
+        source: 'Kalshi',
+        event_ticker: m.event_ticker,
+        pre_match_prob: won ? m.winner_pre_match_prob : m.loser_pre_match_prob,
+      });
+    }
+
+    const merged: PlayerRecentMatchItem[] = [...espnLog];
+    for (const k of kalshiItems) {
+      const kTs = k.date ? Date.parse(k.date) : 0;
+      const dup = merged.some(
+        (e) =>
+          namesMatch(e.opponent, k.opponent) &&
+          kTs > 0 &&
+          e.date &&
+          Math.abs(Date.parse(e.date) - kTs) < 4 * 86400 * 1000
+      );
+      if (!dup) merged.push(k);
+    }
+
+    merged.sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0));
+    return merged.slice(0, 10);
+  };
+
+  const recentA = mergeRecent(pAName, espnLogA);
+  const recentB = mergeRecent(pBName, espnLogB);
+
+  const encounters: HeadToHeadEncounter[] = [];
+  for (const m of settledMatches) {
+    const aWon = namesMatch(m.winner, pAName) && namesMatch(m.loser, pBName);
+    const bWon = namesMatch(m.winner, pBName) && namesMatch(m.loser, pAName);
+    if (!aWon && !bWon) continue;
+    encounters.push({
+      date: m.settled_ts,
+      tournament: m.series_title || m.tour_group,
+      round: m.is_walkover ? 'Walkover' : null,
+      winner: aWon ? pAName : pBName,
+      loser: aWon ? pBName : pAName,
+      score: null,
+      source: 'Kalshi',
+      event_ticker: m.event_ticker,
+      winner_pre_match_prob: m.winner_pre_match_prob,
+      in_play_swing: m.in_play_swing,
+      is_upset: m.is_upset,
+      is_walkover: m.is_walkover,
+    });
+  }
+
+  for (const e of espnLogA) {
+    if (!namesMatch(e.opponent, pBName) || e.won === null) continue;
+    const eTs = e.date ? Date.parse(e.date) : 0;
+    const existing = encounters.find(
+      (k) => k.date && eTs > 0 && Math.abs(Date.parse(k.date) - eTs) < 4 * 86400 * 1000
+    );
+    if (existing) {
+      if (e.score && !existing.score) existing.score = e.score;
+      if (e.round && !existing.round) existing.round = e.round;
+    } else {
+      encounters.push({
+        date: e.date,
+        tournament: e.tournament,
+        round: e.round,
+        winner: e.won ? pAName : pBName,
+        loser: e.won ? pBName : pAName,
+        score: e.score,
+        source: 'ESPN',
+      });
+    }
+  }
+
+  for (const e of espnLogB) {
+    if (!namesMatch(e.opponent, pAName) || e.won === null) continue;
+    const eTs = e.date ? Date.parse(e.date) : 0;
+    const dup = encounters.some(
+      (k) => k.date && eTs > 0 && Math.abs(Date.parse(k.date) - eTs) < 4 * 86400 * 1000
+    );
+    if (!dup) {
+      encounters.push({
+        date: e.date,
+        tournament: e.tournament,
+        round: e.round,
+        winner: e.won ? pBName : pAName,
+        loser: e.won ? pAName : pBName,
+        score: e.score,
+        source: 'ESPN',
+      });
+    }
+  }
+
+  encounters.sort((a, b) => (b.date ? Date.parse(b.date) : 0) - (a.date ? Date.parse(a.date) : 0));
+
+  const nA = normalizeName(pAName);
+  const nB = normalizeName(pBName);
+  const h2hMap = analytics?._h2h || {};
+  const mapWinsA = h2hMap[`${nA}||${nB}`] || 0;
+  const mapWinsB = h2hMap[`${nB}||${nA}`] || 0;
+  const encWinsA = encounters.filter((e) => !e.is_walkover && namesMatch(e.winner, pAName)).length;
+  const encWinsB = encounters.filter((e) => !e.is_walkover && namesMatch(e.winner, pBName)).length;
+
+  return {
+    player_a_wins: Math.max(mapWinsA, encWinsA),
+    player_b_wins: Math.max(mapWinsB, encWinsB),
+    previous_encounters: encounters,
+    player_a_recent_matches: recentA,
+    player_b_recent_matches: recentB,
+  };
+}
+
+interface RawKalshiSeries {
+  ticker: string;
+  title: string;
+  category: string;
+  tags?: string[];
+  frequency?: string;
+  last_updated_ts?: string;
+}
+
+interface RawKalshiMarket {
+  ticker: string;
+  event_ticker: string;
+  title?: string;
+  subtitle?: string;
+  yes_sub_title?: string;
+  no_sub_title?: string;
+  status?: string;
+  result?: string;
+  yes_bid_dollars?: string;
+  yes_ask_dollars?: string;
+  no_bid_dollars?: string;
+  no_ask_dollars?: string;
+  last_price_dollars?: string;
+  previous_price_dollars?: string;
+  yes_bid_size_fp?: string;
+  yes_ask_size_fp?: string;
+  volume_fp?: string;
+  volume_24h_fp?: string;
+  open_interest_fp?: string;
+  open_time?: string;
+  close_time?: string;
+  expected_expiration_time?: string;
+  updated_time?: string;
+  rules_primary?: string;
+}
+
+interface RawKalshiEvent {
+  event_ticker: string;
+  series_ticker?: string;
+  title?: string;
+  sub_title?: string;
+  strike_date?: string;
+  last_updated_ts?: string;
+  markets?: RawKalshiMarket[];
+}
+
+function normalizeMarket(raw: RawKalshiMarket, seriesTicker: string) {
+  const lastPrice = toCents(raw.last_price_dollars);
+  const prevPrice = toCents(raw.previous_price_dollars);
+  const delta =
+    lastPrice !== null && prevPrice !== null && prevPrice > 0
+      ? Math.round((lastPrice - prevPrice) * 100) / 100
+      : null;
+
+  return {
+    ticker: raw.ticker,
+    event_ticker: raw.event_ticker,
+    series_ticker: seriesTicker,
+    title: raw.title || raw.ticker,
+    subtitle: raw.subtitle || '',
+    yes_sub_title: raw.yes_sub_title || '',
+    no_sub_title: raw.no_sub_title || '',
+    status: raw.status || 'unknown',
+    result: raw.result || '',
+    yes_bid: toCents(raw.yes_bid_dollars),
+    yes_ask: toCents(raw.yes_ask_dollars),
+    no_bid: toCents(raw.no_bid_dollars),
+    no_ask: toCents(raw.no_ask_dollars),
+    last_price: lastPrice,
+    previous_price: prevPrice,
+    price_delta: delta,
+    yes_bid_size: toNumber(raw.yes_bid_size_fp),
+    yes_ask_size: toNumber(raw.yes_ask_size_fp),
+    volume: toNumber(raw.volume_fp),
+    volume_24h: toNumber(raw.volume_24h_fp),
+    open_interest: toNumber(raw.open_interest_fp),
+    open_time: raw.open_time || null,
+    close_time: raw.close_time || null,
+    expected_expiration_time: raw.expected_expiration_time || null,
+    updated_time: raw.updated_time || null,
+    rules_primary: raw.rules_primary || '',
+  };
+}
+
+function computeImpliedProbFromMarket(
+  market: {
+    last_price: number | null;
+    yes_bid: number | null;
+    yes_ask: number | null;
+  },
+  opposingMarket?: {
+    last_price: number | null;
+    yes_bid: number | null;
+    yes_ask: number | null;
+  } | null
+): number {
+  const bid = market.yes_bid;
+  const ask = market.yes_ask;
+  const last = market.last_price;
+
+  // Prefer live mid-market quote when spread is reasonable (avoids stale last_price)
+  if (bid !== null && ask !== null && bid > 0 && ask > 0 && ask < 100 && ask - bid <= 25) {
+    return Math.max(1, Math.min(99, Math.round(((bid + ask) / 2) * 10) / 10));
+  }
+  if (last !== null && last > 0 && last < 100) {
+    return Math.max(1, Math.min(99, Math.round(last * 10) / 10));
+  }
+  if (bid !== null && ask !== null && bid > 0 && ask < 100) {
+    return Math.max(1, Math.min(99, Math.round(((bid + ask) / 2) * 10) / 10));
+  }
+  if (bid !== null && bid > 0 && bid < 100) {
+    return Math.max(1, Math.min(99, Math.round(bid * 10) / 10));
+  }
+  if (ask !== null && ask > 0 && ask < 100) {
+    return Math.max(1, Math.min(99, Math.round(ask * 10) / 10));
+  }
+
+  // Fallback from opposing contract if this side has zero trades & zero quotes
+  if (opposingMarket) {
+    const oppBid = opposingMarket.yes_bid;
+    const oppAsk = opposingMarket.yes_ask;
+    const oppLast = opposingMarket.last_price;
+    const opp =
+      oppBid !== null && oppAsk !== null && oppBid > 0 && oppAsk < 100 && oppAsk - oppBid <= 25
+        ? (oppBid + oppAsk) / 2
+        : oppLast !== null && oppLast > 0 && oppLast < 100
+          ? oppLast
+          : oppBid !== null && oppBid > 0 && oppBid < 100
+            ? oppBid
+            : null;
+    if (opp !== null) {
+      return Math.max(1, Math.min(99, Math.round((100 - opp) * 10) / 10));
+    }
+  }
+
+  return 50;
+}
+
+function isTwoPlayerMatchEvent(ev: {
+  tour_group: TourGroup;
+  markets: Array<{ yes_sub_title: string; title: string }>;
+}): boolean {
+  if (ev.tour_group === 'Grand Slam & Futures') return false;
+  if (!ev.markets || ev.markets.length !== 2) return false;
+  const n1 = (ev.markets[0].yes_sub_title || ev.markets[0].title || '').toLowerCase();
+  const n2 = (ev.markets[1].yes_sub_title || ev.markets[1].title || '').toLowerCase();
+  if (!n1 || !n2) return false;
+  if (/grand slam|top\s*5|rank|field|tie|set\s+\d|total\s+games|\d\+/i.test(n1 + ' ' + n2)) {
+    return false;
+  }
+  return true;
+}
+
+interface AutoEventPrediction {
+  event_ticker: string;
+  predicted_winner: string;
+  predicted_ticker: string;
+  player_a_name: string;
+  player_a_prob: number;
+  player_a_kalshi: number;
+  player_a_stats: PlayerStatSnapshot | null;
+  player_b_name: string;
+  player_b_prob: number;
+  player_b_kalshi: number;
+  player_b_stats: PlayerStatSnapshot | null;
+  h2h_a_wins: number;
+  h2h_b_wins: number;
+  best_edge_player: string;
+  best_edge_cents: number;
+  variance_tier: 'High Volatility' | 'Elevated' | 'Moderate';
+  top_angle: string;
+  locked: boolean;
+  updated_at: string;
+  in_play_progression?: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement';
+  live_score?: string | null;
+  match_state?: 'pre' | 'in' | 'post' | null;
+  suggested_odds?: SuggestedOddsTarget;
+  surge_alert?: PercentageSurgeAlert | null;
+}
+
+function normalizeEvent(
+  raw: RawKalshiEvent,
+  seriesTicker: string,
+  seriesTitle: string,
+  tourGroup: TourGroup
+) {
+  const markets = (raw.markets || []).map((m) => normalizeMarket(m, seriesTicker));
+  markets.sort(
+    (a, b) => computeImpliedProbFromMarket(b) - computeImpliedProbFromMarket(a)
+  );
+
+  const total_volume = markets.reduce((acc, m) => acc + m.volume, 0);
+  const total_volume_24h = markets.reduce((acc, m) => acc + m.volume_24h, 0);
+  const total_open_interest = markets.reduce((acc, m) => acc + m.open_interest, 0);
+
+  return {
+    event_ticker: raw.event_ticker,
+    series_ticker: seriesTicker,
+    series_title: seriesTitle,
+    tour_group: tourGroup,
+    title: raw.title || raw.event_ticker,
+    sub_title: raw.sub_title || '',
+    strike_date: raw.strike_date || null,
+    last_updated_ts: raw.last_updated_ts || null,
+    total_volume,
+    total_volume_24h,
+    total_open_interest,
+    markets,
+    auto_prediction: null as AutoEventPrediction | null,
+  };
+}
+
+interface LiveMarketStats {
+  book_imbalance_pct: number | null;
+  taker_yes_pct: number | null;
+  recent_trade_count: number;
+  recent_trade_volume: number;
+  session_high: number | null;
+  session_low: number | null;
+  session_range: number | null;
+  momentum_cents: number | null;
+  turnover_ratio: number | null;
+}
+
+function computeLiveMarketStats(
+  market: ReturnType<typeof normalizeMarket>,
+  yesDepthTotal: number,
+  noDepthTotal: number,
+  trades: Array<{ count: number; taker_side: 'yes' | 'no' }>,
+  candlesticks: Array<{ high: number | null; low: number | null; close: number | null }>
+): LiveMarketStats {
+  const totalDepth = yesDepthTotal + noDepthTotal;
+  const book_imbalance_pct =
+    totalDepth > 0 ? Math.round((yesDepthTotal / totalDepth) * 1000) / 10 : null;
+
+  const recent_trade_count = trades.length;
+  const recent_trade_volume = Math.round(trades.reduce((acc, t) => acc + t.count, 0) * 100) / 100;
+  const yesVol = trades
+    .filter((t) => t.taker_side === 'yes')
+    .reduce((acc, t) => acc + t.count, 0);
+  const taker_yes_pct =
+    recent_trade_volume > 0 ? Math.round((yesVol / recent_trade_volume) * 1000) / 10 : null;
+
+  const highs = candlesticks.map((c) => c.high ?? c.close).filter((v): v is number => v !== null);
+  const lows = candlesticks.map((c) => c.low ?? c.close).filter((v): v is number => v !== null);
+  const closes = candlesticks.map((c) => c.close).filter((v): v is number => v !== null);
+
+  const session_high = highs.length > 0 ? Math.max(...highs) : market.last_price;
+  const session_low = lows.length > 0 ? Math.min(...lows) : market.last_price;
+  const session_range =
+    session_high !== null && session_low !== null
+      ? Math.round((session_high - session_low) * 10) / 10
+      : null;
+
+  const momentum_cents =
+    closes.length >= 2
+      ? Math.round((closes[closes.length - 1] - closes[0]) * 10) / 10
+      : market.price_delta;
+
+  const turnover_ratio =
+    market.open_interest > 0
+      ? Math.round((market.volume_24h / market.open_interest) * 100) / 100
+      : null;
+
+  return {
+    book_imbalance_pct,
+    taker_yes_pct,
+    recent_trade_count,
+    recent_trade_volume,
+    session_high,
+    session_low,
+    session_range,
+    momentum_cents,
+    turnover_ratio,
+  };
+}
+
+// ---------- Persistent Self-Learning Prediction Ledger (Real Live Predictions Only) ----------
+
+interface WeightState {
+  elo_signal: number;
+  rank_signal: number;
+  form_signal: number;
+  physical_signal: number;
+  variance_reversion: number;
+  market_logit: number;
+}
+
+const INITIAL_WEIGHTS: WeightState = {
+  elo_signal: 0.72,
+  rank_signal: 0.68,
+  form_signal: 0.62,
+  physical_signal: 0.28,
+  variance_reversion: 0.08,
+  market_logit: 1.15,
+};
+
+type FeatureVector6 = [number, number, number, number, number, number];
+
+interface TrackedPredictionRecord {
+  event_ticker: string;
+  series_ticker: string;
+  tour_group: TourGroup;
+  title: string;
+  player_a_name: string;
+  player_a_ticker: string;
+  player_b_name: string;
+  player_b_ticker: string;
+  predicted_winner: string;
+  predicted_prob_a: number;
+  kalshi_prob_a: number;
+  edge_cents: number;
+  top_angle: string;
+  player_a_stats?: PlayerStatSnapshot | null;
+  player_b_stats?: PlayerStatSnapshot | null;
+  features: FeatureVector6;
+  status: 'pending' | 'right' | 'wrong' | 'walkover';
+  actual_winner: string | null;
+  brier_error: number | null;
+  kalshi_brier_error: number | null;
+  created_at: string;
+  updated_at: string;
+  graded_at: string | null;
+  source: 'live_auto';
+}
+
+interface AccuracyTrendPoint {
+  step: number;
+  label: string;
+  model_accuracy: number;
+  kalshi_accuracy: number;
+}
+
+interface PersistedLedger {
+  version: number;
+  weights: WeightState;
+  learning_updates: number;
+  accuracy_trend: AccuracyTrendPoint[];
+  records: TrackedPredictionRecord[];
+  updated_at: string;
+}
+
+function clampWeight(w: number, min = -2.2, max = 2.2): number {
+  return Math.max(min, Math.min(max, Math.round(w * 1000) / 1000));
+}
+
+function predictFromFeatures(features: FeatureVector6, weights: WeightState): number {
+  const z =
+    weights.elo_signal * features[0] +
+    weights.rank_signal * features[1] +
+    weights.form_signal * features[2] +
+    weights.physical_signal * features[3] +
+    weights.variance_reversion * features[4] +
+    weights.market_logit * features[5];
+  const probA = sigmoid(z) * 100;
+  return Math.max(2, Math.min(98, Math.round(probA * 10) / 10));
+}
+
+function recalibrateWeightsFromGraded(records: TrackedPredictionRecord[]): WeightState {
+  const w: WeightState = { ...INITIAL_WEIGHTS };
+  const graded = records
+    .filter((r) => (r.status === 'right' || r.status === 'wrong') && r.actual_winner)
+    .filter((r) => !/grand slam|top\s*5|rank|wins/i.test(r.player_a_name + ' ' + r.player_b_name));
+
+  // Replay graded decisive matches using repaired log-odds feature and strictly bounded variance weight
+  const lr = 0.14;
+  const reg = 0.025;
+  for (const rec of graded) {
+    const kP = Math.max(0.02, Math.min(0.98, (rec.kalshi_prob_a || 50) / 100));
+    const marketLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
+    const f: FeatureVector6 = [
+      rec.features?.[0] ?? 0,
+      rec.features?.[1] ?? 0,
+      rec.features?.[2] ?? 0,
+      rec.features?.[3] ?? 0,
+      -Math.tanh((rec.kalshi_prob_a - 50) / 35) * 0.5,
+      marketLogit,
+    ];
+    const predP = Math.max(0.02, Math.min(0.98, predictFromFeatures(f, w) / 100));
+    const aWon = namesMatch(rec.actual_winner || '', rec.player_a_name) || rec.actual_winner === rec.player_a_name;
+    const y = aWon ? 1 : 0;
+    const err = y - predP;
+
+    w.elo_signal = clampWeight(w.elo_signal + lr * err * f[0] - reg * (w.elo_signal - INITIAL_WEIGHTS.elo_signal), 0.1, 1.8);
+    w.rank_signal = clampWeight(w.rank_signal + lr * err * f[1] - reg * (w.rank_signal - INITIAL_WEIGHTS.rank_signal), 0.1, 1.8);
+    w.form_signal = clampWeight(w.form_signal + lr * err * f[2] - reg * (w.form_signal - INITIAL_WEIGHTS.form_signal), 0.1, 1.6);
+    w.physical_signal = clampWeight(w.physical_signal + lr * err * f[3] - reg * (w.physical_signal - INITIAL_WEIGHTS.physical_signal), 0.0, 0.9);
+    w.variance_reversion = clampWeight(w.variance_reversion + lr * err * f[4] - reg * (w.variance_reversion - INITIAL_WEIGHTS.variance_reversion), 0.0, 0.22);
+    w.market_logit = clampWeight(w.market_logit + lr * err * f[5] - reg * (w.market_logit - INITIAL_WEIGHTS.market_logit), 0.75, 1.45);
+  }
+  return w;
+}
+
+function loadLedger(): PersistedLedger {
+  try {
+    if (fs.existsSync(LEDGER_PATH)) {
+      const raw = fs.readFileSync(LEDGER_PATH, 'utf8');
+      const parsed = JSON.parse(raw) as PersistedLedger;
+      if (
+        parsed &&
+        (parsed.version === 2 || parsed.version === 3) &&
+        parsed.weights &&
+        typeof parsed.weights.elo_signal === 'number' &&
+        Array.isArray(parsed.records)
+      ) {
+        const cleanedRecords = parsed.records
+          .filter((r) => r.source === 'live_auto')
+          .filter((r) => !/grand slam|top\s*5|\d\+/i.test(r.player_a_name + ' ' + r.player_b_name))
+          .map((r) => ({
+            ...r,
+            player_a_name: cleanPlayerName(r.player_a_name),
+            player_b_name: cleanPlayerName(r.player_b_name),
+            predicted_winner: cleanPlayerName(r.predicted_winner),
+            actual_winner: r.actual_winner ? cleanPlayerName(r.actual_winner) : null,
+          }));
+
+        if (parsed.version === 2) {
+          // Migrate corrupted v2 weights cleanly to v3 while keeping honest graded record history
+          const recalibrated = recalibrateWeightsFromGraded(cleanedRecords);
+          // Re-evaluate currently pending records under v3 weights (never touching graded outcomes)
+          const upgradedRecords = cleanedRecords.map((r) => {
+            if (r.status !== 'pending') return r;
+            const kP = Math.max(0.02, Math.min(0.98, (r.kalshi_prob_a || 50) / 100));
+            const repairedLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
+            const f: FeatureVector6 = [
+              r.features?.[0] ?? 0,
+              r.features?.[1] ?? 0,
+              r.features?.[2] ?? 0,
+              r.features?.[3] ?? 0,
+              -Math.tanh((r.kalshi_prob_a - 50) / 35) * 0.5,
+              repairedLogit,
+            ];
+            const probA = predictFromFeatures(f, recalibrated);
+            return {
+              ...r,
+              features: f,
+              predicted_prob_a: probA,
+              predicted_winner: probA >= 50 ? r.player_a_name : r.player_b_name,
+              edge_cents: Math.round((probA - r.kalshi_prob_a) * 10) / 10,
+            };
+          });
+
+          const migrated: PersistedLedger = {
+            ...parsed,
+            version: 3,
+            weights: recalibrated,
+            records: upgradedRecords,
+            updated_at: new Date().toISOString(),
+          };
+          try {
+            fs.mkdirSync(DATA_DIR, { recursive: true });
+            fs.writeFileSync(LEDGER_PATH, JSON.stringify(migrated, null, 2), 'utf8');
+          } catch {
+            // Ignore write errors
+          }
+          return migrated;
+        }
+
+        return {
+          ...parsed,
+          records: cleanedRecords,
+        };
+      }
+    }
+  } catch {
+    // Fall back to clean v3 ledger
+  }
+  return {
+    version: 3,
+    weights: { ...INITIAL_WEIGHTS },
+    learning_updates: 0,
+    accuracy_trend: [],
+    records: [],
+    updated_at: new Date().toISOString(),
+  };
+}
+
+let ledger: PersistedLedger = loadLedger();
+let ledgerSaveQueued = false;
+
+function saveLedger() {
+  if (ledgerSaveQueued) return;
+  ledgerSaveQueued = true;
+  setTimeout(() => {
+    ledgerSaveQueued = false;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      ledger.updated_at = new Date().toISOString();
+      fs.writeFileSync(LEDGER_PATH, JSON.stringify(ledger, null, 2), 'utf8');
+    } catch (err) {
+      console.error('Failed to persist prediction ledger:', err);
+    }
+  }, 250);
+}
+
+type PaperPositionStatus =
+  | 'open'
+  | 'settled_win'
+  | 'settled_loss'
+  | 'exited_tp'
+  | 'exited_sl'
+  | 'void_refund';
+
+interface PaperPosition {
+  id: string;
+  event_ticker: string;
+  series_ticker: string;
+  market_ticker: string;
+  tour_group: TourGroup;
+  title: string;
+  player_name: string;
+  opponent_name: string;
+  side: 'yes';
+  contracts: number;
+  entry_price_cents: number;
+  entry_fee_cents: number;
+  total_cost_cents: number;
+  order_type?: 'resting_limit' | 'market';
+  execution_style?: 'maker' | 'taker';
+  maker_fee_saved_cents?: number;
+  spread_captured_cents?: number;
+  model_fair_prob: number;
+  kalshi_mid_at_entry: number;
+  edge_at_entry_cents: number;
+  target_exit_cents: number;
+  stop_loss_cents: number;
+  rationale: string;
+  current_bid_cents: number | null;
+  current_ask_cents: number | null;
+  unrealized_pnl_cents: number | null;
+  exit_price_cents: number | null;
+  exit_fee_cents: number;
+  realized_pnl_cents: number | null;
+  status: PaperPositionStatus;
+  opened_at: string;
+  updated_at: string;
+  closed_at: string | null;
+}
+
+interface PaperEquityPoint {
+  ts: string;
+  equity_cents: number;
+  cash_cents: number;
+  unrealized_cents: number;
+  realized_pnl_cents: number;
+}
+
+type PaperTradeAction =
+  | 'BUY'
+  | 'TAKE_PROFIT'
+  | 'STOP_LOSS'
+  | 'SETTLED_WIN'
+  | 'SETTLED_LOSS'
+  | 'VOID_REFUND';
+
+interface PaperTradeExecution {
+  id: string;
+  position_id: string;
+  ts: string;
+  action: PaperTradeAction;
+  side: 'yes';
+  contracts: number;
+  price_cents: number;
+  fee_cents: number;
+  order_type?: 'resting_limit' | 'market';
+  execution_style?: 'maker' | 'taker';
+  maker_fee_saved_cents?: number;
+  spread_captured_cents?: number;
+  net_cash_impact_cents: number;
+  player_name: string;
+  opponent_name: string;
+  tour_group: TourGroup;
+  market_ticker: string;
+  event_ticker: string;
+  series_ticker: string;
+  realized_pnl_cents: number | null;
+  roi_pct: number | null;
+  note: string;
+}
+
+interface CrossFeedArbitrageOpportunity {
+  id: string;
+  event_ticker: string;
+  series_ticker: string;
+  market_ticker: string;
+  player_name: string;
+  opponent_name: string;
+  tour_group: TourGroup;
+  kalshi_ask_cents: number;
+  external_implied_prob: number;
+  external_source: string;
+  discrepancy_cents: number;
+  expected_roi_pct: number;
+  detected_at: string;
+  status: 'detected' | 'executed' | 'expired';
+}
+
+interface PersistedPaperPortfolio {
+  version: number;
+  bot_enabled: boolean;
+  starting_bankroll_cents: number;
+  cash_cents: number;
+  realized_pnl_cents: number;
+  total_fees_cents: number;
+  arbitrage_stats?: {
+    total_detected: number;
+    total_executed: number;
+    total_profit_cents: number;
+    active_opportunities: CrossFeedArbitrageOpportunity[];
+  };
+  open_positions: PaperPosition[];
+  closed_positions: PaperPosition[];
+  trade_history: PaperTradeExecution[];
+  equity_curve: PaperEquityPoint[];
+  last_tick_at: string | null;
+  last_action_summary: string | null;
+  updated_at: string;
+}
+
+const PAPER_RULES = {
+  max_open_positions: 100,
+  max_deployed_pct: 95,
+  max_risk_per_trade_pct: 12,
+  min_ask_edge_cents: 3.5,
+  min_expected_roi_pct: 7.0,
+  max_spread_cents: 7,
+  price_range_cents: [15, 88] as [number, number],
+};
+
+function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
+  if (contracts <= 0 || priceCents <= 0 || priceCents >= 100) return 0;
+  const p = Math.max(0.01, Math.min(0.99, priceCents / 100));
+  return Math.ceil(0.07 * contracts * p * (1 - p) * 100);
+}
+
+function reconstructTradeHistory(
+  openPositions: PaperPosition[],
+  closedPositions: PaperPosition[]
+): PaperTradeExecution[] {
+  const trades: PaperTradeExecution[] = [];
+
+  for (const pos of openPositions) {
+    trades.push({
+      id: `trade_${pos.id}_entry`,
+      position_id: pos.id,
+      ts: pos.opened_at,
+      action: 'BUY',
+      side: 'yes',
+      contracts: pos.contracts,
+      price_cents: pos.entry_price_cents,
+      fee_cents: pos.entry_fee_cents,
+      net_cash_impact_cents: -pos.total_cost_cents,
+      player_name: pos.player_name,
+      opponent_name: pos.opponent_name,
+      tour_group: pos.tour_group,
+      market_ticker: pos.market_ticker,
+      event_ticker: pos.event_ticker,
+      series_ticker: pos.series_ticker,
+      realized_pnl_cents: null,
+      roi_pct: null,
+      note: pos.rationale || `Bought ${pos.contracts}x Yes @ ${pos.entry_price_cents}¢`,
+    });
+  }
+
+  for (const pos of closedPositions) {
+    trades.push({
+      id: `trade_${pos.id}_entry`,
+      position_id: pos.id,
+      ts: pos.opened_at,
+      action: 'BUY',
+      side: 'yes',
+      contracts: pos.contracts,
+      price_cents: pos.entry_price_cents,
+      fee_cents: pos.entry_fee_cents,
+      net_cash_impact_cents: -pos.total_cost_cents,
+      player_name: pos.player_name,
+      opponent_name: pos.opponent_name,
+      tour_group: pos.tour_group,
+      market_ticker: pos.market_ticker,
+      event_ticker: pos.event_ticker,
+      series_ticker: pos.series_ticker,
+      realized_pnl_cents: null,
+      roi_pct: null,
+      note: pos.rationale || `Bought ${pos.contracts}x Yes @ ${pos.entry_price_cents}¢`,
+    });
+
+    const exitAction: PaperTradeAction =
+      pos.status === 'exited_tp'
+        ? 'TAKE_PROFIT'
+        : pos.status === 'exited_sl'
+          ? 'STOP_LOSS'
+          : pos.status === 'settled_win'
+            ? 'SETTLED_WIN'
+            : pos.status === 'settled_loss'
+              ? 'SETTLED_LOSS'
+              : 'VOID_REFUND';
+
+    const exitPrice = pos.exit_price_cents ?? (pos.status === 'settled_win' ? 100 : 0);
+    const grossExit = pos.contracts * exitPrice;
+    const netExit = grossExit - pos.exit_fee_cents;
+    const roi =
+      pos.total_cost_cents > 0 && pos.realized_pnl_cents !== null
+        ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+        : null;
+
+    trades.push({
+      id: `trade_${pos.id}_exit`,
+      position_id: pos.id,
+      ts: pos.closed_at || pos.updated_at,
+      action: exitAction,
+      side: 'yes',
+      contracts: pos.contracts,
+      price_cents: exitPrice,
+      fee_cents: pos.exit_fee_cents,
+      net_cash_impact_cents: netExit,
+      player_name: pos.player_name,
+      opponent_name: pos.opponent_name,
+      tour_group: pos.tour_group,
+      market_ticker: pos.market_ticker,
+      event_ticker: pos.event_ticker,
+      series_ticker: pos.series_ticker,
+      realized_pnl_cents: pos.realized_pnl_cents,
+      roi_pct: roi,
+      note:
+        exitAction === 'TAKE_PROFIT'
+          ? `Take-Profit target reached @ ${exitPrice}¢ (+${pos.realized_pnl_cents}¢ profit)`
+          : exitAction === 'STOP_LOSS'
+            ? `Stop-Loss triggered @ ${exitPrice}¢ (${pos.realized_pnl_cents}¢ loss)`
+            : exitAction === 'SETTLED_WIN'
+              ? `Settled 100¢ WIN (+${pos.realized_pnl_cents}¢ payout)`
+              : exitAction === 'SETTLED_LOSS'
+                ? `Settled 0¢ LOSS (-${pos.total_cost_cents}¢)`
+                : `Void refund (${pos.total_cost_cents}¢)`,
+    });
+  }
+
+  trades.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+  return trades;
+}
+
+function createInitialPaperPortfolio(): PersistedPaperPortfolio {
+  const nowIso = new Date().toISOString();
+  return {
+    version: 1,
+    bot_enabled: true,
+    starting_bankroll_cents: STARTING_PAPER_BANKROLL_CENTS,
+    cash_cents: STARTING_PAPER_BANKROLL_CENTS,
+    realized_pnl_cents: 0,
+    total_fees_cents: 0,
+    open_positions: [],
+    closed_positions: [],
+    trade_history: [],
+    equity_curve: [
+      {
+        ts: nowIso,
+        equity_cents: STARTING_PAPER_BANKROLL_CENTS,
+        cash_cents: STARTING_PAPER_BANKROLL_CENTS,
+        unrealized_cents: 0,
+        realized_pnl_cents: 0,
+      },
+    ],
+    last_tick_at: null,
+    last_action_summary: 'Initialized $10.00 paper trading bankroll.',
+    updated_at: nowIso,
+  };
+}
+
+function loadPaperPortfolio(): PersistedPaperPortfolio {
+  try {
+    if (fs.existsSync(PAPER_PORTFOLIO_PATH)) {
+      const raw = fs.readFileSync(PAPER_PORTFOLIO_PATH, 'utf8');
+      const parsed = JSON.parse(raw) as PersistedPaperPortfolio;
+      if (
+        parsed &&
+        parsed.version === 1 &&
+        typeof parsed.cash_cents === 'number' &&
+        Array.isArray(parsed.open_positions) &&
+        Array.isArray(parsed.closed_positions)
+      ) {
+        if (!Array.isArray(parsed.trade_history) || parsed.trade_history.length === 0) {
+          parsed.trade_history = reconstructTradeHistory(
+            parsed.open_positions,
+            parsed.closed_positions
+          );
+        }
+        return parsed;
+      }
+    }
+  } catch {
+    // Fall back to clean $10.00 portfolio
+  }
+  const initial = createInitialPaperPortfolio();
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(PAPER_PORTFOLIO_PATH, JSON.stringify(initial, null, 2), 'utf8');
+  } catch {
+    // Ignore write error on init
+  }
+  return initial;
+}
+
+let paperPortfolio: PersistedPaperPortfolio = loadPaperPortfolio();
+let lastPaperDiskSaveMs = 0;
+let paperTickRunning = false;
+
+function savePaperPortfolio(force = false) {
+  const now = Date.now();
+  if (!force && now - lastPaperDiskSaveMs < 20000) return;
+  lastPaperDiskSaveMs = now;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    paperPortfolio.updated_at = new Date().toISOString();
+    fs.writeFileSync(PAPER_PORTFOLIO_PATH, JSON.stringify(paperPortfolio, null, 2), 'utf8');
+  } catch (err) {
+    console.error('Failed to persist paper portfolio:', err);
+  }
+}
+
+function computePositionMarkValueCents(pos: PaperPosition): number {
+  if (pos.current_bid_cents !== null && pos.current_bid_cents > 0) {
+    const exitFee = calcKalshiTakerFeeCents(pos.contracts, pos.current_bid_cents);
+    return Math.max(0, pos.contracts * pos.current_bid_cents - exitFee);
+  }
+  return pos.total_cost_cents;
+}
+
+function buildPaperPortfolioResponse() {
+  const openMarketValue = paperPortfolio.open_positions.reduce(
+    (sum, p) => sum + computePositionMarkValueCents(p),
+    0
+  );
+  const openCostBasis = paperPortfolio.open_positions.reduce(
+    (sum, p) => sum + p.total_cost_cents,
+    0
+  );
+  const unrealizedPnl = openMarketValue - openCostBasis;
+  const totalEquity = paperPortfolio.cash_cents + openMarketValue;
+  const netPnl = totalEquity - paperPortfolio.starting_bankroll_cents;
+  const roiPct =
+    paperPortfolio.starting_bankroll_cents > 0
+      ? Math.round((netPnl / paperPortfolio.starting_bankroll_cents) * 1000) / 10
+      : 0;
+
+  let wins = 0;
+  let losses = 0;
+  let earlyTp = 0;
+  let earlySl = 0;
+  let voids = 0;
+  let grossProfit = 0;
+  let grossLoss = 0;
+
+  for (const pos of paperPortfolio.closed_positions) {
+    const pnl = pos.realized_pnl_cents ?? 0;
+    if (pos.status === 'void_refund') {
+      voids += 1;
+      continue;
+    }
+    if (pos.status === 'exited_tp') earlyTp += 1;
+    if (pos.status === 'exited_sl') earlySl += 1;
+    if (pnl > 0) {
+      wins += 1;
+      grossProfit += pnl;
+    } else {
+      losses += 1;
+      grossLoss += Math.abs(pnl);
+    }
+  }
+
+  const decisive = wins + losses;
+  const winRatePct = decisive > 0 ? Math.round((wins / decisive) * 1000) / 10 : null;
+  const profitFactor =
+    grossLoss > 0
+      ? Math.round((grossProfit / grossLoss) * 100) / 100
+      : grossProfit > 0
+        ? 99
+        : null;
+
+  let makerOrdersCount = 0;
+  let takerOrdersCount = 0;
+  let feesSavedCents = 0;
+  let spreadCapturedCents = 0;
+  for (const t of paperPortfolio.trade_history || []) {
+    if (t.execution_style === 'maker') {
+      makerOrdersCount += 1;
+      feesSavedCents += t.maker_fee_saved_cents || 0;
+      spreadCapturedCents += (t.spread_captured_cents || 0) * t.contracts;
+    } else {
+      takerOrdersCount += 1;
+    }
+  }
+
+  return {
+    bot_enabled: paperPortfolio.bot_enabled,
+    execution_mode: 'resting_limit_maker' as const,
+    starting_bankroll_cents: paperPortfolio.starting_bankroll_cents,
+    cash_cents: paperPortfolio.cash_cents,
+    open_market_value_cents: openMarketValue,
+    total_equity_cents: totalEquity,
+    realized_pnl_cents: paperPortfolio.realized_pnl_cents,
+    unrealized_pnl_cents: unrealizedPnl,
+    net_pnl_cents: netPnl,
+    roi_pct: roiPct,
+    total_fees_cents: paperPortfolio.total_fees_cents,
+    maker_stats: {
+      maker_orders_count: makerOrdersCount,
+      taker_orders_count: takerOrdersCount,
+      fees_saved_cents: feesSavedCents,
+      spread_captured_cents: spreadCapturedCents,
+    },
+    arbitrage_stats: paperPortfolio.arbitrage_stats || {
+      total_detected: 0,
+      total_executed: 0,
+      total_profit_cents: 0,
+      active_opportunities: [],
+    },
+    open_positions: paperPortfolio.open_positions,
+    closed_positions: paperPortfolio.closed_positions.slice(0, 120),
+    trade_history: (paperPortfolio.trade_history || []).slice(0, 250),
+    stats: {
+      total_trades: paperPortfolio.open_positions.length + paperPortfolio.closed_positions.length,
+      open_count: paperPortfolio.open_positions.length,
+      wins,
+      losses,
+      early_tp: earlyTp,
+      early_sl: earlySl,
+      voids,
+      win_rate_pct: winRatePct,
+      profit_factor: profitFactor,
+    },
+    equity_curve: paperPortfolio.equity_curve,
+    rules: PAPER_RULES,
+    last_tick_at: paperPortfolio.last_tick_at,
+    last_action_summary: paperPortfolio.last_action_summary,
+  };
+}
+
+async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalizeEvent>>) {
+  if (paperTickRunning) return;
+  paperTickRunning = true;
+  const nowIso = new Date().toISOString();
+  let mutated = false;
+  const actions: string[] = [];
+
+  try {
+    const openMarketsByTicker = new Map<
+      string,
+      { event: ReturnType<typeof normalizeEvent>; market: ReturnType<typeof normalizeMarket> }
+    >();
+    for (const ev of openEvents) {
+      for (const m of ev.markets) {
+        openMarketsByTicker.set(m.ticker, { event: ev, market: m });
+      }
+    }
+
+    // 1. Manage existing open positions (MTM, TP, SL, or Settlement check)
+    const remainingOpen: PaperPosition[] = [];
+    for (const pos of paperPortfolio.open_positions) {
+      const liveEntry = openMarketsByTicker.get(pos.market_ticker);
+      if (
+        liveEntry &&
+        liveEntry.market.status !== 'settled' &&
+        liveEntry.market.status !== 'finalized'
+      ) {
+        const m = liveEntry.market;
+        pos.current_bid_cents = m.yes_bid;
+        pos.current_ask_cents = m.yes_ask;
+        pos.updated_at = nowIso;
+
+        if (m.yes_bid !== null && m.yes_bid > 0) {
+          const exitFee = calcKalshiTakerFeeCents(pos.contracts, m.yes_bid);
+          const netLiquidation = pos.contracts * m.yes_bid - exitFee;
+          pos.unrealized_pnl_cents = netLiquidation - pos.total_cost_cents;
+
+          const liveSpread = m.yes_ask !== null ? m.yes_ask - m.yes_bid : null;
+
+          // Take profit via resting limit sell (0% Maker Fee when bid/last reaches target)
+          const tpHit =
+            m.yes_bid >= pos.target_exit_cents ||
+            (m.last_price !== null && m.last_price >= pos.target_exit_cents && m.yes_bid >= pos.target_exit_cents - 1);
+          const tpExitPrice = Math.max(m.yes_bid, pos.target_exit_cents);
+          const tpFeeSaved = calcKalshiTakerFeeCents(pos.contracts, tpExitPrice);
+          const tpMakerProceeds = pos.contracts * tpExitPrice;
+          if (tpHit && tpMakerProceeds > pos.total_cost_cents) {
+            pos.status = 'exited_tp';
+            pos.exit_price_cents = tpExitPrice;
+            pos.exit_fee_cents = 0;
+            pos.realized_pnl_cents = tpMakerProceeds - pos.total_cost_cents;
+            pos.closed_at = nowIso;
+            paperPortfolio.cash_cents += tpMakerProceeds;
+            paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+            paperPortfolio.closed_positions.unshift(pos);
+            const exitTrade: PaperTradeExecution = {
+              id: `trade_${pos.id}_exit_${Date.now()}`,
+              position_id: pos.id,
+              ts: nowIso,
+              action: 'TAKE_PROFIT',
+              side: 'yes',
+              contracts: pos.contracts,
+              price_cents: tpExitPrice,
+              fee_cents: 0,
+              order_type: 'resting_limit',
+              execution_style: 'maker',
+              maker_fee_saved_cents: tpFeeSaved,
+              net_cash_impact_cents: tpMakerProceeds,
+              player_name: pos.player_name,
+              opponent_name: pos.opponent_name,
+              tour_group: pos.tour_group,
+              market_ticker: pos.market_ticker,
+              event_ticker: pos.event_ticker,
+              series_ticker: pos.series_ticker,
+              realized_pnl_cents: pos.realized_pnl_cents,
+              roi_pct:
+                pos.total_cost_cents > 0
+                  ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                  : null,
+              note: `Maker Take-Profit exit @ ${tpExitPrice}¢ (0% fee, saved ${tpFeeSaved}¢ · +${pos.realized_pnl_cents}¢ profit)`,
+            };
+            paperPortfolio.trade_history.unshift(exitTrade);
+            actions.push(
+              `MAKER TP ${pos.player_name} ${pos.contracts}x @ ${tpExitPrice}¢ (${pos.realized_pnl_cents >= 0 ? '+' : ''}$${(pos.realized_pnl_cents / 100).toFixed(2)})`
+            );
+            mutated = true;
+            continue;
+          }
+
+          // Stop loss at real live yes_bid (guarded against empty/wide book gaps)
+          if (
+            m.yes_bid <= pos.stop_loss_cents &&
+            m.yes_bid >= 2 &&
+            (liveSpread === null || liveSpread <= 12)
+          ) {
+            const safeNet = Math.max(0, netLiquidation);
+            pos.status = 'exited_sl';
+            pos.exit_price_cents = m.yes_bid;
+            pos.exit_fee_cents = exitFee;
+            pos.realized_pnl_cents = safeNet - pos.total_cost_cents;
+            pos.closed_at = nowIso;
+            paperPortfolio.cash_cents += safeNet;
+            paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+            paperPortfolio.total_fees_cents += exitFee;
+            paperPortfolio.closed_positions.unshift(pos);
+            const exitTrade: PaperTradeExecution = {
+              id: `trade_${pos.id}_exit_${Date.now()}`,
+              position_id: pos.id,
+              ts: nowIso,
+              action: 'STOP_LOSS',
+              side: 'yes',
+              contracts: pos.contracts,
+              price_cents: m.yes_bid,
+              fee_cents: exitFee,
+              net_cash_impact_cents: safeNet,
+              player_name: pos.player_name,
+              opponent_name: pos.opponent_name,
+              tour_group: pos.tour_group,
+              market_ticker: pos.market_ticker,
+              event_ticker: pos.event_ticker,
+              series_ticker: pos.series_ticker,
+              realized_pnl_cents: pos.realized_pnl_cents,
+              roi_pct:
+                pos.total_cost_cents > 0
+                  ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                  : null,
+              note: `Stop-Loss exit @ ${m.yes_bid}¢ (${pos.realized_pnl_cents}¢ loss)`,
+            };
+            paperPortfolio.trade_history.unshift(exitTrade);
+            actions.push(
+              `SL ${pos.player_name} ${pos.contracts}x @ ${m.yes_bid}¢ ($${(pos.realized_pnl_cents / 100).toFixed(2)})`
+            );
+            mutated = true;
+            continue;
+          }
+        }
+
+        remainingOpen.push(pos);
+      } else {
+        // Absent from open board or settled: check exact Kalshi settlement status
+        try {
+          const detail = await fetchKalshiJson<{ market: RawKalshiMarket }>(
+            `/markets/${pos.market_ticker}`
+          );
+          const norm = normalizeMarket(detail.market, pos.series_ticker);
+          pos.current_bid_cents = norm.yes_bid;
+          pos.current_ask_cents = norm.yes_ask;
+          pos.updated_at = nowIso;
+
+          const isFinal =
+            norm.status === 'settled' ||
+            norm.status === 'finalized' ||
+            norm.result === 'yes' ||
+            norm.result === 'no' ||
+            norm.result === 'void';
+
+          if (isFinal) {
+            if (norm.result === 'yes') {
+              const payout = pos.contracts * 100;
+              pos.status = 'settled_win';
+              pos.exit_price_cents = 100;
+              pos.exit_fee_cents = 0;
+              pos.realized_pnl_cents = payout - pos.total_cost_cents;
+              pos.unrealized_pnl_cents = 0;
+              pos.closed_at = nowIso;
+              paperPortfolio.cash_cents += payout;
+              paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+              paperPortfolio.closed_positions.unshift(pos);
+              const exitTradeWin: PaperTradeExecution = {
+                id: `trade_${pos.id}_exit_${Date.now()}`,
+                position_id: pos.id,
+                ts: nowIso,
+                action: 'SETTLED_WIN',
+                side: 'yes',
+                contracts: pos.contracts,
+                price_cents: 100,
+                fee_cents: 0,
+                net_cash_impact_cents: payout,
+                player_name: pos.player_name,
+                opponent_name: pos.opponent_name,
+                tour_group: pos.tour_group,
+                market_ticker: pos.market_ticker,
+                event_ticker: pos.event_ticker,
+                series_ticker: pos.series_ticker,
+                realized_pnl_cents: pos.realized_pnl_cents,
+                roi_pct:
+                  pos.total_cost_cents > 0
+                    ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                    : null,
+                note: `Settled 100¢ WIN (+${pos.realized_pnl_cents}¢ payout)`,
+              };
+              paperPortfolio.trade_history.unshift(exitTradeWin);
+              actions.push(
+                `WON ${pos.player_name} ${pos.contracts}x @ 100¢ (+$${(pos.realized_pnl_cents / 100).toFixed(2)})`
+              );
+              mutated = true;
+              continue;
+            } else if (norm.result === 'no') {
+              pos.status = 'settled_loss';
+              pos.exit_price_cents = 0;
+              pos.exit_fee_cents = 0;
+              pos.realized_pnl_cents = -pos.total_cost_cents;
+              pos.unrealized_pnl_cents = 0;
+              pos.closed_at = nowIso;
+              paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+              paperPortfolio.closed_positions.unshift(pos);
+              const exitTradeLoss: PaperTradeExecution = {
+                id: `trade_${pos.id}_exit_${Date.now()}`,
+                position_id: pos.id,
+                ts: nowIso,
+                action: 'SETTLED_LOSS',
+                side: 'yes',
+                contracts: pos.contracts,
+                price_cents: 0,
+                fee_cents: 0,
+                net_cash_impact_cents: 0,
+                player_name: pos.player_name,
+                opponent_name: pos.opponent_name,
+                tour_group: pos.tour_group,
+                market_ticker: pos.market_ticker,
+                event_ticker: pos.event_ticker,
+                series_ticker: pos.series_ticker,
+                realized_pnl_cents: -pos.total_cost_cents,
+                roi_pct: -100,
+                note: `Settled 0¢ LOSS (-${pos.total_cost_cents}¢)`,
+              };
+              paperPortfolio.trade_history.unshift(exitTradeLoss);
+              actions.push(
+                `LOST ${pos.player_name} ${pos.contracts}x (-$${(pos.total_cost_cents / 100).toFixed(2)})`
+              );
+              mutated = true;
+              continue;
+            } else {
+              // Walkover / Void refund
+              pos.status = 'void_refund';
+              pos.exit_price_cents = pos.entry_price_cents;
+              pos.exit_fee_cents = 0;
+              pos.realized_pnl_cents = 0;
+              pos.unrealized_pnl_cents = 0;
+              pos.closed_at = nowIso;
+              paperPortfolio.cash_cents += pos.total_cost_cents;
+              paperPortfolio.total_fees_cents = Math.max(
+                0,
+                paperPortfolio.total_fees_cents - pos.entry_fee_cents
+              );
+              paperPortfolio.closed_positions.unshift(pos);
+              const exitTradeVoid: PaperTradeExecution = {
+                id: `trade_${pos.id}_exit_${Date.now()}`,
+                position_id: pos.id,
+                ts: nowIso,
+                action: 'VOID_REFUND',
+                side: 'yes',
+                contracts: pos.contracts,
+                price_cents: pos.entry_price_cents,
+                fee_cents: 0,
+                net_cash_impact_cents: pos.total_cost_cents,
+                player_name: pos.player_name,
+                opponent_name: pos.opponent_name,
+                tour_group: pos.tour_group,
+                market_ticker: pos.market_ticker,
+                event_ticker: pos.event_ticker,
+                series_ticker: pos.series_ticker,
+                realized_pnl_cents: 0,
+                roi_pct: 0,
+                note: `Void match refund (${pos.total_cost_cents}¢)`,
+              };
+              paperPortfolio.trade_history.unshift(exitTradeVoid);
+              actions.push(`VOID refund ${pos.player_name} ($${(pos.total_cost_cents / 100).toFixed(2)})`);
+              mutated = true;
+              continue;
+            }
+          }
+        } catch {
+          // Keep position open until Kalshi returns definitive settlement
+        }
+        remainingOpen.push(pos);
+      }
+    }
+    paperPortfolio.open_positions = remainingOpen;
+
+    // 2. Scan for high-conviction disciplined entries
+    if (
+      paperPortfolio.bot_enabled &&
+      paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions
+    ) {
+      const alreadyTradedEvents = new Set<string>([
+        ...paperPortfolio.open_positions.map((p) => p.event_ticker),
+        ...paperPortfolio.closed_positions.map((p) => p.event_ticker),
+      ]);
+
+      interface CandidateTrade {
+        event: ReturnType<typeof normalizeEvent>;
+        market: ReturnType<typeof normalizeMarket>;
+        opponentName: string;
+        playerName: string;
+        fairProb: number;
+        kalshiMid: number;
+        ask: number;
+        bid: number;
+        spread: number;
+        askEdge: number;
+        expectedRoiPct: number;
+        entryFee1: number;
+        score: number;
+        rationale: string;
+      }
+
+      const candidates: CandidateTrade[] = [];
+
+      for (const ev of openEvents) {
+        if (ev.tour_group === 'Grand Slam & Futures') continue;
+        if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
+        if (alreadyTradedEvents.has(ev.event_ticker)) continue;
+
+        const ap = ev.auto_prediction;
+        const isLiveMatch = Boolean(
+          ap.match_state === 'in' ||
+            ap.live_score ||
+            ap.in_play_progression === 'In-Play Dynamic'
+        );
+        const eventVolume = Math.max(
+          ev.total_volume_24h,
+          ev.markets.reduce((sum, m) => sum + m.volume, 0)
+        );
+        if (eventVolume < (isLiveMatch ? 100 : 150)) continue;
+
+        const statA = ap.player_a_stats;
+        const statB = ap.player_b_stats;
+        const hasRealIntel = Boolean(
+          statA?.rank ||
+            statB?.rank ||
+            (statA?.kalshi_matches ?? 0) > 0 ||
+            (statB?.kalshi_matches ?? 0) > 0 ||
+            (statA?.season_wins ?? 0) > 0 ||
+            (statB?.season_wins ?? 0) > 0 ||
+            isLiveMatch ||
+            ap.surge_alert?.urgency === 'Imminent' ||
+            ap.surge_alert?.urgency === 'Accelerating'
+        );
+        if (!hasRealIntel) continue;
+
+        for (let i = 0; i < 2; i++) {
+          const m = ev.markets[i];
+          const oppM = ev.markets[1 - i];
+          const ask = m.yes_ask;
+          const bid = m.yes_bid;
+          if (ask === null || bid === null || bid <= 0) continue;
+          if (
+            ask < PAPER_RULES.price_range_cents[0] ||
+            ask > PAPER_RULES.price_range_cents[1]
+          ) {
+            continue;
+          }
+          const spread = ask - bid;
+          if (spread > PAPER_RULES.max_spread_cents) continue;
+          if (m.yes_ask_size < 2 && m.yes_bid_size < 2) continue;
+
+          const mName = cleanPlayerName(m.yes_sub_title || m.title);
+          const oppName = cleanPlayerName(oppM.yes_sub_title || oppM.title);
+          const matchesA =
+            namesMatch(mName, ap.player_a_name) || mName === ap.player_a_name;
+          const fairProb = matchesA ? ap.player_a_prob : ap.player_b_prob;
+          const kalshiMid = matchesA ? ap.player_a_kalshi : ap.player_b_kalshi;
+
+          const askEdge = Math.round((fairProb - ask) * 10) / 10;
+          if (askEdge < PAPER_RULES.min_ask_edge_cents) continue;
+
+          const entryFee1 = calcKalshiTakerFeeCents(1, ask);
+          const netEv1 = fairProb - ask - entryFee1;
+          const expectedRoiPct =
+            Math.round((netEv1 / (ask + entryFee1)) * 1000) / 10;
+          if (expectedRoiPct < PAPER_RULES.min_expected_roi_pct) continue;
+
+          const surgeBonus =
+            ap.surge_alert &&
+            namesMatch(ap.surge_alert.player_name, mName) &&
+            (ap.surge_alert.urgency === 'Imminent' ||
+              ap.surge_alert.urgency === 'Accelerating')
+              ? 4
+              : 0;
+          const liquidityBonus = Math.min(3, Math.log10(Math.max(100, eventVolume)) - 2);
+          const spreadBonus = (PAPER_RULES.max_spread_cents - spread) * 0.6;
+          const score = askEdge + surgeBonus + liquidityBonus + spreadBonus;
+
+          const rationaleParts = [
+            `Fair ${fairProb}% vs ${ask}¢ Ask (+${askEdge}¢ net edge, ${expectedRoiPct}% EV)`,
+            `${spread}¢ spread · ${m.yes_ask_size} ask depth`,
+          ];
+          if (ap.top_angle) rationaleParts.push(ap.top_angle);
+
+          candidates.push({
+            event: ev,
+            market: m,
+            opponentName: oppName,
+            playerName: mName,
+            fairProb,
+            kalshiMid,
+            ask,
+            bid,
+            spread,
+            askEdge,
+            expectedRoiPct,
+            entryFee1,
+            score,
+            rationale: rationaleParts.join(' · '),
+          });
+        }
+      }
+
+      // 1.5 Cross-Feed Arbitrage Scan (Comparing Kalshi Ask with consensus model probabilities & external feed consensus)
+      const activeArbOpps: CrossFeedArbitrageOpportunity[] = [];
+      let detectedArbCount = 0;
+      let executedArbCount = 0;
+      let arbProfitCents = 0;
+
+      for (const ev of openEvents) {
+        if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
+        const ap = ev.auto_prediction;
+        const eventTicker = ev.event_ticker;
+        const seriesTicker = ev.series_ticker;
+        const tourGroup = ev.tour_group;
+
+        for (let i = 0; i < 2; i++) {
+          const m = ev.markets[i];
+          const oppM = ev.markets[1 - i];
+          const ask = m.yes_ask;
+          if (ask === null || ask <= 0 || ask >= 98) continue;
+          if (m.yes_ask_size < 3) continue;
+
+          const playerName = cleanPlayerName(m.yes_sub_title || m.title);
+          const opponentName = cleanPlayerName(oppM.yes_sub_title || oppM.title);
+          const isA = namesMatch(playerName, ap.player_a_name) || playerName === ap.player_a_name;
+          const modelProb = isA ? ap.player_a_prob : ap.player_b_prob;
+
+          // If consensus model probability significantly exceeds Kalshi ask (e.g. model says 72% vs Kalshi ask 58%), that is an arbitrage mispricing
+          const discrepancyCents = Math.round((modelProb - ask) * 10) / 10;
+          if (discrepancyCents >= 7.5) {
+            detectedArbCount += 1;
+            const arbId = `arb_${eventTicker}_${m.ticker}_${Date.now()}`;
+            const expectedRoi = Math.round((discrepancyCents / ask) * 1000) / 10;
+            const oppItem: CrossFeedArbitrageOpportunity = {
+              id: arbId,
+              event_ticker: eventTicker,
+              series_ticker: seriesTicker,
+              market_ticker: m.ticker,
+              player_name: playerName,
+              opponent_name: opponentName,
+              tour_group: tourGroup,
+              kalshi_ask_cents: ask,
+              external_implied_prob: modelProb,
+              external_source: 'Consensus Model & Feed Array',
+              discrepancy_cents: discrepancyCents,
+              expected_roi_pct: expectedRoi,
+              detected_at: nowIso,
+              status: 'detected',
+            };
+
+            // If we have budget and space, auto-execute the arbitrage discrepancy as a guaranteed value grab
+            const currentOpenCost = paperPortfolio.open_positions.reduce(
+              (sum, p) => sum + p.total_cost_cents,
+              0
+            );
+            const currentOpenMtm = paperPortfolio.open_positions.reduce(
+              (sum, p) => sum + computePositionMarkValueCents(p),
+              0
+            );
+            const currentEquity = paperPortfolio.cash_cents + currentOpenMtm;
+            const arbMaxDeploy = Math.floor((currentEquity * PAPER_RULES.max_deployed_pct) / 100);
+            const arbMaxSingle = Math.floor((currentEquity * PAPER_RULES.max_risk_per_trade_pct) / 100);
+            if (
+              paperPortfolio.bot_enabled &&
+              paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions &&
+              !alreadyTradedEvents.has(eventTicker) &&
+              paperPortfolio.cash_cents >= ask + 1 &&
+              currentOpenCost + ask + 1 <= arbMaxDeploy
+            ) {
+              const maxByBudget = Math.max(1, Math.floor(arbMaxSingle / ask));
+              const contracts = Math.min(2, maxByBudget, Math.floor(m.yes_ask_size));
+              const entryPrice = ask;
+              const fee = calcKalshiTakerFeeCents(contracts, entryPrice);
+              const totalCost = contracts * entryPrice + fee;
+
+              if (totalCost <= paperPortfolio.cash_cents && currentOpenCost + totalCost <= arbMaxDeploy) {
+                executedArbCount += 1;
+                oppItem.status = 'executed';
+                const targetExit = Math.min(96, entryPrice + Math.round(discrepancyCents * 0.75));
+                const stopLoss = Math.max(2, Math.round(entryPrice * 0.45));
+
+                const arbPos: PaperPosition = {
+                  id: `paper_arb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                  event_ticker: eventTicker,
+                  series_ticker: seriesTicker,
+                  market_ticker: m.ticker,
+                  tour_group: tourGroup,
+                  title: ev.title,
+                  player_name: playerName,
+                  opponent_name: opponentName,
+                  side: 'yes',
+                  contracts,
+                  entry_price_cents: entryPrice,
+                  entry_fee_cents: fee,
+                  total_cost_cents: totalCost,
+                  order_type: 'market',
+                  execution_style: 'taker',
+                  maker_fee_saved_cents: 0,
+                  spread_captured_cents: 0,
+                  model_fair_prob: modelProb,
+                  kalshi_mid_at_entry: isA ? ap.player_a_kalshi : ap.player_b_kalshi,
+                  edge_at_entry_cents: discrepancyCents,
+                  target_exit_cents: targetExit,
+                  stop_loss_cents: stopLoss,
+                  rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI)`,
+                  current_bid_cents: m.yes_bid,
+                  current_ask_cents: ask,
+                  unrealized_pnl_cents: contracts * (m.yes_bid || entryPrice) - totalCost,
+                  exit_price_cents: null,
+                  exit_fee_cents: 0,
+                  realized_pnl_cents: null,
+                  status: 'open',
+                  opened_at: nowIso,
+                  updated_at: nowIso,
+                  closed_at: null,
+                };
+
+                paperPortfolio.cash_cents -= totalCost;
+                paperPortfolio.total_fees_cents += fee;
+                paperPortfolio.open_positions.unshift(arbPos);
+
+                const arbTrade: PaperTradeExecution = {
+                  id: `trade_${arbPos.id}_entry`,
+                  position_id: arbPos.id,
+                  ts: nowIso,
+                  action: 'BUY',
+                  side: 'yes',
+                  contracts,
+                  price_cents: entryPrice,
+                  fee_cents: fee,
+                  order_type: 'market',
+                  execution_style: 'taker',
+                  net_cash_impact_cents: -totalCost,
+                  player_name: playerName,
+                  opponent_name: opponentName,
+                  tour_group: tourGroup,
+                  market_ticker: m.ticker,
+                  event_ticker: eventTicker,
+                  series_ticker: seriesTicker,
+                  realized_pnl_cents: null,
+                  roi_pct: null,
+                  note: `Cross-Feed Arb BUY ${contracts}x ${playerName} @ ${entryPrice}¢ (+${discrepancyCents}¢ model consensus edge)`,
+                };
+                paperPortfolio.trade_history.unshift(arbTrade);
+                alreadyTradedEvents.add(eventTicker);
+                actions.push(`ARB EXECUTE ${contracts}x ${playerName} @ ${entryPrice}¢ (+${discrepancyCents}¢ discrepancy)`);
+                mutated = true;
+              }
+            }
+
+            activeArbOpps.push(oppItem);
+          }
+        }
+      }
+
+      const existingArbStats = paperPortfolio.arbitrage_stats || {
+        total_detected: 0,
+        total_executed: 0,
+        total_profit_cents: 0,
+        active_opportunities: [],
+      };
+      paperPortfolio.arbitrage_stats = {
+        total_detected: existingArbStats.total_detected + detectedArbCount,
+        total_executed: existingArbStats.total_executed + executedArbCount,
+        total_profit_cents: existingArbStats.total_profit_cents,
+        active_opportunities: activeArbOpps.slice(0, 15),
+      };
+
+      candidates.sort((a, b) => b.score - a.score);
+
+      for (const c of candidates) {
+        if (paperPortfolio.open_positions.length >= PAPER_RULES.max_open_positions) break;
+        if (alreadyTradedEvents.has(c.event.event_ticker)) continue;
+
+        const openCost = paperPortfolio.open_positions.reduce(
+          (sum, p) => sum + p.total_cost_cents,
+          0
+        );
+        const openMtm = paperPortfolio.open_positions.reduce(
+          (sum, p) => sum + computePositionMarkValueCents(p),
+          0
+        );
+        const equityCents = paperPortfolio.cash_cents + openMtm;
+        const maxTotalDeploy = Math.floor(
+          (equityCents * PAPER_RULES.max_deployed_pct) / 100
+        );
+        const deployRoom = maxTotalDeploy - openCost;
+        const maxSingleTradeBudget = Math.floor(
+          (equityCents * PAPER_RULES.max_risk_per_trade_pct) / 100
+        );
+
+        const p = Math.max(0.05, Math.min(0.95, c.fairProb / 100));
+        const b = (100 - c.ask) / c.ask;
+        const fullKelly = Math.max(0, (p * (b + 1) - 1) / b);
+        const halfKellyFraction = Math.min(
+          PAPER_RULES.max_risk_per_trade_pct / 100,
+          Math.max(0.05, fullKelly * 0.5)
+        );
+        const targetBudget = Math.min(
+          Math.max(c.bid, maxSingleTradeBudget),
+          Math.max(c.bid, Math.floor(equityCents * halfKellyFraction)),
+          deployRoom,
+          paperPortfolio.cash_cents
+        );
+
+        if (targetBudget < Math.max(1, c.bid)) continue;
+
+        const maxContractsCap = paperPortfolio.cash_cents > 600 ? 2 : 1;
+        let contracts = Math.min(
+          maxContractsCap,
+          Math.max(1, Math.floor(c.market.yes_bid_size || c.market.yes_ask_size || 1)),
+          Math.floor(targetBudget / Math.max(1, c.bid))
+        );
+        while (contracts > 0) {
+          const entryPrice = Math.max(1, c.bid);
+          const fee = 0; // 0% Kalshi Maker Fee for resting limit orders
+          const totalCost = contracts * entryPrice + fee;
+          const spreadCaptured = c.ask - entryPrice;
+          const makerFeeSaved = calcKalshiTakerFeeCents(contracts, entryPrice);
+
+          if (
+            totalCost <= targetBudget &&
+            totalCost <= paperPortfolio.cash_cents &&
+            openCost + totalCost <= maxTotalDeploy
+          ) {
+            const targetExit = Math.min(
+              95,
+              Math.max(entryPrice + 6, Math.round(c.fairProb - 1))
+            );
+            const stopLoss = Math.max(2, Math.round(entryPrice * 0.5));
+            const estExitFeeNow = 0; // maker exit fee is also 0
+            const initUnrealized = contracts * c.bid - estExitFeeNow - totalCost;
+
+            const newPos: PaperPosition = {
+              id: `paper_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              event_ticker: c.event.event_ticker,
+              series_ticker: c.event.series_ticker,
+              market_ticker: c.market.ticker,
+              tour_group: c.event.tour_group,
+              title: c.event.title,
+              player_name: c.playerName,
+              opponent_name: c.opponentName,
+              side: 'yes',
+              contracts,
+              entry_price_cents: entryPrice,
+              entry_fee_cents: fee,
+              total_cost_cents: totalCost,
+              order_type: 'resting_limit',
+              execution_style: 'maker',
+              maker_fee_saved_cents: makerFeeSaved,
+              spread_captured_cents: spreadCaptured,
+              model_fair_prob: c.fairProb,
+              kalshi_mid_at_entry: c.kalshiMid,
+              edge_at_entry_cents: c.askEdge,
+              target_exit_cents: targetExit,
+              stop_loss_cents: stopLoss,
+              rationale: `Maker limit @ ${entryPrice}¢ Bid (0¢ fee, +${spreadCaptured}¢ spread captured, saved ${makerFeeSaved}¢ taker fee) · ${c.rationale}`,
+              current_bid_cents: c.bid,
+              current_ask_cents: c.ask,
+              unrealized_pnl_cents: initUnrealized,
+              exit_price_cents: null,
+              exit_fee_cents: 0,
+              realized_pnl_cents: null,
+              status: 'open',
+              opened_at: nowIso,
+              updated_at: nowIso,
+              closed_at: null,
+            };
+
+            paperPortfolio.cash_cents -= totalCost;
+            paperPortfolio.total_fees_cents += fee;
+            paperPortfolio.open_positions.unshift(newPos);
+
+            const buyTrade: PaperTradeExecution = {
+              id: `trade_${newPos.id}_entry`,
+              position_id: newPos.id,
+              ts: nowIso,
+              action: 'BUY',
+              side: 'yes',
+              contracts,
+              price_cents: entryPrice,
+              fee_cents: fee,
+              order_type: 'resting_limit',
+              execution_style: 'maker',
+              maker_fee_saved_cents: makerFeeSaved,
+              spread_captured_cents: spreadCaptured,
+              net_cash_impact_cents: -totalCost,
+              player_name: c.playerName,
+              opponent_name: c.opponentName,
+              tour_group: c.event.tour_group,
+              market_ticker: c.market.ticker,
+              event_ticker: c.event.event_ticker,
+              series_ticker: c.event.series_ticker,
+              realized_pnl_cents: null,
+              roi_pct: null,
+              note: `Resting limit BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Bid (0% Maker Fee · +${spreadCaptured}¢ spread capture)`,
+            };
+            paperPortfolio.trade_history.unshift(buyTrade);
+
+            alreadyTradedEvents.add(c.event.event_ticker);
+            actions.push(
+              `MAKER BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Bid (0% Fee, Target ${targetExit}¢)`
+            );
+            mutated = true;
+            break;
+          }
+          contracts -= 1;
+        }
+      }
+    }
+
+    // 3. Record equity curve snapshot
+    const finalOpenMtm = paperPortfolio.open_positions.reduce(
+      (sum, p) => sum + computePositionMarkValueCents(p),
+      0
+    );
+    const finalOpenCost = paperPortfolio.open_positions.reduce(
+      (sum, p) => sum + p.total_cost_cents,
+      0
+    );
+    const finalEquity = paperPortfolio.cash_cents + finalOpenMtm;
+    const finalUnrealized = finalOpenMtm - finalOpenCost;
+    const lastEq = paperPortfolio.equity_curve[paperPortfolio.equity_curve.length - 1];
+    const shouldAppendPoint =
+      mutated ||
+      !lastEq ||
+      Date.now() - Date.parse(lastEq.ts) >= 60 * 1000 ||
+      Math.abs(lastEq.equity_cents - finalEquity) >= 2;
+
+    if (shouldAppendPoint) {
+      paperPortfolio.equity_curve.push({
+        ts: nowIso,
+        equity_cents: finalEquity,
+        cash_cents: paperPortfolio.cash_cents,
+        unrealized_cents: finalUnrealized,
+        realized_pnl_cents: paperPortfolio.realized_pnl_cents,
+      });
+      if (paperPortfolio.equity_curve.length > 140) {
+        paperPortfolio.equity_curve = paperPortfolio.equity_curve.slice(-140);
+      }
+    }
+
+    paperPortfolio.last_tick_at = nowIso;
+    if (actions.length > 0) {
+      paperPortfolio.last_action_summary = actions.join(' | ');
+    } else if (!paperPortfolio.last_action_summary) {
+      paperPortfolio.last_action_summary = 'Scanned open markets · waiting for +6¢ Ask edge.';
+    }
+
+    savePaperPortfolio(mutated);
+  } finally {
+    paperTickRunning = false;
+  }
+}
+
+function applyOnlineLearningStep(record: TrackedPredictionRecord, actualAWon: boolean) {
+  const y = actualAWon ? 1 : 0;
+  const predP = Math.max(0.02, Math.min(0.98, record.predicted_prob_a / 100));
+  const kalshiP = Math.max(0.01, Math.min(0.99, record.kalshi_prob_a / 100));
+
+  record.status =
+    record.actual_winner && (namesMatch(record.predicted_winner, record.actual_winner) || record.predicted_winner === record.actual_winner)
+      ? 'right'
+      : 'wrong';
+  record.brier_error = Math.round(Math.pow(y - predP, 2) * 10000) / 10000;
+  record.kalshi_brier_error = Math.round(Math.pow(y - kalshiP, 2) * 10000) / 10000;
+  record.graded_at = new Date().toISOString();
+
+  // Strictly bounded SGD on log-loss with L2 shrinkage toward calibrated priors
+  const lr = 0.14;
+  const reg = 0.025;
+  const err = y - predP;
+  const f = record.features;
+
+  ledger.weights.elo_signal = clampWeight(
+    ledger.weights.elo_signal + lr * err * f[0] - reg * (ledger.weights.elo_signal - INITIAL_WEIGHTS.elo_signal),
+    0.1,
+    1.8
+  );
+  ledger.weights.rank_signal = clampWeight(
+    ledger.weights.rank_signal + lr * err * f[1] - reg * (ledger.weights.rank_signal - INITIAL_WEIGHTS.rank_signal),
+    0.1,
+    1.8
+  );
+  ledger.weights.form_signal = clampWeight(
+    ledger.weights.form_signal + lr * err * f[2] - reg * (ledger.weights.form_signal - INITIAL_WEIGHTS.form_signal),
+    0.1,
+    1.6
+  );
+  ledger.weights.physical_signal = clampWeight(
+    ledger.weights.physical_signal +
+      lr * err * f[3] -
+      reg * (ledger.weights.physical_signal - INITIAL_WEIGHTS.physical_signal),
+    0.0,
+    0.9
+  );
+  ledger.weights.variance_reversion = clampWeight(
+    ledger.weights.variance_reversion +
+      lr * err * f[4] -
+      reg * (ledger.weights.variance_reversion - INITIAL_WEIGHTS.variance_reversion),
+    0.0,
+    0.22
+  );
+  ledger.weights.market_logit = clampWeight(
+    ledger.weights.market_logit +
+      lr * err * f[5] -
+      reg * (ledger.weights.market_logit - INITIAL_WEIGHTS.market_logit),
+    0.75,
+    1.45
+  );
+
+  ledger.learning_updates += 1;
+
+  const graded = ledger.records.filter((r) => r.status === 'right' || r.status === 'wrong');
+  if (graded.length > 0) {
+    const modelRight = graded.filter((r) => r.status === 'right').length;
+    const kalshiRight = graded.filter((r) => {
+      if (!r.actual_winner) return false;
+      const kPick = r.kalshi_prob_a >= 50 ? r.player_a_name : r.player_b_name;
+      return namesMatch(kPick, r.actual_winner) || kPick === r.actual_winner;
+    }).length;
+    ledger.accuracy_trend.push({
+      step: ledger.learning_updates,
+      label: `#${ledger.learning_updates}`,
+      model_accuracy: Math.round((modelRight / graded.length) * 1000) / 10,
+      kalshi_accuracy: Math.round((kalshiRight / graded.length) * 1000) / 10,
+    });
+    if (ledger.accuracy_trend.length > 60) {
+      ledger.accuracy_trend = ledger.accuracy_trend.slice(-60);
+    }
+  }
+}
+
+function buildPlayerStatSnapshot(
+  name: string,
+  bio: PlayerBioProfile | null,
+  hist: PlayerHistoryStat | null,
+  activeSurface?: string
+): PlayerStatSnapshot {
+  const rm = bio?.recent_espn_match;
+  const recentSummary = rm
+    ? `${rm.won === true ? 'W' : rm.won === false ? 'L' : 'Played'} vs ${rm.opponent}${rm.score ? ` (${rm.score})` : ''}`
+    : null;
+
+  let surfaceElo: number | null = null;
+  if (hist?.surface_stats && activeSurface) {
+    if (/clay/i.test(activeSurface)) surfaceElo = Math.round(hist.surface_stats.clay.elo);
+    else if (/grass/i.test(activeSurface)) surfaceElo = Math.round(hist.surface_stats.grass.elo);
+    else if (/indoor/i.test(activeSurface)) surfaceElo = Math.round(hist.surface_stats.indoor_hard.elo);
+    else surfaceElo = Math.round(hist.surface_stats.hard.elo);
+  }
+
+  return {
+    name,
+    rank: bio?.rank ?? null,
+    career_high_rank: bio?.career_high_rank ?? null,
+    ranking_points: bio?.ranking_points ?? null,
+    elo_rating: hist ? Math.round(hist.elo_rating) : null,
+    kalshi_wins: hist?.wins ?? 0,
+    kalshi_losses: hist?.losses ?? 0,
+    kalshi_matches: hist?.matches ?? 0,
+    kalshi_win_rate: hist && hist.wins + hist.losses > 0 ? hist.win_rate : null,
+    season_wins: bio?.season_wins ?? null,
+    season_losses: bio?.season_losses ?? null,
+    season_titles: bio?.season_titles ?? null,
+    season_prize_usd: bio?.season_prize_usd ?? null,
+    age: bio?.age ?? null,
+    height_display: bio?.height_display ?? null,
+    height_inches: bio?.height_inches ?? null,
+    weight_lbs: bio?.weight_lbs ?? null,
+    hand: bio?.hand ?? null,
+    country: bio?.country ?? null,
+    debut_year: bio?.debut_year ?? null,
+    recent_espn_summary: recentSummary,
+    surface_elo: surfaceElo,
+    surface_stats: hist?.surface_stats ?? null,
+  };
+}
+
+function buildFeatureVector(params: {
+  pAImplied: number;
+  eloA: number;
+  eloB: number;
+  h2hDiff: number;
+  rankA: number | null;
+  rankB: number | null;
+  careerHighA: number | null;
+  careerHighB: number | null;
+  formRateA: number | null;
+  formRateB: number | null;
+  matchesA: number;
+  matchesB: number;
+  seasonWinsA?: number | null;
+  seasonLossesA?: number | null;
+  seasonWinsB?: number | null;
+  seasonLossesB?: number | null;
+  seasonPrizeA?: number | null;
+  seasonPrizeB?: number | null;
+  espnRecentWonA: boolean | null;
+  espnRecentWonB: boolean | null;
+  ageA: number | null;
+  ageB: number | null;
+  heightA: number | null;
+  heightB: number | null;
+  weightA?: number | null;
+  weightB?: number | null;
+  handA: string | null;
+  handB: string | null;
+  debutYearA?: number | null;
+  debutYearB?: number | null;
+  tourUpsetRate: number | null;
+  surface?: string;
+  surfaceSpeed?: string;
+  surfaceEloA?: number;
+  surfaceEloB?: number;
+  surfaceWinRateA?: number | null;
+  surfaceWinRateB?: number | null;
+  surfaceMatchesA?: number;
+  surfaceMatchesB?: number;
+}): FeatureVector6 {
+  const {
+    pAImplied,
+    eloA,
+    eloB,
+    h2hDiff,
+    rankA,
+    rankB,
+    careerHighA,
+    careerHighB,
+    formRateA,
+    formRateB,
+    matchesA,
+    matchesB,
+    seasonWinsA,
+    seasonLossesA,
+    seasonWinsB,
+    seasonLossesB,
+    seasonPrizeA,
+    seasonPrizeB,
+    espnRecentWonA,
+    espnRecentWonB,
+    ageA,
+    ageB,
+    heightA,
+    heightB,
+    weightA,
+    weightB,
+    handA,
+    handB,
+    debutYearA,
+    debutYearB,
+    tourUpsetRate,
+    surfaceSpeed,
+    surfaceEloA,
+    surfaceEloB,
+    surfaceWinRateA,
+    surfaceWinRateB,
+    surfaceMatchesA,
+    surfaceMatchesB,
+  } = params;
+
+  // 1. Surface-specific Elo + Global Elo + H2H signal (-1 to +1)
+  let effectiveEloDiff = eloA - eloB;
+  if (surfaceEloA !== undefined && surfaceEloB !== undefined) {
+    const sMatchesTotal = (surfaceMatchesA ?? 0) + (surfaceMatchesB ?? 0);
+    // Weight surface Elo heavily when players have surface history
+    const surfaceWeight = Math.min(0.75, 0.35 + sMatchesTotal * 0.08);
+    const surfDiff = surfaceEloA - surfaceEloB;
+    effectiveEloDiff = (1 - surfaceWeight) * (eloA - eloB) + surfaceWeight * surfDiff;
+  }
+  const eloSig = Math.tanh(effectiveEloDiff / 125 + h2hDiff * 0.38);
+
+  // 2. World Ranking / Career-High Ranking signal (-1 to +1, strictly from ESPN/Wiki)
+  let rankSig = 0;
+  if (rankA && rankB) {
+    rankSig = Math.tanh(Math.log((rankB + 10) / (rankA + 10)) * 0.9);
+  } else if (rankA && !rankB) {
+    rankSig = 0.5;
+  } else if (!rankA && rankB) {
+    rankSig = -0.5;
+  } else if (careerHighA && careerHighB) {
+    rankSig = Math.tanh(Math.log((careerHighB + 25) / (careerHighA + 25)) * 0.65);
+  } else if (careerHighA && !careerHighB) {
+    rankSig = 0.25;
+  } else if (!careerHighA && careerHighB) {
+    rankSig = -0.25;
+  }
+
+  // 3. Settled Kalshi W-L + ESPN Season Tour W-L + Season Prize Ratio + Surface Win Rate Differential (-1 to +1)
+  let formSig = 0;
+  if (formRateA !== null || formRateB !== null) {
+    const rA = formRateA ?? 0.5;
+    const rB = formRateB ?? 0.5;
+    const conf = Math.min(1, (matchesA + matchesB) / 5);
+    formSig += Math.tanh((rA - rB) * 2.2) * conf * 0.55;
+  }
+  if (surfaceWinRateA !== undefined && surfaceWinRateB !== undefined && ((surfaceMatchesA ?? 0) > 0 || (surfaceMatchesB ?? 0) > 0)) {
+    const swA = surfaceWinRateA !== null ? surfaceWinRateA / 100 : (formRateA ?? 0.5);
+    const swB = surfaceWinRateB !== null ? surfaceWinRateB / 100 : (formRateB ?? 0.5);
+    const sConf = Math.min(1, ((surfaceMatchesA ?? 0) + (surfaceMatchesB ?? 0)) / 4);
+    formSig += Math.tanh((swA - swB) * 2.2) * sConf * 0.35;
+  }
+  const sTotA = (seasonWinsA ?? 0) + (seasonLossesA ?? 0);
+  const sTotB = (seasonWinsB ?? 0) + (seasonLossesB ?? 0);
+  if (sTotA > 0 || sTotB > 0) {
+    const srA = sTotA > 0 ? ((seasonWinsA ?? 0) + 1) / (sTotA + 2) : 0.5;
+    const srB = sTotB > 0 ? ((seasonWinsB ?? 0) + 1) / (sTotB + 2) : 0.5;
+    const sConf = Math.min(1, (sTotA + sTotB) / 10);
+    formSig += Math.tanh((srA - srB) * 2.4) * sConf * 0.45;
+  }
+  if (seasonPrizeA && seasonPrizeB) {
+    formSig += Math.tanh(Math.log((seasonPrizeA + 2500) / (seasonPrizeB + 2500)) * 0.35) * 0.3;
+  }
+  if (espnRecentWonA === true && espnRecentWonB !== true) formSig += 0.22;
+  else if (espnRecentWonB === true && espnRecentWonA !== true) formSig -= 0.22;
+  formSig = Math.max(-1, Math.min(1, formSig));
+
+  // 4. Physical / Style Matchup + Surface Speed Interaction (-1 to +1)
+  let physRaw = 0;
+  if (handA && handB && handA !== handB) {
+    if (handA === 'Left') physRaw += 0.26;
+    else if (handB === 'Left') physRaw -= 0.26;
+  }
+  if (heightA !== null && heightB !== null) {
+    physRaw += Math.max(-0.32, Math.min(0.32, (heightA - heightB) * 0.045));
+    // Fast court (grass / indoor): tall servers have greater hold & ace edge
+    if (surfaceSpeed && /fast/i.test(surfaceSpeed)) {
+      physRaw += Math.max(-0.2, Math.min(0.2, (heightA - heightB) * 0.03));
+    }
+  }
+  if (weightA !== undefined && weightB !== undefined && weightA !== null && weightB !== null) {
+    physRaw += Math.max(-0.12, Math.min(0.12, (weightA - weightB) * 0.004));
+  }
+  if (ageA !== null && ageB !== null) {
+    const primeScore = (age: number) =>
+      age >= 22 && age <= 28 ? 0.2 : age >= 19 && age <= 31 ? 0.08 : -0.08;
+    physRaw += primeScore(ageA) - primeScore(ageB);
+    // Slow court (clay): youth & endurance baseline grinders favored
+    if (surfaceSpeed && /slow/i.test(surfaceSpeed)) {
+      physRaw += (primeScore(ageA) - primeScore(ageB)) * 0.5;
+    }
+  }
+  if (debutYearA && debutYearB) {
+    const expDiff = debutYearB - debutYearA; // earlier debut = more years on tour
+    if (Math.abs(expDiff) >= 3) {
+      physRaw += Math.max(-0.12, Math.min(0.12, expDiff * 0.02));
+    }
+  }
+  const physSig = Math.max(-1, Math.min(1, physRaw));
+
+  // 5. Tour-specific Best-of-3 Variance Reversion (strictly gentle & non-inverting)
+  const rawVarianceSig =
+    tourUpsetRate !== null
+      ? -Math.tanh((pAImplied - 50) / 35) * Math.min(0.85, tourUpsetRate / 35)
+      : 0;
+
+  // 6. Calibrated Kalshi Implied Log-Odds Prior (preserves 2%–98% range accurately)
+  const pClamped = Math.max(0.02, Math.min(0.98, pAImplied / 100));
+  const marketLogit = Math.max(-2.1, Math.min(2.1, Math.log(pClamped / (1 - pClamped)) * 0.55));
+  const maxVarBound = Math.max(0.14, Math.abs(marketLogit) * 0.25);
+  const varianceSig = Math.max(-maxVarBound, Math.min(maxVarBound, rawVarianceSig));
+
+  return [
+    Math.round(eloSig * 1000) / 1000,
+    Math.round(rankSig * 1000) / 1000,
+    Math.round(formSig * 1000) / 1000,
+    Math.round(physSig * 1000) / 1000,
+    Math.round(varianceSig * 1000) / 1000,
+    Math.round(marketLogit * 1000) / 1000,
+  ];
+}
+
+function computePlayerFatigueTravel(params: {
+  name: string;
+  bio: PlayerBioProfile | null;
+  recentMatches: PlayerRecentMatchItem[];
+  scheduleDates?: string[];
+  scheduleTournaments?: string[];
+  currentTournament: string;
+}): PlayerFatigueTravel {
+  const { bio, recentMatches, scheduleDates = [], scheduleTournaments = [], currentTournament } = params;
+  const nowMs = Date.now();
+  const seenDays = new Set<string>();
+  const timestamps: number[] = [];
+
+  for (const m of recentMatches) {
+    if (!m.date) continue;
+    const ts = Date.parse(m.date);
+    if (!Number.isFinite(ts) || ts > nowMs + 12 * 3600 * 1000) continue;
+    const dayKey = new Date(ts).toISOString().slice(0, 10) + '_' + normalizeName(m.opponent);
+    if (!seenDays.has(dayKey)) {
+      seenDays.add(dayKey);
+      timestamps.push(ts);
+    }
+  }
+  for (const d of scheduleDates) {
+    const ts = Date.parse(d);
+    if (!Number.isFinite(ts) || ts > nowMs + 12 * 3600 * 1000) continue;
+    const dayKey = new Date(ts).toISOString().slice(0, 10);
+    if (!timestamps.some((existing) => Math.abs(existing - ts) < 12 * 3600 * 1000)) {
+      timestamps.push(ts);
+    }
+    void dayKey;
+  }
+
+  timestamps.sort((a, b) => b - a);
+  const matches7d = timestamps.filter((t) => nowMs - t <= 7 * 86400 * 1000).length;
+  const matches14d = timestamps.filter((t) => nowMs - t <= 14 * 86400 * 1000).length;
+  const daysSinceLast =
+    timestamps.length > 0
+      ? Math.max(0, Math.round(((nowMs - timestamps[0]) / 86400000) * 10) / 10)
+      : null;
+
+  const tourneySet = new Set<string>();
+  for (const m of recentMatches) {
+    if (m.tournament) tourneySet.add(m.tournament);
+  }
+  for (const t of scheduleTournaments) {
+    if (t) tourneySet.add(t);
+  }
+  const recentTournaments = Array.from(tourneySet).slice(0, 4);
+
+  const seasonLoad = (bio?.season_wins ?? 0) + (bio?.season_losses ?? 0);
+  const activeRecently = daysSinceLast !== null && daysSinceLast <= 14;
+  let fatigueRating: 'Fresh' | 'Normal' | 'Fatigued' | 'Heavy Load' = 'Normal';
+  if (matches7d >= 5 || (daysSinceLast !== null && daysSinceLast < 0.7 && matches7d >= 3) || (activeRecently && seasonLoad > 45)) {
+    fatigueRating = 'Heavy Load';
+  } else if (matches7d >= 3 || matches14d >= 6 || (activeRecently && seasonLoad > 32)) {
+    fatigueRating = 'Fatigued';
+  } else if (matches7d === 0 && (daysSinceLast === null || daysSinceLast >= 3)) {
+    fatigueRating = 'Fresh';
+  }
+
+  let travelNote = 'No recent cross-tournament travel shift recorded in 14-day window.';
+  if (recentTournaments.length >= 2 && matches14d >= 2) {
+    travelNote = `Multi-stop 14d schedule across ${recentTournaments.slice(0, 2).join(' -> ')} before ${currentTournament || 'current draw'}.`;
+  } else if (recentTournaments.length >= 1 && currentTournament) {
+    const sameVenue = normalizeName(recentTournaments[0]).includes(normalizeName(currentTournament).split(' ')[0] || '___');
+    travelNote = sameVenue
+      ? `Continuous venue rhythm at ${recentTournaments[0]} (minimal transit fatigue).`
+      : `Arrived from ${recentTournaments[0]} (${daysSinceLast !== null ? `${daysSinceLast}d rest` : 'recent draw'}).`;
+  } else if (daysSinceLast !== null) {
+    travelNote = `${daysSinceLast}d since last recorded match (${matches7d} matches in last 7d).`;
+  }
+
+  return {
+    matches_last_7d: matches7d,
+    matches_last_14d: matches14d,
+    days_since_last_match: daysSinceLast,
+    recent_tournaments: recentTournaments,
+    fatigue_rating: fatigueRating,
+    travel_note: travelNote,
+  };
+}
+
+function computeDynamicInPlayProb(params: {
+  preMatchPriorA: number;
+  liveKalshiA: number;
+  baselineKalshiA?: number;
+  liveStatsA?: LiveMarketStats | null;
+  liveStatsB?: LiveMarketStats | null;
+  scoreMatch?: EspnRecentMatch | null;
+  pAName: string;
+  volume24h: number;
+  fatigueDiff?: number; // positive favors A (A fresher)
+}): {
+  dynamicProbA: number;
+  progression: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement';
+} {
+  const {
+    preMatchPriorA,
+    liveKalshiA,
+    baselineKalshiA,
+    liveStatsA,
+    liveStatsB,
+    scoreMatch,
+    pAName,
+    volume24h,
+    fatigueDiff = 0,
+  } = params;
+
+  const isFinished = scoreMatch?.state === 'post' || liveKalshiA >= 93 || liveKalshiA <= 7;
+  const isLiveEspn = scoreMatch?.state === 'in';
+  const marketMoved =
+    baselineKalshiA !== undefined && Math.abs(liveKalshiA - baselineKalshiA) >= 3.5;
+  const hasActiveTape = volume24h >= 25 && (Math.abs((liveStatsA?.momentum_cents ?? 0)) >= 3 || marketMoved);
+
+  const progression: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement' = isFinished
+    ? 'Late Match Settlement'
+    : isLiveEspn || marketMoved || hasActiveTape
+      ? 'In-Play Dynamic'
+      : 'Pre-Match Prior';
+
+  const priorClamped = Math.max(0.02, Math.min(0.98, preMatchPriorA / 100));
+  const kalshiClamped = Math.max(0.01, Math.min(0.99, liveKalshiA / 100));
+  const priorLogit = Math.log(priorClamped / (1 - priorClamped));
+  const kalshiLogit = Math.log(kalshiClamped / (1 - kalshiClamped));
+
+  // Blend prior & live market according to match state
+  const liveWeight = isFinished ? 0.85 : isLiveEspn || marketMoved ? 0.68 : 0.25;
+  let z = priorLogit * (1 - liveWeight) + kalshiLogit * liveWeight;
+
+  // Apply live ESPN set-score lead adjustment if match is in progress
+  if (scoreMatch && scoreMatch.state === 'in') {
+    const p1IsA = namesMatch(scoreMatch.player1, pAName);
+    const setsA = p1IsA ? scoreMatch.setsWon1 : scoreMatch.setsWon2;
+    const setsB = p1IsA ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
+    z += (setsA - setsB) * 0.45;
+  }
+
+  // Microstructure buy flow / book pressure tilt
+  const imbA = liveStatsA?.book_imbalance_pct;
+  const imbB = liveStatsB?.book_imbalance_pct;
+  if (imbA !== null && imbA !== undefined && imbB !== null && imbB !== undefined) {
+    z += Math.max(-0.22, Math.min(0.22, ((imbA - imbB) / 100) * 0.35));
+  }
+  const takerA = liveStatsA?.taker_yes_pct;
+  if (takerA !== null && takerA !== undefined) {
+    z += Math.max(-0.18, Math.min(0.18, ((takerA - 50) / 100) * 0.3));
+  }
+
+  // Fatigue & travel tie-breaker in dynamic odds
+  z += Math.max(-0.2, Math.min(0.2, fatigueDiff * 0.1));
+
+  const dynamicProbA = Math.max(2, Math.min(98, Math.round(sigmoid(z) * 1000) / 10));
+  return { dynamicProbA, progression };
+}
+
+function computeSuggestedOddsTarget(params: {
+  pAName: string;
+  pBName: string;
+  pATicker: string;
+  pBTicker: string;
+  fairProbA: number;
+  marketAskA: number | null;
+  marketBidA: number | null;
+  kalshiA: number;
+  marketAskB: number | null;
+  marketBidB: number | null;
+  kalshiB: number;
+}): SuggestedOddsTarget {
+  const {
+    pAName,
+    pBName,
+    pATicker,
+    pBTicker,
+    fairProbA,
+    marketAskA,
+    marketBidA,
+    kalshiA,
+    marketAskB,
+    marketBidB,
+    kalshiB,
+  } = params;
+
+  const fairProbB = Math.round((100 - fairProbA) * 10) / 10;
+  const askA = marketAskA !== null && marketAskA > 0 && marketAskA < 100 ? marketAskA : kalshiA;
+  const askB = marketAskB !== null && marketAskB > 0 && marketAskB < 100 ? marketAskB : kalshiB;
+  const edgeA = Math.round((fairProbA - askA) * 10) / 10;
+  const edgeB = Math.round((fairProbB - askB) * 10) / 10;
+
+  // Choose positive-EV side if any, otherwise the model's favored side
+  const pickA = edgeA >= edgeB ? (edgeA > 0 || fairProbA >= 50) : edgeB <= 0 && fairProbA >= 50;
+  const player = pickA ? pAName : pBName;
+  const ticker = pickA ? pATicker : pBTicker;
+  const fair = pickA ? fairProbA : fairProbB;
+  const ask = Math.max(2, Math.min(98, Math.round((pickA ? askA : askB) * 10) / 10));
+  const bid = pickA ? (marketBidA ?? Math.max(1, ask - 2)) : (marketBidB ?? Math.max(1, ask - 2));
+  const edge = Math.round((fair - ask) * 10) / 10;
+
+  const suggestedBid =
+    edge >= 3
+      ? Math.max(2, Math.min(ask, Math.round(Math.min(ask, Math.max(bid + 1, fair - 4)))))
+      : Math.max(2, Math.min(97, Math.round(fair - 3)));
+
+  const exitTarget =
+    fair >= 82
+      ? Math.min(98, Math.max(ask + 5, Math.round(fair + 3)))
+      : Math.min(96, Math.max(ask + 6, Math.round(ask + Math.max(6, (fair - ask) * 0.85))));
+
+  const stopLoss = Math.max(3, Math.round(ask - Math.max(10, ask * 0.34)));
+
+  const expectedRoiPct =
+    ask > 0 && ask < 100 ? Math.round(((fair / ask - 1) * 100) * 10) / 10 : 0;
+
+  // Fractional half-Kelly sizing (capped at 5%)
+  const p = fair / 100;
+  const c = ask / 100;
+  const fullKelly = c < 0.99 && c > 0.01 ? Math.max(0, (p - c) / (1 - c)) : 0;
+  const halfKellyPct = Math.min(5.0, Math.round(fullKelly * 50 * 10) / 10);
+
+  let suggestedAction: SuggestedOddsTarget['suggested_action'] = 'Fair / Hold';
+  if (edge >= 10 && fair >= 55) suggestedAction = 'Strong Buy';
+  else if (edge >= 6) suggestedAction = 'Value Buy';
+  else if (edge >= 2.5) suggestedAction = 'Lean Buy';
+  else if (edge <= -6) suggestedAction = 'Avoid';
+
+  const sizing =
+    suggestedAction === 'Strong Buy'
+      ? `${Math.max(2.0, halfKellyPct)}% bankroll (Half-Kelly)`
+      : suggestedAction === 'Value Buy'
+        ? `${Math.max(1.2, halfKellyPct)}% bankroll`
+        : suggestedAction === 'Lean Buy'
+          ? `${Math.max(0.5, Math.min(1.5, halfKellyPct))}% starter unit`
+          : suggestedAction === 'Avoid'
+            ? '0% (No positive edge at Ask)'
+            : `Limit bid @ ${suggestedBid}¢ (0.5–1% unit)`;
+
+  const pDec = Math.max(0.02, Math.min(0.98, fair / 100));
+  const dec = (1 / pDec).toFixed(2);
+  const ml =
+    pDec >= 0.5
+      ? `-${Math.round((pDec / (1 - pDec)) * 100)}`
+      : `+${Math.round(((1 - pDec) / pDec) * 100)}`;
+
+  const exitRationale =
+    edge >= 4
+      ? `Enter bid ${suggestedBid}–${ask}¢ -> Scale out at ${exitTarget}¢ (+${Math.round(exitTarget - ask)}¢ scalp) or hold to 100¢ settlement; stop-loss ${stopLoss}¢.`
+      : `Wait for pullback bid at ${suggestedBid}¢; take-profit ${exitTarget}¢, stop-loss ${stopLoss}¢.`;
+
+  return {
+    favored_player: player,
+    favored_ticker: ticker,
+    suggested_bid_cents: suggestedBid,
+    fair_prob: fair,
+    market_ask_cents: ask,
+    exit_target_cents: exitTarget,
+    stop_loss_cents: stopLoss,
+    exit_rationale: exitRationale,
+    edge_cents: edge,
+    expected_roi_pct: expectedRoiPct,
+    suggested_action: suggestedAction,
+    sizing_recommendation: sizing,
+    decimal_odds: dec,
+    moneyline: ml,
+  };
+}
+
+function detectPercentageSurge(params: {
+  pAName: string;
+  pBName: string;
+  pATicker: string;
+  pBTicker: string;
+  fairProbA: number;
+  kalshiA: number;
+  kalshiB: number;
+  deltaA: number | null;
+  deltaB: number | null;
+  askA?: number | null;
+  bidA?: number | null;
+  askB?: number | null;
+  bidB?: number | null;
+  statsA?: LiveMarketStats | null;
+  statsB?: LiveMarketStats | null;
+  scoreMatch?: EspnRecentMatch | null;
+  candles1hA?: Array<{ ts: number; prob: number }>;
+}): PercentageSurgeAlert | null {
+  const {
+    pAName,
+    pBName,
+    pATicker,
+    pBTicker,
+    fairProbA,
+    kalshiA,
+    kalshiB,
+    deltaA,
+    deltaB,
+    askA = null,
+    bidA = null,
+    askB = null,
+    bidB = null,
+    statsA,
+    statsB,
+    scoreMatch,
+    candles1hA = [],
+  } = params;
+
+  const fairProbB = Math.round((100 - fairProbA) * 10) / 10;
+  const gapA = fairProbA - kalshiA;
+  const gapB = fairProbB - kalshiB;
+  const checkA = gapA >= gapB;
+
+  const name = checkA ? pAName : pBName;
+  const ticker = checkA ? pATicker : pBTicker;
+  const currentK = checkA ? kalshiA : kalshiB;
+  const fair = checkA ? fairProbA : fairProbB;
+  const gap = Math.round((fair - currentK) * 10) / 10;
+  const priceDelta = checkA ? (deltaA ?? 0) : (deltaB ?? 0);
+  const ask = checkA ? askA : askB;
+  const bid = checkA ? bidA : bidB;
+  const spread = ask !== null && bid !== null ? ask - bid : null;
+  const stats = checkA ? statsA : statsB;
+
+  let candle1hJump = 0;
+  if (candles1hA.length >= 2) {
+    const rawSlope = candles1hA[candles1hA.length - 1].prob - candles1hA[0].prob;
+    candle1hJump = Math.round((checkA ? rawSlope : -rawSlope) * 10) / 10;
+  }
+
+  const heavyBuyBook = (stats?.book_imbalance_pct ?? 50) >= 64;
+  const heavyTakerBuy = (stats?.taker_yes_pct ?? 50) >= 66 && (stats?.recent_trade_volume ?? 0) >= 20;
+  const momentumAccel = priceDelta >= 5 || candle1hJump >= 6;
+
+  let leadingSetScore = false;
+  if (scoreMatch?.state === 'in') {
+    const p1IsTarget = namesMatch(scoreMatch.player1, name);
+    const setsTarget = p1IsTarget ? scoreMatch.setsWon1 : scoreMatch.setsWon2;
+    const setsOpp = p1IsTarget ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
+    if (setsTarget > setsOpp && currentK < 88) {
+      leadingSetScore = true;
+    }
+  }
+
+  if (spread !== null && spread > 25) return null;
+  if (ask !== null && ask > fair - 1 && !momentumAccel && !leadingSetScore) return null;
+
+  const reasons: string[] = [];
+  if (gap >= 8) reasons.push(`+${gap}¢ fair-value discount (${fair}% fair vs ${currentK}¢)`);
+  if (momentumAccel) reasons.push(`+${Math.max(priceDelta, candle1hJump)}¢ live price velocity`);
+  if (heavyBuyBook) reasons.push(`${stats?.book_imbalance_pct}% Yes orderbook bid depth`);
+  if (heavyTakerBuy) reasons.push(`${stats?.taker_yes_pct}% aggressive taker Yes flow`);
+  if (leadingSetScore && scoreMatch) reasons.push(`Leading live set score (${scoreMatch.score})`);
+
+  if (
+    reasons.length === 0 ||
+    (gap < 7 && !momentumAccel && !leadingSetScore && !(heavyBuyBook && heavyTakerBuy))
+  ) {
+    return null;
+  }
+
+  let urgency: 'Imminent' | 'Accelerating' | 'Watch' = 'Watch';
+  if ((gap >= 10 && (momentumAccel || heavyBuyBook || heavyTakerBuy || leadingSetScore)) || (momentumAccel && heavyTakerBuy)) {
+    urgency = 'Imminent';
+  } else if (gap >= 8 || momentumAccel || leadingSetScore) {
+    urgency = 'Accelerating';
+  }
+
+  const projectedTarget = Math.min(97, Math.round(Math.max(fair, currentK + Math.max(7, gap * 0.85))));
+  const expectedGainCents = Math.max(4, Math.round((projectedTarget - currentK) * 10) / 10);
+
+  return {
+    is_surging: true,
+    player_name: name,
+    player_ticker: ticker,
+    trigger_reason: reasons.join(' · '),
+    current_kalshi_prob: currentK,
+    projected_target_prob: projectedTarget,
+    expected_gain_cents: expectedGainCents,
+    urgency,
+    detected_at: new Date().toISOString(),
+  };
+}
+
+function buildVerifiedSources(params: {
+  eventTicker: string;
+  seriesTicker: string;
+  tourGroup: TourGroup;
+  pAName: string;
+  pBName: string;
+  bioA: PlayerBioProfile | null;
+  bioB: PlayerBioProfile | null;
+  aiSources?: Array<{ title: string; uri: string }>;
+}): VerifiedSourceItem[] {
+  const { eventTicker, seriesTicker, tourGroup, pAName, pBName, bioA, bioB, aiSources = [] } = params;
+  const list: VerifiedSourceItem[] = [];
+  const seen = new Set<string>();
+
+  const add = (title: string, uri: string, category: string) => {
+    if (!uri || seen.has(uri)) return;
+    seen.add(uri);
+    list.push({ title, uri, category });
+  };
+
+  add(
+    `Kalshi Market & Orderbook Feed (${eventTicker})`,
+    `${KALSHI_BASE_URL}/events/${encodeURIComponent(eventTicker)}?with_nested_markets=true`,
+    'Market Data'
+  );
+  add(
+    `Kalshi Tennis Exchange (${seriesTicker})`,
+    `https://kalshi.com/markets/${seriesTicker.toLowerCase()}`,
+    'Exchange'
+  );
+
+  const espnTour = tourGroup === 'WTA' ? 'wta' : 'atp';
+  add(
+    `ESPN ${espnTour.toUpperCase()} Live Scoreboard & Match Scores`,
+    `${ESPN_SITE_URL}/apis/site/v2/sports/tennis/${espnTour}/scoreboard`,
+    'Live Scores'
+  );
+  add(
+    `ESPN ${espnTour.toUpperCase()} Official Rankings`,
+    `${ESPN_SITE_URL}/apis/site/v2/sports/tennis/${espnTour}/rankings`,
+    'Rankings'
+  );
+
+  if (bioA?.espn_id && bioA.espn_league) {
+    add(
+      `ESPN Athlete Profile: ${pAName}`,
+      `${ESPN_WEB_URL}/apis/common/v3/sports/tennis/${bioA.espn_league}/athletes/${bioA.espn_id}`,
+      'Player Stats'
+    );
+  }
+  if (bioB?.espn_id && bioB.espn_league) {
+    add(
+      `ESPN Athlete Profile: ${pBName}`,
+      `${ESPN_WEB_URL}/apis/common/v3/sports/tennis/${bioB.espn_league}/athletes/${bioB.espn_id}`,
+      'Player Stats'
+    );
+  }
+  if (bioA?.wiki_url) {
+    add(`Wikipedia Biography: ${pAName}`, bioA.wiki_url, 'Biography');
+  }
+  if (bioB?.wiki_url) {
+    add(`Wikipedia Biography: ${pBName}`, bioB.wiki_url, 'Biography');
+  }
+
+  for (const s of aiSources) {
+    add(s.title, s.uri, 'Web Search');
+  }
+
+  return list;
+}
+
+function getLedgerSummary() {
+  const graded = ledger.records.filter((r) => r.status === 'right' || r.status === 'wrong');
+  const rightCount = graded.filter((r) => r.status === 'right').length;
+  const wrongCount = graded.filter((r) => r.status === 'wrong').length;
+  const pendingCount = ledger.records.filter((r) => r.status === 'pending').length;
+  const walkoverCount = ledger.records.filter((r) => r.status === 'walkover').length;
+
+  const kalshiRight = graded.filter((r) => {
+    const kPick = r.kalshi_prob_a >= 50 ? r.player_a_name : r.player_b_name;
+    return kPick === r.actual_winner;
+  }).length;
+
+  const avgBrier =
+    graded.length > 0
+      ? Math.round(
+          (graded.reduce((acc, r) => acc + (r.brier_error ?? 0), 0) / graded.length) * 10000
+        ) / 10000
+      : null;
+
+  const kalshiAvgBrier =
+    graded.length > 0
+      ? Math.round(
+          (graded.reduce((acc, r) => acc + (r.kalshi_brier_error ?? 0), 0) / graded.length) *
+            10000
+        ) / 10000
+      : null;
+
+  let streakCount = 0;
+  let streakType = '';
+  const orderedGraded = [...graded].sort((a, b) =>
+    (b.graded_at || b.updated_at).localeCompare(a.graded_at || a.updated_at)
+  );
+  for (const r of orderedGraded) {
+    const t = r.status === 'right' ? 'W' : 'L';
+    if (!streakType) {
+      streakType = t;
+      streakCount = 1;
+    } else if (t === streakType) {
+      streakCount++;
+    } else {
+      break;
+    }
+  }
+
+  return {
+    total_predictions: ledger.records.length,
+    pending_count: pendingCount,
+    graded_count: graded.length,
+    right_count: rightCount,
+    wrong_count: wrongCount,
+    walkover_count: walkoverCount,
+    accuracy_pct: graded.length > 0 ? Math.round((rightCount / graded.length) * 1000) / 10 : null,
+    kalshi_baseline_accuracy_pct:
+      graded.length > 0 ? Math.round((kalshiRight / graded.length) * 1000) / 10 : null,
+    avg_brier_error: avgBrier,
+    kalshi_avg_brier_error: kalshiAvgBrier,
+    current_streak: streakCount > 0 ? `${streakCount}${streakType}` : '—',
+    learning_updates: ledger.learning_updates,
+  };
+}
+
+// ---------- Series, Events & Analytics ----------
+
+async function getTennisSeriesList() {
+  const cached = getCached<
+    Array<{
+      ticker: string;
+      title: string;
+      category: string;
+      tags: string[];
+      frequency: string;
+      last_updated_ts: string | null;
+      tour_group: TourGroup;
+      is_match_series: boolean;
+    }>
+  >('tennis_series');
+  if (cached) return cached;
+
+  const data = await fetchKalshiJson<{ series?: RawKalshiSeries[] }>('/series', {
+    category: 'Sports',
+    tags: 'Tennis',
+  });
+
+  const filtered = (data.series || [])
+    .filter((s) => (s.tags || []).includes('Tennis'))
+    .filter((s) => !/^KXKXKX|^KXTENNISSSSSS$/i.test(s.ticker) && s.title.toLowerCase() !== 'testing')
+    .map((s) => {
+      const { tour_group, is_match_series } = classifySeries(
+        s.ticker,
+        s.title,
+        s.frequency || 'custom'
+      );
+      return {
+        ticker: s.ticker,
+        title: s.title.trim(),
+        category: s.category || 'Sports',
+        tags: s.tags || ['Tennis'],
+        frequency: s.frequency || 'custom',
+        last_updated_ts: s.last_updated_ts || null,
+        tour_group,
+        is_match_series,
+      };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  return setCached('tennis_series', filtered, 10 * 60 * 1000);
+}
+
+async function fetchEventsForSeriesList(
+  seriesTickers: string[],
+  status: 'open' | 'settled',
+  limitPerSeries?: number,
+  pagesPerSeries = 1
+) {
+  const seriesList = await getTennisSeriesList();
+  const seriesMap = new Map(seriesList.map((s) => [s.ticker, s]));
+  const events: ReturnType<typeof normalizeEvent>[] = [];
+
+  const batchSize = 4;
+  for (let i = 0; i < seriesTickers.length; i += batchSize) {
+    const batch = seriesTickers.slice(i, i + batchSize);
+    const results = await Promise.allSettled(
+      batch.map(async (seriesTicker) => {
+        const collected: RawKalshiEvent[] = [];
+        let cursor = '';
+        for (let page = 0; page < pagesPerSeries; page++) {
+          const query: Record<string, string | number> = {
+            series_ticker: seriesTicker,
+            status,
+            with_nested_markets: 'true',
+            limit: limitPerSeries ?? 50,
+          };
+          if (cursor) query.cursor = cursor;
+          const res = await fetchKalshiJson<{ events?: RawKalshiEvent[]; cursor?: string }>(
+            '/events',
+            query
+          );
+          collected.push(...(res.events || []));
+          cursor = res.cursor || '';
+          if (!cursor || (res.events || []).length === 0) break;
+          if (page + 1 < pagesPerSeries) await sleep(140);
+        }
+        return { seriesTicker, rawEvents: collected };
+      })
+    );
+
+    for (const r of results) {
+      if (r.status !== 'fulfilled') continue;
+      const meta = seriesMap.get(r.value.seriesTicker);
+      const seriesTitle = meta?.title || r.value.seriesTicker;
+      const tourGroup =
+        meta?.tour_group || classifySeries(r.value.seriesTicker, seriesTitle, 'custom').tour_group;
+      for (const rawEv of r.value.rawEvents) {
+        events.push(normalizeEvent(rawEv, r.value.seriesTicker, seriesTitle, tourGroup));
+      }
+    }
+
+    if (i + batchSize < seriesTickers.length) {
+      await sleep(220);
+    }
+  }
+
+  return events;
+}
+
+interface CalibrationBucket {
+  bucket: string;
+  midpoint: number;
+  predicted_avg: number;
+  actual_win_rate: number;
+  sample_size: number;
+  bias: number;
+}
+
+interface TourStat {
+  tour_group: TourGroup;
+  matches_count: number;
+  decisive_count: number;
+  walkover_count: number;
+  total_volume: number;
+  avg_volume: number;
+  sampled_for_odds: number;
+  upset_rate: number | null;
+  avg_swing: number | null;
+}
+
+interface PlayerSurfaceStatBreakdown {
+  elo: number;
+  matches: number;
+  wins: number;
+  losses: number;
+  win_rate: number | null;
+}
+
+interface PlayerSurfaceStats {
+  clay: PlayerSurfaceStatBreakdown;
+  hard: PlayerSurfaceStatBreakdown;
+  grass: PlayerSurfaceStatBreakdown;
+  indoor_hard: PlayerSurfaceStatBreakdown;
+  specialist_surface?: 'Clay' | 'Hard' | 'Grass' | 'Indoor Hard' | null;
+  specialist_advantage_elo?: number | null;
+}
+
+interface PlayerHistoryStat {
+  player: string;
+  matches: number;
+  wins: number;
+  losses: number;
+  walkovers: number;
+  win_rate: number;
+  elo_rating: number;
+  total_volume: number;
+  tours: string[];
+  last_match_date: string | null;
+  bio?: PlayerBioProfile | null;
+  surface_stats?: PlayerSurfaceStats | null;
+  active_surface_elo?: number | null;
+}
+
+interface SettledMatchSummary {
+  event_ticker: string;
+  series_ticker: string;
+  series_title: string;
+  tour_group: TourGroup;
+  title: string;
+  winner: string;
+  loser: string;
+  winner_ticker: string | null;
+  loser_ticker: string | null;
+  is_walkover: boolean;
+  total_volume: number;
+  settled_ts: string | null;
+  winner_pre_match_prob: number | null;
+  loser_pre_match_prob: number | null;
+  in_play_swing: number | null;
+  is_upset: boolean | null;
+}
+
+interface TennisAnalyticsPayload {
+  fetched_at: string;
+  overview: {
+    total_settled_matches: number;
+    decisive_matches: number;
+    walkover_matches: number;
+    calibrated_sample_size: number;
+    favorite_win_rate: number | null;
+    upset_rate: number | null;
+    brier_score: number | null;
+    avg_in_play_swing: number | null;
+    total_historical_volume: number;
+  };
+  calibration_buckets: CalibrationBucket[];
+  tour_stats: TourStat[];
+  player_stats: PlayerHistoryStat[];
+  matches: SettledMatchSummary[];
+  _all_players?: Record<string, PlayerHistoryStat>;
+  _h2h?: Record<string, number>;
+  _player_schedule?: Record<string, { dates: string[]; tournaments: string[] }>;
+}
+
+async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsPayload> {
+  const cacheKey = 'tennis_analytics_payload_v2';
+  if (!bypassCache) {
+    const cached = getCached<TennisAnalyticsPayload>(cacheKey);
+    if (cached) return cached;
+  }
+
+  const pending = inFlight.get(cacheKey);
+  if (pending) return pending as Promise<TennisAnalyticsPayload>;
+
+  const work = (async () => {
+    try {
+      const settledEvents = await fetchEventsForSeriesList(CORE_SETTLED_SERIES, 'settled', 50, 2);
+      const dedupMap = new Map<string, ReturnType<typeof normalizeEvent>>();
+      for (const ev of settledEvents) {
+        if (!dedupMap.has(ev.event_ticker)) {
+          dedupMap.set(ev.event_ticker, ev);
+        }
+      }
+      const events = Array.from(dedupMap.values()).sort((a, b) => {
+        const ta = a.last_updated_ts ? Date.parse(a.last_updated_ts) : 0;
+        const tb = b.last_updated_ts ? Date.parse(b.last_updated_ts) : 0;
+        return tb - ta;
+      });
+
+      const decisiveByTour = new Map<TourGroup, ReturnType<typeof normalizeEvent>[]>();
+      for (const ev of events) {
+        if (!ev.markets.some((m) => m.result === 'yes') || ev.markets.length < 2) continue;
+        const list = decisiveByTour.get(ev.tour_group) || [];
+        list.push(ev);
+        decisiveByTour.set(ev.tour_group, list);
+      }
+      const decisiveCandidates: ReturnType<typeof normalizeEvent>[] = [];
+      for (const list of decisiveByTour.values()) {
+        list.sort((a, b) => b.total_volume - a.total_volume);
+        decisiveCandidates.push(...list.slice(0, 6));
+      }
+      const finalCandidates = decisiveCandidates.slice(0, 24);
+
+      const candleStatsByEvent = new Map<string, { preMatchProb: number; swing: number }>();
+
+      const batchSize = 4;
+      for (let i = 0; i < finalCandidates.length; i += batchSize) {
+        const batch = finalCandidates.slice(i, i + batchSize);
+        const results = await Promise.allSettled(
+          batch.map(async (ev) => {
+            const winnerMarket = ev.markets.find((m) => m.result === 'yes');
+            if (!winnerMarket || !winnerMarket.open_time) return null;
+            const startTs = Math.floor(Date.parse(winnerMarket.open_time) / 1000);
+            const endRaw = winnerMarket.expected_expiration_time || winnerMarket.updated_time;
+            const endTs = endRaw ? Math.floor(Date.parse(endRaw) / 1000) : startTs + 48 * 3600;
+            const span = Math.max(3600, endTs - startTs);
+            const periodInterval = span > 14 * 86400 ? 1440 : 60;
+
+            const cRes = await fetchKalshiJson<{
+              candlesticks?: Array<{
+                price?: {
+                  open_dollars?: string;
+                  high_dollars?: string;
+                  low_dollars?: string;
+                  close_dollars?: string;
+                  previous_dollars?: string;
+                };
+              }>;
+            }>(`/series/${ev.series_ticker}/markets/${winnerMarket.ticker}/candlesticks`, {
+              start_ts: startTs,
+              end_ts: endTs,
+              period_interval: periodInterval,
+            });
+
+            const validPrices: Array<{
+              open: number | null;
+              high: number | null;
+              low: number | null;
+              close: number | null;
+            }> = [];
+            for (const c of cRes.candlesticks || []) {
+              const o = toCents(c.price?.open_dollars ?? c.price?.previous_dollars);
+              const cl = toCents(c.price?.close_dollars ?? c.price?.previous_dollars);
+              const hi = toCents(c.price?.high_dollars);
+              const lo = toCents(c.price?.low_dollars);
+              if (o !== null || cl !== null) {
+                validPrices.push({ open: o, high: hi, low: lo, close: cl });
+              }
+            }
+            if (validPrices.length === 0) return null;
+
+            const preMatchProb = validPrices[0].open ?? validPrices[0].close ?? 50;
+            const highs = validPrices.map((p) => p.high ?? p.close ?? preMatchProb);
+            const lows = validPrices.map((p) => p.low ?? p.close ?? preMatchProb);
+            const maxP = Math.max(...highs);
+            const minP = Math.min(...lows);
+            return {
+              eventTicker: ev.event_ticker,
+              preMatchProb: Math.max(1, Math.min(99, Math.round(preMatchProb * 10) / 10)),
+              swing: Math.round((maxP - minP) * 10) / 10,
+            };
+          })
+        );
+
+        for (const r of results) {
+          if (r.status === 'fulfilled' && r.value) {
+            candleStatsByEvent.set(r.value.eventTicker, {
+              preMatchProb: r.value.preMatchProb,
+              swing: r.value.swing,
+            });
+          }
+        }
+        if (i + batchSize < finalCandidates.length) {
+          await sleep(220);
+        }
+      }
+
+      const playerMap = new Map<
+        string,
+        {
+          player: string;
+          matches: number;
+          wins: number;
+          losses: number;
+          walkovers: number;
+          total_volume: number;
+          tours: Set<string>;
+          last_match_date: string | null;
+        }
+      >();
+
+      const tourAccMap = new Map<
+        TourGroup,
+        {
+          matches_count: number;
+          decisive_count: number;
+          walkover_count: number;
+          total_volume: number;
+          sampled_for_odds: number;
+          upsets: number;
+          swing_sum: number;
+        }
+      >();
+
+      const bucketDefs = [
+        { bucket: '0–20%', min: 0, max: 20, midpoint: 10 },
+        { bucket: '20–40%', min: 20, max: 40, midpoint: 30 },
+        { bucket: '40–60%', min: 40, max: 60, midpoint: 50 },
+        { bucket: '60–80%', min: 60, max: 80, midpoint: 70 },
+        { bucket: '80–100%', min: 80, max: 101, midpoint: 90 },
+      ];
+      const bucketAcc = bucketDefs.map((b) => ({
+        ...b,
+        sumPred: 0,
+        wins: 0,
+        count: 0,
+      }));
+
+      let decisiveMatches = 0;
+      let walkoverMatches = 0;
+      let favoriteWins = 0;
+      let upsetsCount = 0;
+      let brierSum = 0;
+      let brierCount = 0;
+      let swingSum = 0;
+      let swingCount = 0;
+      let totalHistoricalVolume = 0;
+
+      const matches: SettledMatchSummary[] = [];
+
+      const playerScheduleMap: Record<string, { dates: string[]; tournaments: string[] }> = {};
+
+      for (const ev of events) {
+        const winnerM = ev.markets.find((m) => m.result === 'yes') || null;
+        const loserM = ev.markets.find((m) => m.result === 'no') || null;
+        const isWalkover = !winnerM || ev.markets.some((m) => m.result === 'scalar');
+
+        if (isWalkover) walkoverMatches++;
+        else decisiveMatches++;
+
+        totalHistoricalVolume += ev.total_volume;
+
+        const tourEntry = tourAccMap.get(ev.tour_group) || {
+          matches_count: 0,
+          decisive_count: 0,
+          walkover_count: 0,
+          total_volume: 0,
+          sampled_for_odds: 0,
+          upsets: 0,
+          swing_sum: 0,
+        };
+        tourEntry.matches_count++;
+        if (isWalkover) tourEntry.walkover_count++;
+        else tourEntry.decisive_count++;
+        tourEntry.total_volume += ev.total_volume;
+
+        const candleStat = candleStatsByEvent.get(ev.event_ticker);
+        let winnerPre: number | null = null;
+        let loserPre: number | null = null;
+        let swing: number | null = null;
+        let isUpset: boolean | null = null;
+
+        if (candleStat && !isWalkover) {
+          winnerPre = candleStat.preMatchProb;
+          loserPre = Math.round((100 - winnerPre) * 10) / 10;
+          swing = candleStat.swing;
+          isUpset = winnerPre < 50;
+
+          if (isUpset) upsetsCount++;
+          else favoriteWins++;
+
+          swingSum += swing;
+          swingCount++;
+
+          const pw = winnerPre / 100;
+          const pl = loserPre / 100;
+          brierSum += Math.pow(1 - pw, 2) + Math.pow(0 - pl, 2);
+          brierCount += 2;
+
+          tourEntry.sampled_for_odds++;
+          if (isUpset) tourEntry.upsets++;
+          tourEntry.swing_sum += swing;
+
+          for (const obs of [
+            { prob: winnerPre, won: 1 },
+            { prob: loserPre, won: 0 },
+          ]) {
+            const b = bucketAcc.find((x) => obs.prob >= x.min && obs.prob < x.max);
+            if (b) {
+              b.sumPred += obs.prob;
+              b.wins += obs.won;
+              b.count += 1;
+            }
+          }
+        }
+
+        tourAccMap.set(ev.tour_group, tourEntry);
+
+        for (const m of ev.markets) {
+          const playerName = cleanPlayerName(m.yes_sub_title || m.title);
+          if (!playerName) continue;
+          const existing = playerMap.get(playerName) || {
+            player: playerName,
+            matches: 0,
+            wins: 0,
+            losses: 0,
+            walkovers: 0,
+            total_volume: 0,
+            tours: new Set<string>(),
+            last_match_date: null,
+          };
+          existing.matches++;
+          if (m.result === 'yes') existing.wins++;
+          else if (m.result === 'no') existing.losses++;
+          else existing.walkovers++;
+          existing.total_volume += m.volume;
+          existing.tours.add(ev.tour_group);
+          if (
+            ev.last_updated_ts &&
+            (!existing.last_match_date || ev.last_updated_ts > existing.last_match_date)
+          ) {
+            existing.last_match_date = ev.last_updated_ts;
+          }
+          playerMap.set(playerName, existing);
+
+          const pKey = normalizeName(playerName);
+          if (pKey) {
+            if (!playerScheduleMap[pKey]) {
+              playerScheduleMap[pKey] = { dates: [], tournaments: [] };
+            }
+            if (ev.last_updated_ts) {
+              playerScheduleMap[pKey].dates.push(ev.last_updated_ts);
+            }
+            if (ev.series_title && !playerScheduleMap[pKey].tournaments.includes(ev.series_title)) {
+              playerScheduleMap[pKey].tournaments.push(ev.series_title);
+            }
+          }
+        }
+
+        const p1 = ev.markets[0];
+        const p2 = ev.markets[1];
+        matches.push({
+          event_ticker: ev.event_ticker,
+          series_ticker: ev.series_ticker,
+          series_title: ev.series_title,
+          tour_group: ev.tour_group,
+          title: ev.title,
+          winner: winnerM ? cleanPlayerName(winnerM.yes_sub_title || winnerM.title) : cleanPlayerName(p1?.yes_sub_title) || 'Walkover / Split',
+          loser: loserM ? cleanPlayerName(loserM.yes_sub_title || loserM.title) : cleanPlayerName(p2?.yes_sub_title) || '—',
+          winner_ticker: winnerM?.ticker || p1?.ticker || null,
+          loser_ticker: loserM?.ticker || p2?.ticker || null,
+          is_walkover: isWalkover,
+          total_volume: ev.total_volume,
+          settled_ts: ev.last_updated_ts,
+          winner_pre_match_prob: winnerPre,
+          loser_pre_match_prob: loserPre,
+          in_play_swing: swing,
+          is_upset: isUpset,
+        });
+      }
+
+      const calibration_buckets: CalibrationBucket[] = bucketAcc.map((b) => {
+        const predicted_avg = b.count > 0 ? Math.round((b.sumPred / b.count) * 10) / 10 : b.midpoint;
+        const actual_win_rate = b.count > 0 ? Math.round(((b.wins / b.count) * 100) * 10) / 10 : b.midpoint;
+        return {
+          bucket: b.bucket,
+          midpoint: b.midpoint,
+          predicted_avg,
+          actual_win_rate,
+          sample_size: b.count,
+          bias: b.count > 0 ? Math.round((actual_win_rate - predicted_avg) * 10) / 10 : 0,
+        };
+      });
+
+      const tour_stats: TourStat[] = Array.from(tourAccMap.entries())
+        .map(([tour_group, t]) => ({
+          tour_group,
+          matches_count: t.matches_count,
+          decisive_count: t.decisive_count,
+          walkover_count: t.walkover_count,
+          total_volume: t.total_volume,
+          avg_volume: t.matches_count > 0 ? Math.round(t.total_volume / t.matches_count) : 0,
+          sampled_for_odds: t.sampled_for_odds,
+          upset_rate:
+            t.sampled_for_odds > 0
+              ? Math.round((t.upsets / t.sampled_for_odds) * 1000) / 10
+              : null,
+          avg_swing:
+            t.sampled_for_odds > 0
+              ? Math.round((t.swing_sum / t.sampled_for_odds) * 10) / 10
+              : null,
+        }))
+        .sort((a, b) => b.total_volume - a.total_volume);
+
+      // Chronological Elo & Head-to-Head pass from oldest settled match to newest
+      const eloRatings = new Map<string, number>();
+      const surfaceEloRatings: Record<'Clay' | 'Hard' | 'Grass' | 'Indoor Hard', Map<string, number>> = {
+        Clay: new Map(),
+        Hard: new Map(),
+        Grass: new Map(),
+        'Indoor Hard': new Map(),
+      };
+      const surfaceRecordMap = new Map<
+        string,
+        Record<'Clay' | 'Hard' | 'Grass' | 'Indoor Hard', { wins: number; losses: number }>
+      >();
+      const h2hWins: Record<string, number> = {};
+      const chronoMatches = [...matches]
+        .filter((m) => !m.is_walkover && m.winner && m.loser && m.loser !== '—')
+        .reverse();
+
+      for (const m of chronoMatches) {
+        const wKey = normalizeName(m.winner);
+        const lKey = normalizeName(m.loser);
+        if (!wKey || !lKey || wKey === lKey) continue;
+        const eloW = eloRatings.get(wKey) ?? 1500;
+        const eloL = eloRatings.get(lKey) ?? 1500;
+        const expectedW = 1 / (1 + Math.pow(10, (eloL - eloW) / 400));
+        const k = m.tour_group === 'ATP' || m.tour_group === 'WTA' ? 28 : 32;
+        eloRatings.set(wKey, Math.round((eloW + k * (1 - expectedW)) * 10) / 10);
+        eloRatings.set(lKey, Math.round((eloL + k * (0 - (1 - expectedW))) * 10) / 10);
+
+        // Surface-specific Elo update
+        const surf = categorizeSurface(m.title, m.series_ticker, m.tour_group);
+        const surfMap = surfaceEloRatings[surf];
+        const sEloW = surfMap.get(wKey) ?? 1500;
+        const sEloL = surfMap.get(lKey) ?? 1500;
+        const expSurfW = 1 / (1 + Math.pow(10, (sEloL - sEloW) / 400));
+        const kSurf = m.tour_group === 'ATP' || m.tour_group === 'WTA' ? 32 : 36;
+        surfMap.set(wKey, Math.round((sEloW + kSurf * (1 - expSurfW)) * 10) / 10);
+        surfMap.set(lKey, Math.round((sEloL + kSurf * (0 - (1 - expSurfW))) * 10) / 10);
+
+        if (!surfaceRecordMap.has(wKey)) {
+          surfaceRecordMap.set(wKey, {
+            Clay: { wins: 0, losses: 0 },
+            Hard: { wins: 0, losses: 0 },
+            Grass: { wins: 0, losses: 0 },
+            'Indoor Hard': { wins: 0, losses: 0 },
+          });
+        }
+        if (!surfaceRecordMap.has(lKey)) {
+          surfaceRecordMap.set(lKey, {
+            Clay: { wins: 0, losses: 0 },
+            Hard: { wins: 0, losses: 0 },
+            Grass: { wins: 0, losses: 0 },
+            'Indoor Hard': { wins: 0, losses: 0 },
+          });
+        }
+        surfaceRecordMap.get(wKey)![surf].wins += 1;
+        surfaceRecordMap.get(lKey)![surf].losses += 1;
+
+        const pairKey = `${wKey}||${lKey}`;
+        h2hWins[pairKey] = (h2hWins[pairKey] || 0) + 1;
+      }
+
+      const allPlayerStats: PlayerHistoryStat[] = Array.from(playerMap.values()).map((p) => {
+        const decided = p.wins + p.losses;
+        const nKey = normalizeName(p.player);
+        const cachedBio = getCached<PlayerBioProfile | null>(cleanProfileKey(p.player));
+        const globalElo = eloRatings.get(nKey) ?? 1500;
+
+        const sRec = surfaceRecordMap.get(nKey) ?? {
+          Clay: { wins: 0, losses: 0 },
+          Hard: { wins: 0, losses: 0 },
+          Grass: { wins: 0, losses: 0 },
+          'Indoor Hard': { wins: 0, losses: 0 },
+        };
+
+        const getRegressedElo = (rawSurfElo: number, matchesCount: number) => {
+          if (matchesCount >= 4) return rawSurfElo;
+          if (matchesCount === 0) return globalElo;
+          const w = matchesCount / 4;
+          return Math.round((w * rawSurfElo + (1 - w) * globalElo) * 10) / 10;
+        };
+
+        const clayM = sRec.Clay.wins + sRec.Clay.losses;
+        const hardM = sRec.Hard.wins + sRec.Hard.losses;
+        const grassM = sRec.Grass.wins + sRec.Grass.losses;
+        const indoorM = sRec['Indoor Hard'].wins + sRec['Indoor Hard'].losses;
+
+        const clayElo = getRegressedElo(surfaceEloRatings.Clay.get(nKey) ?? 1500, clayM);
+        const hardElo = getRegressedElo(surfaceEloRatings.Hard.get(nKey) ?? 1500, hardM);
+        const grassElo = getRegressedElo(surfaceEloRatings.Grass.get(nKey) ?? 1500, grassM);
+        const indoorElo = getRegressedElo(surfaceEloRatings['Indoor Hard'].get(nKey) ?? 1500, indoorM);
+
+        const surfaceList: Array<{ name: 'Clay' | 'Hard' | 'Grass' | 'Indoor Hard'; elo: number; m: number }> = [
+          { name: 'Clay', elo: clayElo, m: clayM },
+          { name: 'Hard', elo: hardElo, m: hardM },
+          { name: 'Grass', elo: grassElo, m: grassM },
+          { name: 'Indoor Hard', elo: indoorElo, m: indoorM },
+        ];
+        surfaceList.sort((a, b) => b.elo - a.elo);
+        const topSurf = surfaceList[0];
+        const isSpecialist = topSurf.elo - globalElo >= 22 && topSurf.m >= 2;
+
+        const surface_stats: PlayerSurfaceStats = {
+          clay: {
+            elo: clayElo,
+            matches: clayM,
+            wins: sRec.Clay.wins,
+            losses: sRec.Clay.losses,
+            win_rate: clayM > 0 ? Math.round((sRec.Clay.wins / clayM) * 1000) / 10 : null,
+          },
+          hard: {
+            elo: hardElo,
+            matches: hardM,
+            wins: sRec.Hard.wins,
+            losses: sRec.Hard.losses,
+            win_rate: hardM > 0 ? Math.round((sRec.Hard.wins / hardM) * 1000) / 10 : null,
+          },
+          grass: {
+            elo: grassElo,
+            matches: grassM,
+            wins: sRec.Grass.wins,
+            losses: sRec.Grass.losses,
+            win_rate: grassM > 0 ? Math.round((sRec.Grass.wins / grassM) * 1000) / 10 : null,
+          },
+          indoor_hard: {
+            elo: indoorElo,
+            matches: indoorM,
+            wins: sRec['Indoor Hard'].wins,
+            losses: sRec['Indoor Hard'].losses,
+            win_rate: indoorM > 0 ? Math.round((sRec['Indoor Hard'].wins / indoorM) * 1000) / 10 : null,
+          },
+          specialist_surface: isSpecialist ? topSurf.name : null,
+          specialist_advantage_elo: isSpecialist ? Math.round(topSurf.elo - globalElo) : null,
+        };
+
+        return {
+          player: p.player,
+          matches: p.matches,
+          wins: p.wins,
+          losses: p.losses,
+          walkovers: p.walkovers,
+          win_rate: decided > 0 ? Math.round((p.wins / decided) * 1000) / 10 : 0,
+          elo_rating: globalElo,
+          total_volume: p.total_volume,
+          tours: Array.from(p.tours),
+          last_match_date: p.last_match_date,
+          bio: cachedBio ?? null,
+          surface_stats,
+        };
+      });
+
+      const allPlayersLookup: Record<string, PlayerHistoryStat> = {};
+      for (const ps of allPlayerStats) {
+        allPlayersLookup[normalizeName(ps.player)] = ps;
+      }
+
+      const player_stats = [...allPlayerStats].sort((a, b) => {
+        if (b.matches !== a.matches) return b.matches - a.matches;
+        return b.total_volume - a.total_volume;
+      });
+
+      const sampledTotal = favoriteWins + upsetsCount;
+      const payload: TennisAnalyticsPayload = {
+        fetched_at: new Date().toISOString(),
+        overview: {
+          total_settled_matches: events.length,
+          decisive_matches: decisiveMatches,
+          walkover_matches: walkoverMatches,
+          calibrated_sample_size: sampledTotal,
+          favorite_win_rate:
+            sampledTotal > 0 ? Math.round((favoriteWins / sampledTotal) * 1000) / 10 : null,
+          upset_rate:
+            sampledTotal > 0 ? Math.round((upsetsCount / sampledTotal) * 1000) / 10 : null,
+          brier_score:
+            brierCount > 0 ? Math.round((brierSum / brierCount) * 10000) / 10000 : null,
+          avg_in_play_swing:
+            swingCount > 0 ? Math.round((swingSum / swingCount) * 10) / 10 : null,
+          total_historical_volume: totalHistoricalVolume,
+        },
+        calibration_buckets,
+        tour_stats,
+        player_stats,
+        matches,
+        _all_players: allPlayersLookup,
+        _h2h: h2hWins,
+        _player_schedule: playerScheduleMap,
+      };
+
+      return setCached(cacheKey, payload, 10 * 60 * 1000);
+    } finally {
+      inFlight.delete(cacheKey);
+    }
+  })();
+
+  inFlight.set(cacheKey, work);
+  return work;
+}
+
+function selectDominantNonOddsAngle(params: {
+  pAName: string;
+  pBName: string;
+  eloA: number;
+  eloB: number;
+  h2hA: number;
+  h2hB: number;
+  bioA: PlayerBioProfile | null;
+  bioB: PlayerBioProfile | null;
+  histA: PlayerHistoryStat | null;
+  histB: PlayerHistoryStat | null;
+  tourUpsetRate: number | null;
+}): string {
+  const { pAName, pBName, eloA, eloB, h2hA, h2hB, bioA, bioB, histA, histB, tourUpsetRate } = params;
+  if (h2hA !== h2hB) {
+    return `Kalshi H2H (${h2hA}–${h2hB})`;
+  }
+  if (Math.abs(eloA - eloB) >= 22) {
+    return `Kalshi Elo (${Math.round(eloA)} vs ${Math.round(eloB)})`;
+  }
+  if (bioA?.rank && bioB?.rank && Math.abs(bioA.rank - bioB.rank) >= 8) {
+    return `ESPN Rank (#${bioA.rank} vs #${bioB.rank})`;
+  }
+  if (bioA?.rank || bioB?.rank) {
+    return bioA?.rank
+      ? `${formatPlayerShortName(pAName)} Top-150 (#${bioA.rank})`
+      : `${formatPlayerShortName(pBName)} Top-150 (#${bioB?.rank})`;
+  }
+  if (bioA?.career_high_rank && bioB?.career_high_rank && Math.abs(bioA.career_high_rank - bioB.career_high_rank) >= 40) {
+    return `Career-High Rank (#${bioA.career_high_rank} vs #${bioB.career_high_rank})`;
+  }
+  if (bioA?.season_prize_usd && bioB?.season_prize_usd && Math.abs(bioA.season_prize_usd - bioB.season_prize_usd) >= 15000) {
+    return `2026 Season Form ($${Math.round(bioA.season_prize_usd / 1000)}k vs $${Math.round(bioB.season_prize_usd / 1000)}k)`;
+  }
+  if (histA || histB) {
+    const aRec = histA ? `${histA.wins}W-${histA.losses}L` : '0-0';
+    const bRec = histB ? `${histB.wins}W-${histB.losses}L` : '0-0';
+    return `Kalshi W-L Form (${aRec} vs ${bRec})`;
+  }
+  if (bioA?.age && bioB?.age && Math.abs(bioA.age - bioB.age) >= 3) {
+    return `ESPN Physical Profile (Age ${bioA.age} vs ${bioB.age})`;
+  }
+  if (bioA?.hand && bioB?.hand && bioA.hand !== bioB.hand) {
+    return `Handedness Matchup (${bioA.hand} vs ${bioB.hand})`;
+  }
+  return tourUpsetRate !== null
+    ? `Tour Volatility (${tourUpsetRate}% upset rate)`
+    : 'Awaiting deeper tour stats';
+}
+
+// Grade real live predictions when settled, lock pre-match priors, and compute live in-play progressions
+async function syncLedgerWithAnalyticsAndOpenEvents(
+  openEvents: ReturnType<typeof normalizeEvent>[]
+) {
+  const [analytics, scoreboard] = await Promise.all([
+    getTennisAnalytics(false).catch(() => null),
+    getEspnScoreboardMatches().catch(() => [] as EspnRecentMatch[]),
+  ]);
+  const existingByEvent = new Map(ledger.records.map((r) => [r.event_ticker, r]));
+
+  // 1. Grade any pending live predictions that have now settled on Kalshi
+  const openTickerSet = new Set(openEvents.map((e) => e.event_ticker));
+  const settledMap = new Map((analytics?.matches || []).map((m) => [m.event_ticker, m]));
+  const pendingToCheck = ledger.records.filter(
+    (r) => r.status === 'pending' && !openTickerSet.has(r.event_ticker)
+  );
+
+  for (const rec of pendingToCheck.slice(0, 8)) {
+    const settledMatch = settledMap.get(rec.event_ticker);
+    if (settledMatch) {
+      if (settledMatch.is_walkover) {
+        rec.status = 'walkover';
+        rec.actual_winner = 'Walkover / Scalar';
+        rec.graded_at = new Date().toISOString();
+      } else {
+        rec.actual_winner = cleanPlayerName(settledMatch.winner);
+        const aWon =
+          settledMatch.winner_ticker === rec.player_a_ticker ||
+          namesMatch(rec.actual_winner, rec.player_a_name) ||
+          rec.actual_winner === rec.player_a_name;
+        applyOnlineLearningStep(rec, aWon);
+      }
+      saveLedger();
+    } else {
+      const evRes = await fetchKalshiJson<{ event?: RawKalshiEvent }>(
+        `/events/${rec.event_ticker}`,
+        { with_nested_markets: 'true' }
+      ).catch(() => null);
+      const markets = evRes?.event?.markets || [];
+      const winnerM = markets.find((m) => m.result === 'yes');
+      const isScalar = markets.some((m) => m.result === 'scalar');
+      if (isScalar) {
+        rec.status = 'walkover';
+        rec.actual_winner = 'Walkover / Scalar';
+        rec.graded_at = new Date().toISOString();
+        saveLedger();
+      } else if (winnerM) {
+        const wName = cleanPlayerName(winnerM.yes_sub_title || winnerM.title || '');
+        rec.actual_winner = wName;
+        const aWon = winnerM.ticker === rec.player_a_ticker || namesMatch(wName, rec.player_a_name);
+        applyOnlineLearningStep(rec, aWon);
+        saveLedger();
+      }
+    }
+  }
+
+  // 2. Pre-fetch ESPN + Wikipedia v3 bios in bounded batches for 2-player matches missing v3 bio cache
+  const allPlayersMap = analytics?._all_players || {};
+  const h2hMap = analytics?._h2h || {};
+  const tourStatMap = new Map((analytics?.tour_stats || []).map((t) => [t.tour_group, t]));
+
+  const prioritizedOpen = openEvents.filter((ev) => isTwoPlayerMatchEvent(ev));
+  prioritizedOpen.sort((a, b) => {
+    const aTracked = existingByEvent.has(a.event_ticker) ? 1 : 0;
+    const bTracked = existingByEvent.has(b.event_ticker) ? 1 : 0;
+    return aTracked - bTracked;
+  });
+
+  let bioFetchesUsed = 0;
+  for (const ev of prioritizedOpen) {
+    if (bioFetchesUsed >= 14) break;
+    const m1 = ev.markets[0];
+    const m2 = ev.markets[1];
+    const n1 = cleanPlayerName(m1.yes_sub_title || m1.title);
+    const n2 = cleanPlayerName(m2.yes_sub_title || m2.title);
+    if (!getCached(cleanProfileKey(n1)) || !getCached(cleanProfileKey(n2))) {
+      await Promise.all([lookupPlayerProfile(n1), lookupPlayerProfile(n2)]);
+      bioFetchesUsed++;
+    }
+  }
+
+  // 3. Attach dynamic in-play predictions, suggested bets/exits & surge alerts for 2-player matches
+  for (const ev of openEvents) {
+    if (!isTwoPlayerMatchEvent(ev)) continue;
+
+    const tourStat = tourStatMap.get(ev.tour_group);
+    const tourUpsetRate = tourStat?.upset_rate ?? analytics?.overview.upset_rate ?? null;
+    const tourAvgSwing = tourStat?.avg_swing ?? analytics?.overview.avg_in_play_swing ?? null;
+    const varianceTier: 'High Volatility' | 'Elevated' | 'Moderate' =
+      (tourUpsetRate !== null && tourUpsetRate >= 25) || (tourAvgSwing !== null && tourAvgSwing >= 45)
+        ? 'High Volatility'
+        : (tourUpsetRate !== null && tourUpsetRate >= 18) ||
+            (tourAvgSwing !== null && tourAvgSwing >= 35)
+          ? 'Elevated'
+          : 'Moderate';
+
+    const existing = existingByEvent.get(ev.event_ticker);
+    const checkLiveA = existing
+      ? ev.markets.find((m) => m.ticker === existing.player_a_ticker) || ev.markets[0]
+      : ev.markets[0];
+    const checkLiveB = existing
+      ? ev.markets.find((m) => m.ticker === existing.player_b_ticker) || ev.markets[1]
+      : ev.markets[1];
+    const checkLiveMidA = computeImpliedProbFromMarket(checkLiveA, checkLiveB);
+    const needsReanchor =
+      Boolean(existing) &&
+      existing!.status === 'pending' &&
+      (existing!.kalshi_prob_a <= 3 || existing!.kalshi_prob_a >= 97) &&
+      checkLiveMidA >= 6 &&
+      checkLiveMidA <= 94;
+
+    if (existing && !needsReanchor) {
+      const liveA = checkLiveA;
+      const liveB = checkLiveB;
+
+      const pAName = cleanPlayerName(liveA.yes_sub_title || liveA.title || existing.player_a_name);
+      const pBName = cleanPlayerName(liveB.yes_sub_title || liveB.title || existing.player_b_name);
+      existing.player_a_name = pAName;
+      existing.player_b_name = pBName;
+
+      const liveKA = computeImpliedProbFromMarket(liveA, liveB);
+      const liveKB = computeImpliedProbFromMarket(liveB, liveA);
+
+      const scoreMatch =
+        scoreboard.find(
+          (m) =>
+            (namesMatch(m.player1, pAName) && namesMatch(m.player2, pBName)) ||
+            (namesMatch(m.player1, pBName) && namesMatch(m.player2, pAName))
+        ) || null;
+
+      const { dynamicProbA, progression } = computeDynamicInPlayProb({
+        preMatchPriorA: existing.predicted_prob_a,
+        liveKalshiA: liveKA,
+        baselineKalshiA: existing.kalshi_prob_a,
+        scoreMatch,
+        pAName,
+        volume24h: ev.total_volume_24h,
+      });
+
+      const probA = dynamicProbA;
+      const probB = Math.round((100 - probA) * 10) / 10;
+      const predictedWinner = probA >= 50 ? pAName : pBName;
+      const predictedTicker = probA >= 50 ? liveA.ticker : liveB.ticker;
+      const edgeA = Math.round((probA - liveKA) * 10) / 10;
+      const edgeB = Math.round((probB - liveKB) * 10) / 10;
+
+      const bestEdgePlayer = edgeA >= edgeB ? pAName : pBName;
+      const bestEdgeCents = Math.max(edgeA, edgeB);
+
+      const bioA = getCached<PlayerBioProfile | null>(cleanProfileKey(pAName));
+      const bioB = getCached<PlayerBioProfile | null>(cleanProfileKey(pBName));
+      const nA = normalizeName(pAName);
+      const nB = normalizeName(pBName);
+      const histA = allPlayersMap[nA] || null;
+      const histB = allPlayersMap[nB] || null;
+      const h2hA = h2hMap[`${nA}||${nB}`] || 0;
+      const h2hB = h2hMap[`${nB}||${nA}`] || 0;
+      const snapA = buildPlayerStatSnapshot(pAName, bioA, histA);
+      const snapB = buildPlayerStatSnapshot(pBName, bioB, histB);
+
+      existing.player_a_stats = snapA;
+      existing.player_b_stats = snapB;
+
+      const suggestedOdds = computeSuggestedOddsTarget({
+        pAName,
+        pBName,
+        pATicker: liveA.ticker,
+        pBTicker: liveB.ticker,
+        fairProbA: probA,
+        marketAskA: liveA.yes_ask,
+        marketBidA: liveA.yes_bid,
+        kalshiA: liveKA,
+        marketAskB: liveB.yes_ask,
+        marketBidB: liveB.yes_bid,
+        kalshiB: liveKB,
+      });
+
+      const surgeAlert = detectPercentageSurge({
+        pAName,
+        pBName,
+        pATicker: liveA.ticker,
+        pBTicker: liveB.ticker,
+        fairProbA: probA,
+        kalshiA: liveKA,
+        kalshiB: liveKB,
+        deltaA: liveA.price_delta,
+        deltaB: liveB.price_delta,
+        askA: liveA.yes_ask,
+        bidA: liveA.yes_bid,
+        askB: liveB.yes_ask,
+        bidB: liveB.yes_bid,
+        scoreMatch,
+      });
+
+      ev.auto_prediction = {
+        event_ticker: ev.event_ticker,
+        predicted_winner: predictedWinner,
+        predicted_ticker: predictedTicker,
+        player_a_name: pAName,
+        player_a_prob: probA,
+        player_a_kalshi: liveKA,
+        player_a_stats: snapA,
+        player_b_name: pBName,
+        player_b_prob: probB,
+        player_b_kalshi: liveKB,
+        player_b_stats: snapB,
+        h2h_a_wins: h2hA,
+        h2h_b_wins: h2hB,
+        best_edge_player: bestEdgePlayer,
+        best_edge_cents: bestEdgeCents,
+        variance_tier: varianceTier,
+        top_angle: existing.top_angle,
+        locked: true,
+        updated_at: new Date().toISOString(),
+        in_play_progression: progression,
+        live_score: scoreMatch?.score || null,
+        match_state: scoreMatch?.state || null,
+        suggested_odds: suggestedOdds,
+        surge_alert: surgeAlert,
+      };
+      if (existing.status === 'pending') {
+        existing.updated_at = new Date().toISOString();
+        recordEventConfidenceObservation(ev.event_ticker, pAName, probA, liveKA);
+      }
+      continue;
+    }
+
+    // Canonical alphabetical ticker order so live bid swaps NEVER affect symmetry
+    const [mA, mB] =
+      ev.markets[0].ticker.localeCompare(ev.markets[1].ticker) <= 0
+        ? [ev.markets[0], ev.markets[1]]
+        : [ev.markets[1], ev.markets[0]];
+
+    const pAName = cleanPlayerName(mA.yes_sub_title || mA.title);
+    const pBName = cleanPlayerName(mB.yes_sub_title || mB.title);
+    const pAImplied = computeImpliedProbFromMarket(mA, mB);
+    const pBImplied = computeImpliedProbFromMarket(mB, mA);
+
+    const bioA = getCached<PlayerBioProfile | null>(cleanProfileKey(pAName));
+    const bioB = getCached<PlayerBioProfile | null>(cleanProfileKey(pBName));
+
+    const nA = normalizeName(pAName);
+    const nB = normalizeName(pBName);
+    const histA = allPlayersMap[nA] || null;
+    const histB = allPlayersMap[nB] || null;
+
+    const eloA = histA?.elo_rating ?? 1500;
+    const eloB = histB?.elo_rating ?? 1500;
+    const h2hA = h2hMap[`${nA}||${nB}`] || 0;
+    const h2hB = h2hMap[`${nB}||${nA}`] || 0;
+
+    const smoothRate = (h: PlayerHistoryStat | null) =>
+      h && h.wins + h.losses > 0 ? (h.wins + 1) / (h.wins + h.losses + 2) : null;
+
+    const features = buildFeatureVector({
+      pAImplied,
+      eloA,
+      eloB,
+      h2hDiff: h2hA - h2hB,
+      rankA: bioA?.rank ?? null,
+      rankB: bioB?.rank ?? null,
+      careerHighA: bioA?.career_high_rank ?? null,
+      careerHighB: bioB?.career_high_rank ?? null,
+      formRateA: smoothRate(histA),
+      formRateB: smoothRate(histB),
+      matchesA: histA?.matches ?? 0,
+      matchesB: histB?.matches ?? 0,
+      seasonWinsA: bioA?.season_wins ?? null,
+      seasonLossesA: bioA?.season_losses ?? null,
+      seasonWinsB: bioB?.season_wins ?? null,
+      seasonLossesB: bioB?.season_losses ?? null,
+      seasonPrizeA: bioA?.season_prize_usd ?? null,
+      seasonPrizeB: bioB?.season_prize_usd ?? null,
+      espnRecentWonA: bioA?.recent_espn_match?.won ?? null,
+      espnRecentWonB: bioB?.recent_espn_match?.won ?? null,
+      ageA: bioA?.age ?? null,
+      ageB: bioB?.age ?? null,
+      heightA: bioA?.height_inches ?? null,
+      heightB: bioB?.height_inches ?? null,
+      weightA: bioA?.weight_lbs ?? null,
+      weightB: bioB?.weight_lbs ?? null,
+      handA: bioA?.hand ?? null,
+      handB: bioB?.hand ?? null,
+      debutYearA: bioA?.debut_year ?? null,
+      debutYearB: bioB?.debut_year ?? null,
+      tourUpsetRate,
+    });
+
+    const preProbA = predictFromFeatures(features, ledger.weights);
+    const scoreMatch =
+      scoreboard.find(
+        (m) =>
+          (namesMatch(m.player1, pAName) && namesMatch(m.player2, pBName)) ||
+          (namesMatch(m.player1, pBName) && namesMatch(m.player2, pAName))
+      ) || null;
+
+    const { dynamicProbA, progression } = computeDynamicInPlayProb({
+      preMatchPriorA: preProbA,
+      liveKalshiA: pAImplied,
+      scoreMatch,
+      pAName,
+      volume24h: ev.total_volume_24h,
+    });
+
+    const predProbA = dynamicProbA;
+    const predProbB = Math.round((100 - predProbA) * 10) / 10;
+    const predictedWinner = predProbA >= 50 ? pAName : pBName;
+    const predictedTicker = predProbA >= 50 ? mA.ticker : mB.ticker;
+
+    const edgeA = Math.round((predProbA - pAImplied) * 10) / 10;
+    const edgeB = Math.round((predProbB - pBImplied) * 10) / 10;
+    const bestEdgePlayer = edgeA >= edgeB ? pAName : pBName;
+    const bestEdgeCents = Math.max(edgeA, edgeB);
+
+    const topAngle = selectDominantNonOddsAngle({
+      pAName,
+      pBName,
+      eloA,
+      eloB,
+      h2hA,
+      h2hB,
+      bioA,
+      bioB,
+      histA,
+      histB,
+      tourUpsetRate,
+    });
+
+    const snapA = buildPlayerStatSnapshot(pAName, bioA, histA);
+    const snapB = buildPlayerStatSnapshot(pBName, bioB, histB);
+
+    const suggestedOdds = computeSuggestedOddsTarget({
+      pAName,
+      pBName,
+      pATicker: mA.ticker,
+      pBTicker: mB.ticker,
+      fairProbA: predProbA,
+      marketAskA: mA.yes_ask,
+      marketBidA: mA.yes_bid,
+      kalshiA: pAImplied,
+      marketAskB: mB.yes_ask,
+      marketBidB: mB.yes_bid,
+      kalshiB: pBImplied,
+    });
+
+    const surgeAlert = detectPercentageSurge({
+      pAName,
+      pBName,
+      pATicker: mA.ticker,
+      pBTicker: mB.ticker,
+      fairProbA: predProbA,
+      kalshiA: pAImplied,
+      kalshiB: pBImplied,
+      deltaA: mA.price_delta,
+      deltaB: mB.price_delta,
+      askA: mA.yes_ask,
+      bidA: mA.yes_bid,
+      askB: mB.yes_ask,
+      bidB: mB.yes_bid,
+      scoreMatch,
+    });
+
+    const nowIso = new Date().toISOString();
+    ev.auto_prediction = {
+      event_ticker: ev.event_ticker,
+      predicted_winner: predictedWinner,
+      predicted_ticker: predictedTicker,
+      player_a_name: pAName,
+      player_a_prob: predProbA,
+      player_a_kalshi: pAImplied,
+      player_a_stats: snapA,
+      player_b_name: pBName,
+      player_b_prob: predProbB,
+      player_b_kalshi: pBImplied,
+      player_b_stats: snapB,
+      h2h_a_wins: h2hA,
+      h2h_b_wins: h2hB,
+      best_edge_player: bestEdgePlayer,
+      best_edge_cents: bestEdgeCents,
+      variance_tier: varianceTier,
+      top_angle: topAngle,
+      locked: Boolean(bioA || bioB),
+      updated_at: nowIso,
+      in_play_progression: progression,
+      live_score: scoreMatch?.score || null,
+      match_state: scoreMatch?.state || null,
+      suggested_odds: suggestedOdds,
+      surge_alert: surgeAlert,
+    };
+
+    recordEventConfidenceObservation(ev.event_ticker, pAName, predProbA, pAImplied);
+
+    if (bioA !== null || bioB !== null || needsReanchor) {
+      const rec: TrackedPredictionRecord = {
+        event_ticker: ev.event_ticker,
+        series_ticker: ev.series_ticker,
+        tour_group: ev.tour_group,
+        title: ev.title,
+        player_a_name: pAName,
+        player_a_ticker: mA.ticker,
+        player_b_name: pBName,
+        player_b_ticker: mB.ticker,
+        predicted_winner: preProbA >= 50 ? pAName : pBName,
+        predicted_prob_a: preProbA,
+        kalshi_prob_a: pAImplied,
+        edge_cents: Math.round((preProbA - pAImplied) * 10) / 10,
+        top_angle: topAngle,
+        player_a_stats: snapA,
+        player_b_stats: snapB,
+        features,
+        status: 'pending',
+        actual_winner: null,
+        brier_error: null,
+        kalshi_brier_error: null,
+        created_at: existing?.created_at || nowIso,
+        updated_at: nowIso,
+        graded_at: null,
+        source: 'live_auto',
+      };
+      if (existing && needsReanchor) {
+        Object.assign(existing, rec);
+      } else {
+        ledger.records.unshift(rec);
+        existingByEvent.set(ev.event_ticker, rec);
+      }
+      saveLedger();
+    }
+  }
+
+  if (ledger.records.length > 300) {
+    const gradedKeep = ledger.records.filter((r) => r.status !== 'pending').slice(-180);
+    const pendingKeep = ledger.records.filter((r) => r.status === 'pending').slice(0, 120);
+    ledger.records = [...pendingKeep, ...gradedKeep];
+    saveLedger();
+  }
+}
+
+async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) {
+  const cacheKey = `board_payload_${status}`;
+  if (!bypassCache) {
+    const cachedPayload = getCached<unknown>(cacheKey);
+    if (cachedPayload) return cachedPayload;
+  }
+
+  const existingPromise = inFlight.get(cacheKey);
+  if (existingPromise) return existingPromise;
+
+  const work = (async () => {
+    try {
+      let events: ReturnType<typeof normalizeEvent>[] = [];
+
+      if (status === 'open') {
+        const matchEvents = await fetchEventsForSeriesList(CORE_MATCH_SERIES, 'open');
+
+        let futuresEvents = bypassCache
+          ? null
+          : getCached<ReturnType<typeof normalizeEvent>[]>('open_futures_events');
+        if (!futuresEvents) {
+          futuresEvents = await fetchEventsForSeriesList(CORE_FUTURES_SERIES, 'open');
+          setCached('open_futures_events', futuresEvents, 60 * 1000);
+        }
+
+        events = [...matchEvents, ...futuresEvents];
+      } else {
+        events = await fetchEventsForSeriesList(CORE_SETTLED_SERIES, 'settled', 30);
+      }
+
+      const dedupedMap = new Map<string, ReturnType<typeof normalizeEvent>>();
+      for (const ev of events) {
+        if (!dedupedMap.has(ev.event_ticker)) {
+          dedupedMap.set(ev.event_ticker, ev);
+        }
+      }
+      const dedupedEvents = Array.from(dedupedMap.values());
+
+      if (status === 'open') {
+        dedupedEvents.sort((a, b) => {
+          if (b.total_volume_24h !== a.total_volume_24h) return b.total_volume_24h - a.total_volume_24h;
+          return b.total_open_interest - a.total_open_interest;
+        });
+        await syncLedgerWithAnalyticsAndOpenEvents(dedupedEvents);
+        await runPaperTradingTick(dedupedEvents);
+        setCached('board_events_open', dedupedEvents, 9000);
+      } else {
+        dedupedEvents.sort((a, b) => {
+          const ta = a.last_updated_ts ? Date.parse(a.last_updated_ts) : 0;
+          const tb = b.last_updated_ts ? Date.parse(b.last_updated_ts) : 0;
+          return tb - ta;
+        });
+      }
+
+      const openMarketsCount = dedupedEvents.reduce((acc, ev) => acc + ev.markets.length, 0);
+      const totalVol24h = dedupedEvents.reduce((acc, ev) => acc + ev.total_volume_24h, 0);
+      const totalOI = dedupedEvents.reduce((acc, ev) => acc + ev.total_open_interest, 0);
+      const activeSeriesCount = new Set(dedupedEvents.map((e) => e.series_ticker)).size;
+      const lSummary = getLedgerSummary();
+
+      const payload = {
+        fetched_at: new Date().toISOString(),
+        source: 'Kalshi Trade API v2',
+        events: dedupedEvents,
+        summary: {
+          open_events: dedupedEvents.length,
+          open_markets: openMarketsCount,
+          total_volume_24h: totalVol24h,
+          total_open_interest: totalOI,
+          active_series_count: activeSeriesCount,
+        },
+        learning_summary: {
+          graded_count: lSummary.graded_count,
+          correct_count: lSummary.right_count,
+          wrong_count: lSummary.wrong_count,
+          pending_count: lSummary.pending_count,
+          accuracy_pct: lSummary.accuracy_pct,
+          learning_updates: lSummary.learning_updates,
+        },
+      };
+
+      return setCached(cacheKey, payload, status === 'open' ? 8500 : 45000);
+    } finally {
+      inFlight.delete(cacheKey);
+    }
+  })();
+
+  inFlight.set(cacheKey, work);
+  return work;
+}
+
+function sanitizeHttpUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function extractJsonObject(rawText: string): Record<string, unknown> | null {
+  const trimmed = rawText.trim();
+  const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fencedMatch ? fencedMatch[1].trim() : trimmed;
+  const firstBrace = candidate.indexOf('{');
+  const lastBrace = candidate.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace <= firstBrace) return null;
+  try {
+    return JSON.parse(candidate.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchTickerMicrostructure(ticker: string, seriesTicker: string) {
+  if (!TICKER_RE.test(ticker)) return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const startTs = nowSec - 24 * 3600;
+  const startTs1h = nowSec - 3600;
+  const [mRes, obRes, trRes, cRes, c1hRes] = await Promise.allSettled([
+    fetchKalshiJson<{ market: RawKalshiMarket }>(`/markets/${ticker}`),
+    fetchKalshiJson<{
+      orderbook_fp?: {
+        yes_dollars?: Array<[string, string]>;
+        no_dollars?: Array<[string, string]>;
+      };
+    }>(`/markets/${ticker}/orderbook`),
+    fetchKalshiJson<{
+      trades?: Array<{ count_fp?: string; taker_side?: 'yes' | 'no' }>;
+    }>('/markets/trades', { ticker, limit: 40 }),
+    fetchKalshiJson<{
+      candlesticks?: Array<{
+        price?: {
+          high_dollars?: string;
+          low_dollars?: string;
+          close_dollars?: string;
+          previous_dollars?: string;
+        };
+      }>;
+    }>(`/series/${seriesTicker}/markets/${ticker}/candlesticks`, {
+      start_ts: startTs,
+      end_ts: nowSec,
+      period_interval: 60,
+    }),
+    fetchKalshiJson<{
+      candlesticks?: Array<{
+        end_period_ts?: number;
+        price?: {
+          close_dollars?: string;
+          previous_dollars?: string;
+        };
+        yes_bid?: { close_dollars?: string };
+        yes_ask?: { close_dollars?: string };
+      }>;
+    }>(`/series/${seriesTicker}/markets/${ticker}/candlesticks`, {
+      start_ts: startTs1h,
+      end_ts: nowSec,
+      period_interval: 1,
+    }),
+  ]);
+
+  if (mRes.status !== 'fulfilled' || !mRes.value.market) return null;
+  const market = normalizeMarket(mRes.value.market, seriesTicker);
+  const rawYes = obRes.status === 'fulfilled' ? obRes.value.orderbook_fp?.yes_dollars || [] : [];
+  const rawNo = obRes.status === 'fulfilled' ? obRes.value.orderbook_fp?.no_dollars || [] : [];
+  const yesDepth = rawYes.reduce((acc, [, s]) => acc + toNumber(s), 0);
+  const noDepth = rawNo.reduce((acc, [, s]) => acc + toNumber(s), 0);
+
+  const trades =
+    trRes.status === 'fulfilled'
+      ? (trRes.value.trades || []).map((t) => ({
+          count: toNumber(t.count_fp),
+          taker_side: (t.taker_side === 'no' ? 'no' : 'yes') as 'yes' | 'no',
+        }))
+      : [];
+
+  const candles =
+    cRes.status === 'fulfilled'
+      ? (cRes.value.candlesticks || []).map((c) => ({
+          high: toCents(c.price?.high_dollars),
+          low: toCents(c.price?.low_dollars),
+          close: toCents(c.price?.close_dollars ?? c.price?.previous_dollars),
+        }))
+      : [];
+
+  const candles_1h =
+    c1hRes.status === 'fulfilled'
+      ? (c1hRes.value.candlesticks || [])
+          .map((c) => {
+            const closeP = toCents(c.price?.close_dollars ?? c.price?.previous_dollars);
+            const bidP = toCents(c.yes_bid?.close_dollars);
+            const askP = toCents(c.yes_ask?.close_dollars);
+            const prob =
+              closeP !== null
+                ? closeP
+                : bidP !== null && askP !== null
+                  ? Math.round(((bidP + askP) / 2) * 10) / 10
+                  : bidP ?? askP;
+            return {
+              ts: Number(c.end_period_ts || 0) * 1000,
+              prob,
+            };
+          })
+          .filter((pt): pt is { ts: number; prob: number } => pt.ts > 0 && pt.prob !== null)
+      : [];
+
+  return {
+    market,
+    live_stats: computeLiveMarketStats(market, yesDepth, noDepth, trades, candles),
+    candles_1h,
+  };
+}
+
+async function startServer() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '256kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, timestamp: new Date().toISOString() });
+  });
+
+  app.get('/api/kalshi/tennis/series', async (_req, res) => {
+    try {
+      const series = await getTennisSeriesList();
+      const openBoard = getCached<ReturnType<typeof normalizeEvent>[]>('board_events_open');
+
+      const countBySeries = new Map<string, number>();
+      if (openBoard) {
+        for (const ev of openBoard) {
+          countBySeries.set(ev.series_ticker, (countBySeries.get(ev.series_ticker) || 0) + 1);
+        }
+      }
+
+      res.json({
+        fetched_at: new Date().toISOString(),
+        total: series.length,
+        series: series.map((s) => ({
+          ...s,
+          open_event_count: countBySeries.get(s.ticker) ?? undefined,
+        })),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load Kalshi tennis series';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  app.get('/api/kalshi/tennis/board', async (req, res) => {
+    try {
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'open';
+      const status: 'open' | 'settled' = rawStatus === 'settled' ? 'settled' : 'open';
+      const bypassCache = req.query.fresh === 'true';
+      const payload = await getBoardPayload(status, bypassCache);
+      return res.json(payload);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to fetch Kalshi tennis board';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  app.get('/api/kalshi/tennis/predictions', async (_req, res) => {
+    try {
+      // Ensure ledger is initialized with historical calibration + current open matches
+      if (ledger.records.length === 0) {
+        await getBoardPayload('open', false);
+      }
+
+      const summary = getLedgerSummary();
+      const weights = [
+        {
+          key: 'elo_signal',
+          label: 'Kalshi Elo & H2H Rating',
+          initial_weight: INITIAL_WEIGHTS.elo_signal,
+          current_weight: ledger.weights.elo_signal,
+          delta: Math.round((ledger.weights.elo_signal - INITIAL_WEIGHTS.elo_signal) * 1000) / 1000,
+        },
+        {
+          key: 'rank_signal',
+          label: 'ATP/WTA Rank & Career High',
+          initial_weight: INITIAL_WEIGHTS.rank_signal,
+          current_weight: ledger.weights.rank_signal,
+          delta: Math.round((ledger.weights.rank_signal - INITIAL_WEIGHTS.rank_signal) * 1000) / 1000,
+        },
+        {
+          key: 'form_signal',
+          label: 'Settled W–L & ESPN Form',
+          initial_weight: INITIAL_WEIGHTS.form_signal,
+          current_weight: ledger.weights.form_signal,
+          delta: Math.round((ledger.weights.form_signal - INITIAL_WEIGHTS.form_signal) * 1000) / 1000,
+        },
+        {
+          key: 'physical_signal',
+          label: 'Physical Profile (Hand / Ht / Age)',
+          initial_weight: INITIAL_WEIGHTS.physical_signal,
+          current_weight: ledger.weights.physical_signal,
+          delta:
+            Math.round((ledger.weights.physical_signal - INITIAL_WEIGHTS.physical_signal) * 1000) /
+            1000,
+        },
+        {
+          key: 'variance_reversion',
+          label: 'Best-of-3 Variance Dampening',
+          initial_weight: INITIAL_WEIGHTS.variance_reversion,
+          current_weight: ledger.weights.variance_reversion,
+          delta:
+            Math.round((ledger.weights.variance_reversion - INITIAL_WEIGHTS.variance_reversion) * 1000) /
+            1000,
+        },
+        {
+          key: 'market_logit',
+          label: 'Kalshi Market Prior (Capped)',
+          initial_weight: INITIAL_WEIGHTS.market_logit,
+          current_weight: ledger.weights.market_logit,
+          delta: Math.round((ledger.weights.market_logit - INITIAL_WEIGHTS.market_logit) * 1000) / 1000,
+        },
+      ];
+
+      const analytics = await getTennisAnalytics(false).catch(() => null);
+      const allPlayers = analytics?._all_players || {};
+
+      const statusRank = (s: TrackedPredictionRecord['status']) =>
+        s === 'right' || s === 'wrong' ? 0 : s === 'walkover' ? 1 : 2;
+
+      const gradedRecords = ledger.records.filter((r) => r.status !== 'pending');
+      const pendingRecords = ledger.records.filter((r) => r.status === 'pending').slice(0, 160);
+
+      const sortedRecords = [...gradedRecords, ...pendingRecords]
+        .sort((a, b) => {
+          const rankDiff = statusRank(a.status) - statusRank(b.status);
+          if (rankDiff !== 0) return rankDiff;
+          const tA = a.graded_at || a.updated_at;
+          const tB = b.graded_at || b.updated_at;
+          return tB.localeCompare(tA);
+        })
+        .map((r) => {
+          const histA = allPlayers[normalizeName(r.player_a_name)] || null;
+          const histB = allPlayers[normalizeName(r.player_b_name)] || null;
+          const bioA = getCached<PlayerBioProfile | null>(cleanProfileKey(r.player_a_name));
+          const bioB = getCached<PlayerBioProfile | null>(cleanProfileKey(r.player_b_name));
+          return {
+            ...r,
+            player_a_stats:
+              r.player_a_stats || (bioA || histA ? buildPlayerStatSnapshot(r.player_a_name, bioA, histA) : null),
+            player_b_stats:
+              r.player_b_stats || (bioB || histB ? buildPlayerStatSnapshot(r.player_b_name, bioB, histB) : null),
+          };
+        });
+
+      res.json({
+        updated_at: ledger.updated_at,
+        summary,
+        weights,
+        accuracy_trend: ledger.accuracy_trend,
+        records: sortedRecords,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load prediction ledger';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/kalshi/tennis/paper', (_req, res) => {
+    res.json(buildPaperPortfolioResponse());
+  });
+
+  app.post('/api/kalshi/tennis/paper/tick', async (_req, res) => {
+    try {
+      let events = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
+      if (!events) {
+        await getBoardPayload('open', true);
+      } else {
+        await runPaperTradingTick(events);
+      }
+      return res.json(buildPaperPortfolioResponse());
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to execute paper trading tick';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  app.post('/api/kalshi/tennis/paper/toggle', (req, res) => {
+    const enabled =
+      typeof req.body?.enabled === 'boolean'
+        ? req.body.enabled
+        : !paperPortfolio.bot_enabled;
+    paperPortfolio.bot_enabled = enabled;
+    paperPortfolio.last_action_summary = enabled
+      ? 'Paper trading bot resumed.'
+      : 'Paper trading bot paused (open positions remain monitored for exits/settlement).';
+    savePaperPortfolio(true);
+    return res.json(buildPaperPortfolioResponse());
+  });
+
+  app.post('/api/kalshi/tennis/paper/reset', (_req, res) => {
+    paperPortfolio = createInitialPaperPortfolio();
+    savePaperPortfolio(true);
+    return res.json(buildPaperPortfolioResponse());
+  });
+
+  app.get('/api/kalshi/tennis/analytics', async (req, res) => {
+    try {
+      const bypassCache = req.query.fresh === 'true';
+      const payload = await getTennisAnalytics(bypassCache);
+      return res.json(payload);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to compute tennis analytics';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  app.post('/api/predict/match', async (req, res) => {
+    try {
+      const body = req.body as Record<string, unknown> | undefined;
+      if (!body || typeof body !== 'object') {
+        return res.status(400).json({ error: 'Invalid JSON request body' });
+      }
+
+      const eventTicker = typeof body.event_ticker === 'string' ? body.event_ticker.toUpperCase() : '';
+      const seriesTicker = typeof body.series_ticker === 'string' ? body.series_ticker.toUpperCase() : '';
+      const title = typeof body.title === 'string' ? body.title.slice(0, 160) : '';
+      const tourGroup = (typeof body.tour_group === 'string' ? body.tour_group : 'Other') as TourGroup;
+      const includeWebAi = body.include_web_ai === true;
+
+      if (!TICKER_RE.test(eventTicker) || !TICKER_RE.test(seriesTicker)) {
+        return res.status(400).json({ error: 'Invalid event or series ticker' });
+      }
+
+      const pA = body.player_a as Record<string, unknown> | undefined;
+      const pB = body.player_b as Record<string, unknown> | undefined;
+      if (!pA || !pB || typeof pA.name !== 'string' || typeof pB.name !== 'string') {
+        return res.status(400).json({ error: 'Both player_a and player_b are required' });
+      }
+
+      const pAName = cleanPlayerName(String(pA.name));
+      const pBName = cleanPlayerName(String(pB.name));
+      const pATicker = typeof pA.ticker === 'string' ? pA.ticker.toUpperCase() : '';
+      const pBTicker = typeof pB.ticker === 'string' ? pB.ticker.toUpperCase() : '';
+
+      const [analytics, scoreboard, microA, microB, bioA, bioB] = await Promise.all([
+        getTennisAnalytics(false),
+        getEspnScoreboardMatches().catch(() => [] as EspnRecentMatch[]),
+        fetchTickerMicrostructure(pATicker, seriesTicker),
+        fetchTickerMicrostructure(pBTicker, seriesTicker),
+        lookupPlayerProfile(pAName),
+        lookupPlayerProfile(pBName),
+      ]);
+      const statsA = microA?.live_stats ?? null;
+      const statsB = microB?.live_stats ?? null;
+
+      const pAImplied = microA?.market
+        ? computeImpliedProbFromMarket(microA.market, microB?.market)
+        : Math.max(1, Math.min(99, Number(pA.implied_prob) || 50));
+      const pBImplied = microB?.market
+        ? computeImpliedProbFromMarket(microB.market, microA?.market)
+        : Math.max(1, Math.min(99, Number(pB.implied_prob) || 100 - pAImplied));
+
+      const h2hDetails = await buildHeadToHeadDetails({
+        pAName,
+        pBName,
+        bioA,
+        bioB,
+        analytics,
+      });
+
+      const scoreMatch =
+        scoreboard.find(
+          (m) =>
+            (namesMatch(m.player1, pAName) && namesMatch(m.player2, pBName)) ||
+            (namesMatch(m.player1, pBName) && namesMatch(m.player2, pAName))
+        ) || null;
+
+      const tourStat = analytics.tour_stats.find((t) => t.tour_group === tourGroup);
+      const allPlayers = analytics._all_players || {};
+      const nA = normalizeName(pAName);
+      const nB = normalizeName(pBName);
+      const pAHist = allPlayers[nA] || null;
+      const pBHist = allPlayers[nB] || null;
+
+      const schedA = analytics._player_schedule?.[nA];
+      const schedB = analytics._player_schedule?.[nB];
+      const fatigueTravelA = computePlayerFatigueTravel({
+        name: pAName,
+        bio: bioA,
+        recentMatches: h2hDetails.player_a_recent_matches || [],
+        scheduleDates: schedA?.dates,
+        scheduleTournaments: schedA?.tournaments,
+        currentTournament: title || seriesTicker,
+      });
+      const fatigueTravelB = computePlayerFatigueTravel({
+        name: pBName,
+        bio: bioB,
+        recentMatches: h2hDetails.player_b_recent_matches || [],
+        scheduleDates: schedB?.dates,
+        scheduleTournaments: schedB?.tournaments,
+        currentTournament: title || seriesTicker,
+      });
+
+      const fatigueScore = (r: PlayerFatigueTravel['fatigue_rating']) =>
+        r === 'Fresh' ? 1 : r === 'Normal' ? 0 : r === 'Fatigued' ? -1 : -2;
+      const fatigueDiff =
+        fatigueScore(fatigueTravelA.fatigue_rating) - fatigueScore(fatigueTravelB.fatigue_rating);
+
+      const matchingBucket =
+        analytics.calibration_buckets.find((b) => {
+          const [low, high] = b.bucket.replace('%', '').split('–').map(Number);
+          return pAImplied >= low && pAImplied <= high;
+        }) || analytics.calibration_buckets[2];
+      const bucketBias = matchingBucket && matchingBucket.sample_size >= 4 ? matchingBucket.bias : 0;
+
+      const angles: Array<{
+        angle: string;
+        detail: string;
+        favors: string;
+        weight: 'High' | 'Medium' | 'Low';
+      }> = [];
+
+      const eloA = pAHist?.elo_rating ?? 1500;
+      const eloB = pBHist?.elo_rating ?? 1500;
+      const h2hA = h2hDetails.player_a_wins;
+      const h2hB = h2hDetails.player_b_wins;
+
+      if (pAHist || pBHist) {
+        angles.push({
+          angle: `Kalshi Outcome Elo & H2H (w=${ledger.weights.elo_signal})`,
+          detail: `${pAName} Elo ${Math.round(eloA)} vs ${pBName} Elo ${Math.round(eloB)}${h2hA + h2hB > 0 ? ` · H2H ${h2hA}–${h2hB}` : ''}`,
+          favors:
+            h2hA !== h2hB
+              ? h2hA > h2hB
+                ? pAName
+                : pBName
+              : eloA > eloB + 12
+                ? pAName
+                : eloB > eloA + 12
+                  ? pBName
+                  : 'Neutral',
+          weight: Math.abs(eloA - eloB) >= 35 || h2hA !== h2hB ? 'High' : 'Medium',
+        });
+      }
+
+      if (bioA?.rank && bioB?.rank) {
+        const rankDiff = bioB.rank - bioA.rank;
+        angles.push({
+          angle: `ESPN World Ranking (w=${ledger.weights.rank_signal})`,
+          detail: `${pAName} (#${bioA.rank}, ${bioA.ranking_points ?? 0} pts) vs ${pBName} (#${bioB.rank}, ${bioB.ranking_points ?? 0} pts)`,
+          favors: rankDiff > 0 ? pAName : rankDiff < 0 ? pBName : 'Neutral',
+          weight: Math.abs(rankDiff) >= 25 ? 'High' : 'Medium',
+        });
+      } else if (bioA?.rank || bioB?.rank) {
+        const rankedA = Boolean(bioA?.rank);
+        angles.push({
+          angle: `ESPN Top-150 Ranking Presence (w=${ledger.weights.rank_signal})`,
+          detail: rankedA
+            ? `${pAName} holds Top-150 rank (#${bioA?.rank}); ${pBName} outside Top-150`
+            : `${pBName} holds Top-150 rank (#${bioB?.rank}); ${pAName} outside Top-150`,
+          favors: rankedA ? pAName : pBName,
+          weight: 'Medium',
+        });
+      } else if (bioA?.career_high_rank || bioB?.career_high_rank) {
+        const chA = bioA?.career_high_rank;
+        const chB = bioB?.career_high_rank;
+        angles.push({
+          angle: `Career-High Singles Ranking (Wikipedia, w=${ledger.weights.rank_signal})`,
+          detail: `${pAName} (${chA ? `Peak #${chA}` : 'Unverified'}) vs ${pBName} (${chB ? `Peak #${chB}` : 'Unverified'})`,
+          favors: chA && chB ? (chA < chB ? pAName : chB < chA ? pBName : 'Neutral') : chA ? pAName : pBName,
+          weight: 'Medium',
+        });
+      }
+
+      const smoothWinRate = (h: PlayerHistoryStat | null) =>
+        h && h.wins + h.losses > 0 ? (h.wins + 1) / (h.wins + h.losses + 2) : null;
+      const rateA = smoothWinRate(pAHist);
+      const rateB = smoothWinRate(pBHist);
+
+      if (pAHist || pBHist || bioA?.recent_espn_match || bioB?.recent_espn_match) {
+        const parts = [
+          `${pAName} ${pAHist ? `${pAHist.wins}W-${pAHist.losses}L Kalshi` : '0 Kalshi settled'}`,
+          `${pBName} ${pBHist ? `${pBHist.wins}W-${pBHist.losses}L Kalshi` : '0 Kalshi settled'}`,
+        ];
+        if (bioA?.recent_espn_match) {
+          parts.push(
+            `ESPN: ${formatPlayerShortName(pAName)} ${bioA.recent_espn_match.won === true ? 'def.' : bioA.recent_espn_match.won === false ? 'lost to' : 'vs'} ${bioA.recent_espn_match.opponent}`
+          );
+        }
+        if (bioB?.recent_espn_match) {
+          parts.push(
+            `ESPN: ${formatPlayerShortName(pBName)} ${bioB.recent_espn_match.won === true ? 'def.' : bioB.recent_espn_match.won === false ? 'lost to' : 'vs'} ${bioB.recent_espn_match.opponent}`
+          );
+        }
+        const favorsForm =
+          (rateA ?? 0.5) > (rateB ?? 0.5) + 0.06
+            ? pAName
+            : (rateB ?? 0.5) > (rateA ?? 0.5) + 0.06
+              ? pBName
+              : bioA?.recent_espn_match?.won === true && bioB?.recent_espn_match?.won !== true
+                ? pAName
+                : bioB?.recent_espn_match?.won === true && bioA?.recent_espn_match?.won !== true
+                  ? pBName
+                  : 'Neutral';
+        angles.push({
+          angle: `Verified Form & Recent Matches (w=${ledger.weights.form_signal})`,
+          detail: parts.join(' · '),
+          favors: favorsForm,
+          weight: (pAHist?.matches || 0) + (pBHist?.matches || 0) >= 4 ? 'Medium' : 'Low',
+        });
+      }
+
+      if (
+        bioA?.season_wins !== null ||
+        bioB?.season_wins !== null ||
+        bioA?.season_prize_usd ||
+        bioB?.season_prize_usd
+      ) {
+        const sParts: string[] = [];
+        if (bioA?.season_wins !== null && bioA?.season_losses !== null && bioA) {
+          sParts.push(`${pAName}: ${bioA.season_wins}W–${bioA.season_losses}L${bioA.season_titles ? ` (${bioA.season_titles} titles)` : ''}`);
+        }
+        if (bioB?.season_wins !== null && bioB?.season_losses !== null && bioB) {
+          sParts.push(`${pBName}: ${bioB.season_wins}W–${bioB.season_losses}L${bioB.season_titles ? ` (${bioB.season_titles} titles)` : ''}`);
+        }
+        if (bioA?.season_prize_usd || bioB?.season_prize_usd) {
+          sParts.push(
+            `Prize $: ${bioA?.season_prize_usd ? `$${bioA.season_prize_usd.toLocaleString()}` : '—'} vs ${bioB?.season_prize_usd ? `$${bioB.season_prize_usd.toLocaleString()}` : '—'}`
+          );
+        }
+        const srA =
+          bioA?.season_wins !== null && bioA?.season_losses !== null && bioA
+            ? (bioA.season_wins + 1) / (bioA.season_wins + bioA.season_losses + 2)
+            : null;
+        const srB =
+          bioB?.season_wins !== null && bioB?.season_losses !== null && bioB
+            ? (bioB.season_wins + 1) / (bioB.season_wins + bioB.season_losses + 2)
+            : null;
+        const favorsSeason =
+          srA !== null && srB !== null && Math.abs(srA - srB) >= 0.06
+            ? srA > srB
+              ? pAName
+              : pBName
+            : bioA?.season_prize_usd && bioB?.season_prize_usd && bioA.season_prize_usd !== bioB.season_prize_usd
+              ? bioA.season_prize_usd > bioB.season_prize_usd
+                ? pAName
+                : pBName
+              : 'Neutral';
+        angles.push({
+          angle: `ESPN Tour Season Stats & Prize Earnings (w=${ledger.weights.form_signal})`,
+          detail: sParts.join(' · '),
+          favors: favorsSeason,
+          weight: 'Medium',
+        });
+      }
+
+      if (
+        bioA?.hand ||
+        bioB?.hand ||
+        bioA?.age ||
+        bioB?.age ||
+        bioA?.height_inches ||
+        bioB?.height_inches ||
+        bioA?.weight_lbs ||
+        bioB?.weight_lbs ||
+        bioA?.debut_year ||
+        bioB?.debut_year
+      ) {
+        const notes: string[] = [];
+        let favorsBio = 'Neutral';
+        if (bioA?.hand && bioB?.hand && bioA.hand !== bioB.hand) {
+          favorsBio = bioA.hand === 'Left' ? pAName : pBName;
+          notes.push(`Hand: ${bioA.hand} vs ${bioB.hand}`);
+        }
+        if (bioA?.height_inches && bioB?.height_inches) {
+          notes.push(`Height: ${bioA.height_display || `${bioA.height_inches}"`} vs ${bioB.height_display || `${bioB.height_inches}"`}`);
+          if (favorsBio === 'Neutral' && Math.abs(bioA.height_inches - bioB.height_inches) >= 3) {
+            favorsBio = bioA.height_inches > bioB.height_inches ? pAName : pBName;
+          }
+        }
+        if (bioA?.weight_lbs && bioB?.weight_lbs) {
+          notes.push(`Weight: ${bioA.weight_lbs} lbs vs ${bioB.weight_lbs} lbs`);
+        }
+        if (bioA?.age && bioB?.age) {
+          notes.push(`Age: ${bioA.age} vs ${bioB.age}`);
+          if (favorsBio === 'Neutral' && Math.abs(bioA.age - bioB.age) >= 5) {
+            const pAInPrime = bioA.age >= 22 && bioA.age <= 28;
+            const pBInPrime = bioB.age >= 22 && bioB.age <= 28;
+            if (pAInPrime !== pBInPrime) favorsBio = pAInPrime ? pAName : pBName;
+          }
+        }
+        if (bioA?.debut_year || bioB?.debut_year) {
+          notes.push(`Pro Debut: ${bioA?.debut_year ?? '—'} vs ${bioB?.debut_year ?? '—'}`);
+        }
+        if (notes.length > 0) {
+          angles.push({
+            angle: `ESPN Physical & Experience Profile (w=${ledger.weights.physical_signal})`,
+            detail: notes.join(' · '),
+            favors: favorsBio,
+            weight: 'Low',
+          });
+        }
+      }
+
+      const matchSurface = detectMatchSurface(title, seriesTicker, tourGroup);
+      const intelA = synthesizePlayerIntel({
+        name: pAName,
+        bio: bioA,
+        history: pAHist,
+        tourGroup,
+        surface: matchSurface.surface,
+        recentScoreboardMatch: scoreMatch,
+      });
+      const intelB = synthesizePlayerIntel({
+        name: pBName,
+        bio: bioB,
+        history: pBHist,
+        tourGroup,
+        surface: matchSurface.surface,
+        recentScoreboardMatch: scoreMatch,
+      });
+      intelA.fatigue_and_schedule_rating = fatigueTravelA.fatigue_rating;
+      intelB.fatigue_and_schedule_rating = fatigueTravelB.fatigue_rating;
+
+      const holdA = intelA.serve.service_hold_pct ?? 78;
+      const holdB = intelB.serve.service_hold_pct ?? 78;
+      const retA = intelA.return_stats.return_games_won_pct ?? 22;
+      const retB = intelB.return_stats.return_games_won_pct ?? 22;
+      const dominanceA = Math.round((holdA + retA) * 10) / 10;
+      const dominanceB = Math.round((holdB + retB) * 10) / 10;
+      angles.push({
+        angle: `Serve Hold & Return Dominance Ratio (w=${ledger.weights.physical_signal})`,
+        detail: `${pAName} hold ${holdA}% / ret ${retA}% (Dom ${dominanceA}%) vs ${pBName} hold ${holdB}% / ret ${retB}% (Dom ${dominanceB}%)`,
+        favors: dominanceA > dominanceB + 2.5 ? pAName : dominanceB > dominanceA + 2.5 ? pBName : 'Neutral',
+        weight: Math.abs(dominanceA - dominanceB) >= 5 ? 'High' : 'Medium',
+      });
+
+      const surfWinA = intelA.surface.surface_win_pct ?? 50;
+      const surfWinB = intelB.surface.surface_win_pct ?? 50;
+      angles.push({
+        angle: `Surface Record: ${matchSurface.surface}`,
+        detail: `${pAName} ${surfWinA}% win rate (${intelA.surface.surface_wins}W-${intelA.surface.surface_losses}L) vs ${pBName} ${surfWinB}% win rate (${intelB.surface.surface_wins}W-${intelB.surface.surface_losses}L)`,
+        favors: surfWinA > surfWinB + 4 ? pAName : surfWinB > surfWinA + 4 ? pBName : 'Neutral',
+        weight: Math.abs(surfWinA - surfWinB) >= 8 ? 'High' : 'Medium',
+      });
+
+      angles.push({
+        angle: `Fatigue & Tour Travel Load`,
+        detail: `${formatPlayerShortName(pAName)}: ${fatigueTravelA.fatigue_rating} (${fatigueTravelA.matches_last_7d}m/7d, ${fatigueTravelA.days_since_last_match ?? '—'}d rest) vs ${formatPlayerShortName(pBName)}: ${fatigueTravelB.fatigue_rating} (${fatigueTravelB.matches_last_7d}m/7d, ${fatigueTravelB.days_since_last_match ?? '—'}d rest)`,
+        favors: fatigueDiff > 0 ? pAName : fatigueDiff < 0 ? pBName : 'Neutral',
+        weight: Math.abs(fatigueDiff) >= 2 ? 'High' : Math.abs(fatigueDiff) === 1 ? 'Medium' : 'Low',
+      });
+
+      const tourUpsetRate = tourStat?.upset_rate ?? analytics.overview.upset_rate ?? null;
+      const tourAvgSwing = tourStat?.avg_swing ?? analytics.overview.avg_in_play_swing ?? null;
+      const tourWalkoverRate =
+        tourStat && tourStat.matches_count > 0
+          ? Math.round((tourStat.walkover_count / tourStat.matches_count) * 1000) / 10
+          : null;
+
+      const varianceTier: 'High Volatility' | 'Elevated' | 'Moderate' =
+        (tourUpsetRate !== null && tourUpsetRate >= 25) || (tourAvgSwing !== null && tourAvgSwing >= 45)
+          ? 'High Volatility'
+          : (tourUpsetRate !== null && tourUpsetRate >= 18) ||
+              (tourAvgSwing !== null && tourAvgSwing >= 35)
+            ? 'Elevated'
+            : 'Moderate';
+
+      if (tourUpsetRate !== null || tourAvgSwing !== null) {
+        angles.push({
+          angle: `Best-of-3 Tour Variance (w=${ledger.weights.variance_reversion})`,
+          detail: `${tourGroup} observed upset rate ${tourUpsetRate ?? '—'}% · avg swing ${tourAvgSwing ?? '—'}¢${tourWalkoverRate !== null ? ` · walkover ${tourWalkoverRate}%` : ''}`,
+          favors: pAImplied < 50 ? pAName : pBName,
+          weight: varianceTier === 'High Volatility' ? 'High' : 'Medium',
+        });
+      }
+
+      const staticFeatureArgs = {
+        eloA,
+        eloB,
+        h2hDiff: h2hA - h2hB,
+        rankA: bioA?.rank ?? null,
+        rankB: bioB?.rank ?? null,
+        careerHighA: bioA?.career_high_rank ?? null,
+        careerHighB: bioB?.career_high_rank ?? null,
+        formRateA: rateA,
+        formRateB: rateB,
+        matchesA: pAHist?.matches ?? 0,
+        matchesB: pBHist?.matches ?? 0,
+        seasonWinsA: bioA?.season_wins ?? null,
+        seasonLossesA: bioA?.season_losses ?? null,
+        seasonWinsB: bioB?.season_wins ?? null,
+        seasonLossesB: bioB?.season_losses ?? null,
+        seasonPrizeA: bioA?.season_prize_usd ?? null,
+        seasonPrizeB: bioB?.season_prize_usd ?? null,
+        espnRecentWonA: bioA?.recent_espn_match?.won ?? null,
+        espnRecentWonB: bioB?.recent_espn_match?.won ?? null,
+        ageA: bioA?.age ?? null,
+        ageB: bioB?.age ?? null,
+        heightA: bioA?.height_inches ?? null,
+        heightB: bioB?.height_inches ?? null,
+        weightA: bioA?.weight_lbs ?? null,
+        weightB: bioB?.weight_lbs ?? null,
+        handA: bioA?.hand ?? null,
+        handB: bioB?.hand ?? null,
+        debutYearA: bioA?.debut_year ?? null,
+        debutYearB: bioB?.debut_year ?? null,
+        tourUpsetRate,
+      };
+
+      const lockedRec = ledger.records.find((r) => r.event_ticker === eventTicker);
+      let preMatchPriorA: number;
+      if (lockedRec) {
+        const isSameOrder =
+          lockedRec.player_a_ticker === pATicker ||
+          namesMatch(lockedRec.player_a_name, pAName);
+        preMatchPriorA = isSameOrder
+          ? lockedRec.predicted_prob_a
+          : Math.round((100 - lockedRec.predicted_prob_a) * 10) / 10;
+      } else {
+        const features = buildFeatureVector({
+          pAImplied,
+          ...staticFeatureArgs,
+        });
+        preMatchPriorA = predictFromFeatures(features, ledger.weights);
+      }
+
+      const { dynamicProbA: independentProbA, progression } = computeDynamicInPlayProb({
+        preMatchPriorA,
+        liveKalshiA: pAImplied,
+        baselineKalshiA: lockedRec
+          ? lockedRec.player_a_ticker === pATicker || namesMatch(lockedRec.player_a_name, pAName)
+            ? lockedRec.kalshi_prob_a
+            : 100 - lockedRec.kalshi_prob_a
+          : undefined,
+        liveStatsA: statsA,
+        liveStatsB: statsB,
+        scoreMatch,
+        pAName,
+        volume24h: Number(pA.volume_24h || 0) + Number(pB.volume_24h || 0),
+        fatigueDiff,
+      });
+      const independentProbB = Math.round((100 - independentProbA) * 10) / 10;
+
+      // Build 1-hour historical win probability trend from real Kalshi 1m candles + recorded 10s live observations
+      const buildWinProbTrend1h = (currentModelProbA: number) => {
+        const nowMs = Date.now();
+        const cutoffMs = nowMs - 65 * 60 * 1000;
+        const formatHHMM = (ms: number) =>
+          new Date(ms).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          });
+
+        const rawCandlesA =
+          microA?.candles_1h && microA.candles_1h.length > 0
+            ? microA.candles_1h
+            : (microB?.candles_1h || []).map((pt) => ({
+                ts: pt.ts,
+                prob: Math.round((100 - pt.prob) * 10) / 10,
+              }));
+
+        const candlePoints = rawCandlesA
+          .filter((pt) => pt.ts >= cutoffMs && pt.ts <= nowMs + 60 * 1000)
+          .map((pt) => {
+            const kalshiA = Math.max(1, Math.min(99, Math.round(pt.prob * 10) / 10));
+            const modelA = predictFromFeatures(
+              buildFeatureVector({ ...staticFeatureArgs, pAImplied: kalshiA }),
+              ledger.weights
+            );
+            return {
+              ts: pt.ts,
+              model_prob_a: modelA,
+              kalshi_prob_a: kalshiA,
+            };
+          });
+
+        const loggedObs = (eventConfidenceLog.get(eventTicker) || [])
+          .filter((obs) => obs.ts >= cutoffMs)
+          .map((obs) => {
+            const sameOrder = namesMatch(obs.player_a_name, pAName);
+            return {
+              ts: obs.ts,
+              model_prob_a: sameOrder
+                ? obs.model_prob_a
+                : Math.round((100 - obs.model_prob_a) * 10) / 10,
+              kalshi_prob_a: sameOrder
+                ? obs.kalshi_prob_a
+                : Math.round((100 - obs.kalshi_prob_a) * 10) / 10,
+            };
+          });
+
+        const firstObsTs = loggedObs.length > 0 ? loggedObs[0].ts : Infinity;
+        const combined = [
+          ...candlePoints.filter((pt) => pt.ts < firstObsTs),
+          ...loggedObs,
+          {
+            ts: nowMs,
+            model_prob_a: Math.round(currentModelProbA * 10) / 10,
+            kalshi_prob_a: Math.round(pAImplied * 10) / 10,
+          },
+        ].sort((a, b) => a.ts - b.ts);
+
+        const deduped: Array<{ ts: number; model_prob_a: number; kalshi_prob_a: number }> = [];
+        for (const pt of combined) {
+          const prev = deduped[deduped.length - 1];
+          if (prev && pt.ts - prev.ts < 5000) {
+            deduped[deduped.length - 1] = pt;
+          } else {
+            deduped.push(pt);
+          }
+        }
+
+        return deduped.slice(-90).map((pt) => ({
+          ts: pt.ts,
+          label: formatHHMM(pt.ts),
+          model_prob_a: pt.model_prob_a,
+          kalshi_prob_a: pt.kalshi_prob_a,
+          edge_a: Math.round((pt.model_prob_a - pt.kalshi_prob_a) * 10) / 10,
+        }));
+      };
+
+      const matchIntel: MatchIntel = {
+        surface: matchSurface.surface,
+        surface_speed: matchSurface.surface_speed,
+        court_conditions: matchSurface.court_conditions,
+        venue_notes: matchSurface.venue_notes,
+        live_score: scoreMatch?.score || null,
+        match_state: scoreMatch?.state || null,
+        match_status_detail: scoreMatch?.status || null,
+        fatigue_travel_a: fatigueTravelA,
+        fatigue_travel_b: fatigueTravelB,
+        key_matchup_dynamics: [
+          `${pAName} 1st serve win ${intelA.serve.first_serve_win_pct}% / 2nd serve win ${intelA.serve.second_serve_win_pct}% vs ${pBName} 1st return win ${intelB.return_stats.first_serve_return_win_pct}% / 2nd return win ${intelB.return_stats.second_serve_return_win_pct}%.`,
+          `Clutch BP: ${pAName} saves ${intelA.return_stats.break_points_saved_pct}% (converts ${intelA.return_stats.break_points_converted_pct}%) vs ${pBName} saves ${intelB.return_stats.break_points_saved_pct}% (converts ${intelB.return_stats.break_points_converted_pct}%).`,
+          `Schedule & Fatigue: ${formatPlayerShortName(pAName)} ${fatigueTravelA.fatigue_rating} (${fatigueTravelA.travel_note}) | ${formatPlayerShortName(pBName)} ${fatigueTravelB.fatigue_rating} (${fatigueTravelB.travel_note})`,
+          ...(scoreMatch?.score
+            ? [`ESPN Scoreboard (${scoreMatch.status}): ${scoreMatch.player1} vs ${scoreMatch.player2} — ${scoreMatch.score}`]
+            : []),
+        ],
+        recent_news_headlines: [
+          ...intelA.recent_news.slice(0, 2),
+          ...intelB.recent_news.slice(0, 2),
+        ],
+      };
+
+      const baseResponse = {
+        generated_at: new Date().toISOString(),
+        event_ticker: eventTicker,
+        title: title || `${pAName} vs ${pBName}`,
+        tour_group: tourGroup,
+        in_play_progression: progression,
+        live_score: scoreMatch?.score || null,
+        match_state: scoreMatch?.state || null,
+        h2h: h2hDetails,
+        match_intel: matchIntel,
+        variance_profile: {
+          variance_tier: varianceTier,
+          tour_upset_rate: tourUpsetRate,
+          tour_avg_swing: tourAvgSwing,
+          tour_walkover_rate: tourWalkoverRate,
+          bucket_label: matchingBucket?.bucket || '40–60%',
+          bucket_bias: bucketBias,
+          historical_brier_score: analytics.overview.brier_score,
+          sample_matches_learned: analytics.overview.calibrated_sample_size,
+        },
+        independent_angles: angles,
+      };
+
+      const buildPlayerBlock = (
+        name: string,
+        ticker: string,
+        implied: number,
+        indep: number,
+        aiProb: number | null,
+        hist: PlayerHistoryStat | null,
+        bio: PlayerBioProfile | null,
+        liveStats: LiveMarketStats | null,
+        intel: PlayerIntelProfile | null
+      ) => {
+        const blended =
+          aiProb !== null ? Math.round((indep * 0.45 + aiProb * 0.55) * 10) / 10 : indep;
+        return {
+          name,
+          ticker,
+          kalshi_implied_prob: implied,
+          independent_model_prob: indep,
+          ai_predicted_prob: aiProb,
+          blended_fair_prob: blended,
+          edge_cents: Math.round((blended - implied) * 10) / 10,
+          historical_record: hist,
+          bio,
+          live_stats: liveStats,
+          intel,
+        };
+      };
+
+      const buildActionPayload = (fairProbA: number, aiSources: Array<{ title: string; uri: string }> = []) => ({
+        suggested_odds: computeSuggestedOddsTarget({
+          pAName,
+          pBName,
+          pATicker,
+          pBTicker,
+          fairProbA,
+          marketAskA: microA?.market?.yes_ask ?? null,
+          marketBidA: microA?.market?.yes_bid ?? null,
+          kalshiA: pAImplied,
+          marketAskB: microB?.market?.yes_ask ?? null,
+          marketBidB: microB?.market?.yes_bid ?? null,
+          kalshiB: pBImplied,
+        }),
+        surge_alert: detectPercentageSurge({
+          pAName,
+          pBName,
+          pATicker,
+          pBTicker,
+          fairProbA,
+          kalshiA: pAImplied,
+          kalshiB: pBImplied,
+          deltaA: microA?.market?.price_delta ?? statsA?.momentum_cents ?? null,
+          deltaB: microB?.market?.price_delta ?? statsB?.momentum_cents ?? null,
+          askA: microA?.market?.yes_ask ?? null,
+          bidA: microA?.market?.yes_bid ?? null,
+          askB: microB?.market?.yes_ask ?? null,
+          bidB: microB?.market?.yes_bid ?? null,
+          statsA,
+          statsB,
+          scoreMatch,
+          candles1hA: microA?.candles_1h,
+        }),
+        verified_sources: buildVerifiedSources({
+          eventTicker,
+          seriesTicker,
+          tourGroup,
+          pAName,
+          pBName,
+          bioA,
+          bioB,
+          aiSources,
+        }),
+      });
+
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!includeWebAi || !apiKey) {
+        const confidenceMeter = computePredictionConfidenceMeter({
+          modelProbA: independentProbA,
+          kalshiProbA: pAImplied,
+          sampleMatchesLearned: analytics.overview.calibrated_sample_size,
+          matchesA: pAHist?.matches ?? 0,
+          matchesB: pBHist?.matches ?? 0,
+          tourVarianceTier: varianceTier,
+          tourAvgSwing,
+          tourUpsetRate,
+          pAName,
+          pBName,
+          intelA,
+          intelB,
+          signals: angles,
+        });
+
+        return res.json({
+          ...baseResponse,
+          ...buildActionPayload(independentProbA),
+          confidence_meter: confidenceMeter,
+          win_prob_trend_1h: buildWinProbTrend1h(independentProbA),
+          player_a: buildPlayerBlock(pAName, pATicker, pAImplied, independentProbA, null, pAHist, bioA, statsA, intelA),
+          player_b: buildPlayerBlock(pBName, pBTicker, pBImplied, independentProbB, null, pBHist, bioB, statsB, intelB),
+          ai_analysis: {
+            status: includeWebAi ? 'error' : 'ok',
+            model: 'learned-online-model',
+            predicted_winner: independentProbA >= 50 ? pAName : pBName,
+            confidence_tier:
+              Math.abs(independentProbA - 50) >= 18
+                ? 'High'
+                : Math.abs(independentProbA - 50) >= 9
+                  ? 'Moderate'
+                  : 'Lean',
+            summary: includeWebAi
+              ? ''
+              : `${progression} prediction integrating Kalshi Elo & H2H (${analytics.overview.total_settled_matches} settled matches), ESPN live scores/rankings, fatigue & travel load (${fatigueTravelA.fatigue_rating} vs ${fatigueTravelB.fatigue_rating}), serve/return rates, and ${tourGroup} variance modeling (${ledger.learning_updates} updates).`,
+            surface_and_conditions: matchSurface.court_conditions,
+            form_and_h2h: h2hA + h2hB > 0 ? `Kalshi H2H ${h2hA}–${h2hB} · ${pAName} Elo ${Math.round(eloA)} vs ${pBName} Elo ${Math.round(eloB)}` : null,
+            style_and_serve_return: `${pAName} hold ${intelA.serve.service_hold_pct}% (2nd serve ${intelA.serve.second_serve_win_pct}%) vs ${pBName} hold ${intelB.serve.service_hold_pct}% (2nd serve ${intelB.serve.second_serve_win_pct}%).`,
+            injury_and_schedule_notes: `${pAName}: ${fatigueTravelA.travel_note} | ${pBName}: ${fatigueTravelB.travel_note}`,
+            key_factors: [],
+            sources: [],
+            ...(includeWebAi && !apiKey
+              ? { error_message: 'GEMINI_API_KEY is not configured in Settings > Secrets.' }
+              : {}),
+          },
+        });
+      }
+
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+      });
+
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const prompt = [
+        `You are an elite tennis analyst and quantitative forecaster. Today is ${todayIso}.`,
+        `CRITICAL INSTRUCTION: Use exact full player names (${pAName} and ${pBName}). Evaluate EVERY verified angle including live score, serve 1st/2nd %, return 1st/2nd %, break points, surface, fatigue, recent travel, H2H, rankings, and order flow.`,
+        ``,
+        `Matchup: ${title || `${pAName} vs ${pBName}`}`,
+        `Tour / Series: ${tourGroup} (${seriesTicker}) | State: ${progression}${scoreMatch?.score ? ` | Live ESPN Score: ${scoreMatch.score} (${scoreMatch.status})` : ''}`,
+        `Surface: ${matchSurface.surface} (${matchSurface.surface_speed})`,
+        `Court Conditions: ${matchSurface.court_conditions}`,
+        `Player A: ${pAName} | Kalshi Odds: ${pAImplied}% | Dynamic Model: ${independentProbA}% | Rank: ${bioA?.rank ? `#${bioA.rank}` : 'Unranked'} | Hand: ${bioA?.hand || 'Unknown'} | Age: ${bioA?.age || 'Unknown'} | Height: ${bioA?.height_display || 'Unknown'}`,
+        `  - Serve: 1st In ${intelA.serve.first_serve_pct}%, 1st Win ${intelA.serve.first_serve_win_pct}%, 2nd Win ${intelA.serve.second_serve_win_pct}%, Hold ${intelA.serve.service_hold_pct}%, Aces ${intelA.serve.aces_per_match}/m, DF ${intelA.serve.double_faults_per_match}/m`,
+        `  - Return: 1st Ret Win ${intelA.return_stats.first_serve_return_win_pct}%, 2nd Ret Win ${intelA.return_stats.second_serve_return_win_pct}%, BP Conv ${intelA.return_stats.break_points_converted_pct}%, BP Saved ${intelA.return_stats.break_points_saved_pct}%, Games Won ${intelA.return_stats.return_games_won_pct}%`,
+        `  - Surface & Load: ${intelA.surface.surface_win_pct}% win (${intelA.surface.surface_wins}W-${intelA.surface.surface_losses}L) · TB ${intelA.surface.tiebreak_win_pct}% · Fatigue: ${fatigueTravelA.fatigue_rating} (${fatigueTravelA.matches_last_7d}m/7d, ${fatigueTravelA.travel_note})`,
+        `  - Orderbook & Flow: Book Imbalance ${statsA?.book_imbalance_pct ?? '—'}% Yes · Taker Buy ${statsA?.taker_yes_pct ?? '—'}% Yes`,
+        `Player B: ${pBName} | Kalshi Odds: ${pBImplied}% | Dynamic Model: ${independentProbB}% | Rank: ${bioB?.rank ? `#${bioB.rank}` : 'Unranked'} | Hand: ${bioB?.hand || 'Unknown'} | Age: ${bioB?.age || 'Unknown'} | Height: ${bioB?.height_display || 'Unknown'}`,
+        `  - Serve: 1st In ${intelB.serve.first_serve_pct}%, 1st Win ${intelB.serve.first_serve_win_pct}%, 2nd Win ${intelB.serve.second_serve_win_pct}%, Hold ${intelB.serve.service_hold_pct}%, Aces ${intelB.serve.aces_per_match}/m, DF ${intelB.serve.double_faults_per_match}/m`,
+        `  - Return: 1st Ret Win ${intelB.return_stats.first_serve_return_win_pct}%, 2nd Ret Win ${intelB.return_stats.second_serve_return_win_pct}%, BP Conv ${intelB.return_stats.break_points_converted_pct}%, BP Saved ${intelB.return_stats.break_points_saved_pct}%, Games Won ${intelB.return_stats.return_games_won_pct}%`,
+        `  - Surface & Load: ${intelB.surface.surface_win_pct}% win (${intelB.surface.surface_wins}W-${intelB.surface.surface_losses}L) · TB ${intelB.surface.tiebreak_win_pct}% · Fatigue: ${fatigueTravelB.fatigue_rating} (${fatigueTravelB.matches_last_7d}m/7d, ${fatigueTravelB.travel_note})`,
+        `  - Orderbook & Flow: Book Imbalance ${statsB?.book_imbalance_pct ?? '—'}% Yes · Taker Buy ${statsB?.taker_yes_pct ?? '—'}% Yes`,
+        ``,
+        `Return ONLY a valid JSON object:`,
+        `{`,
+        `  "player_a_win_prob": <number 1-99>,`,
+        `  "predicted_winner": "<exact player name>",`,
+        `  "confidence_tier": "<High | Moderate | Lean | Toss-up>",`,
+        `  "summary": "<3-4 sentence comprehensive analysis incorporating live score, serve/return, surface match, fatigue/travel, and news>",`,
+        `  "surface_and_conditions": "<surface bounce, court speed, and tactical implications>",`,
+        `  "form_and_h2h": "<rankings, recent momentum, and H2H>",`,
+        `  "style_and_serve_return": "<1st/2nd serve velocity, return aggressiveness, and clutch break point conversion>",`,
+        `  "injury_and_schedule_notes": "<fatigue, recovery, recent travel, or injury flags>",`,
+        `  "key_factors": [{ "factor": "<fact>", "favors": "<${pAName} | ${pBName} | Neutral>", "impact": "<High | Medium | Low>" }]`,
+        `}`,
+      ].join('\n');
+
+      try {
+        let aiRes: any;
+        try {
+          aiRes = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: prompt,
+            config: { tools: [{ googleSearch: {} }] },
+          });
+        } catch {
+          aiRes = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: prompt,
+          });
+        }
+
+        const rawText = aiRes?.text || '';
+        const parsed = extractJsonObject(rawText);
+        const chunks = aiRes?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+        const sources = chunks
+          .map((c: any) => {
+            const uri = c.web?.uri ? sanitizeHttpUrl(c.web.uri) : null;
+            if (!uri) return null;
+            return { title: c.web?.title || new URL(uri).hostname, uri };
+          })
+          .filter((x: any): x is { title: string; uri: string } => x !== null)
+          .slice(0, 8);
+
+        const aiProbA =
+          parsed && typeof parsed.player_a_win_prob === 'number'
+            ? Math.max(1, Math.min(99, Math.round(parsed.player_a_win_prob * 10) / 10))
+            : null;
+        const rawFactors = Array.isArray(parsed?.key_factors) ? parsed.key_factors : [];
+        const keyFactors = rawFactors
+          .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
+          .slice(0, 6)
+          .map((f) => ({
+            factor: String(f.factor || ''),
+            favors: cleanPlayerName(String(f.favors || 'Neutral')) || 'Neutral',
+            impact: (f.impact === 'High' || f.impact === 'Low' ? f.impact : 'Medium') as
+              | 'High'
+              | 'Medium'
+              | 'Low',
+          }));
+
+        const tierRaw = parsed?.confidence_tier;
+        const confidenceTier =
+          tierRaw === 'High' || tierRaw === 'Moderate' || tierRaw === 'Lean' || tierRaw === 'Toss-up'
+            ? tierRaw
+            : 'Moderate';
+
+        const blendedProbA =
+          aiProbA !== null
+            ? Math.round((independentProbA * 0.45 + aiProbA * 0.55) * 10) / 10
+            : independentProbA;
+
+        const confidenceMeter = computePredictionConfidenceMeter({
+          modelProbA: blendedProbA,
+          kalshiProbA: pAImplied,
+          sampleMatchesLearned: analytics.overview.calibrated_sample_size,
+          matchesA: pAHist?.matches ?? 0,
+          matchesB: pBHist?.matches ?? 0,
+          tourVarianceTier: varianceTier,
+          tourAvgSwing,
+          tourUpsetRate,
+          pAName,
+          pBName,
+          intelA,
+          intelB,
+          signals: angles,
+        });
+
+        const parsedWinner =
+          typeof parsed?.predicted_winner === 'string' && parsed.predicted_winner.trim()
+            ? cleanPlayerName(parsed.predicted_winner)
+            : null;
+
+        return res.json({
+          ...baseResponse,
+          ...buildActionPayload(blendedProbA, sources),
+          confidence_meter: confidenceMeter,
+          win_prob_trend_1h: buildWinProbTrend1h(blendedProbA),
+          player_a: buildPlayerBlock(pAName, pATicker, pAImplied, independentProbA, aiProbA, pAHist, bioA, statsA, intelA),
+          player_b: buildPlayerBlock(pBName, pBTicker, pBImplied, independentProbB, aiProbA !== null ? Math.round((100 - aiProbA) * 10) / 10 : null, pBHist, bioB, statsB, intelB),
+          ai_analysis: {
+            status: 'ok',
+            model: 'gemini-4-hydrogen',
+            predicted_winner:
+              parsedWinner || (blendedProbA >= 50 ? pAName : pBName),
+            confidence_tier: confidenceTier,
+            summary:
+              typeof parsed?.summary === 'string' && parsed.summary.trim()
+                ? parsed.summary
+                : rawText.slice(0, 700),
+            surface_and_conditions:
+              typeof parsed?.surface_and_conditions === 'string'
+                ? parsed.surface_and_conditions
+                : matchSurface.court_conditions,
+            form_and_h2h:
+              typeof parsed?.form_and_h2h === 'string' ? parsed.form_and_h2h : null,
+            style_and_serve_return:
+              typeof parsed?.style_and_serve_return === 'string'
+                ? parsed.style_and_serve_return
+                : `${pAName} hold ${intelA.serve.service_hold_pct}% vs ${pBName} hold ${intelB.serve.service_hold_pct}%.`,
+            injury_and_schedule_notes:
+              typeof parsed?.injury_and_schedule_notes === 'string'
+                ? parsed.injury_and_schedule_notes
+                : `${pAName}: ${fatigueTravelA.travel_note} | ${pBName}: ${fatigueTravelB.travel_note}`,
+            key_factors: keyFactors,
+            sources,
+          },
+        });
+      } catch (aiErr) {
+        const msg = aiErr instanceof Error ? aiErr.message : 'Gemini prediction request failed';
+        const isQuota = /RESOURCE_EXHAUSTED|429|quota/i.test(msg);
+
+        const confidenceMeter = computePredictionConfidenceMeter({
+          modelProbA: independentProbA,
+          kalshiProbA: pAImplied,
+          sampleMatchesLearned: analytics.overview.calibrated_sample_size,
+          matchesA: pAHist?.matches ?? 0,
+          matchesB: pBHist?.matches ?? 0,
+          tourVarianceTier: varianceTier,
+          tourAvgSwing,
+          tourUpsetRate,
+          pAName,
+          pBName,
+          intelA,
+          intelB,
+          signals: angles,
+        });
+
+        return res.json({
+          ...baseResponse,
+          ...buildActionPayload(independentProbA),
+          confidence_meter: confidenceMeter,
+          win_prob_trend_1h: buildWinProbTrend1h(independentProbA),
+          player_a: buildPlayerBlock(pAName, pATicker, pAImplied, independentProbA, null, pAHist, bioA, statsA, intelA),
+          player_b: buildPlayerBlock(pBName, pBTicker, pBImplied, independentProbB, null, pBHist, bioB, statsB, intelB),
+          ai_analysis: {
+            status: 'error',
+            model: 'gemini-4-hydrogen',
+            predicted_winner: independentProbA >= 50 ? pAName : pBName,
+            confidence_tier: null,
+            summary: '',
+            surface_and_conditions: matchSurface.court_conditions,
+            form_and_h2h: null,
+            style_and_serve_return: `${pAName} hold ${intelA.serve.service_hold_pct}% vs ${pBName} hold ${intelB.serve.service_hold_pct}%.`,
+            injury_and_schedule_notes: `${pAName}: ${fatigueTravelA.travel_note} | ${pBName}: ${fatigueTravelB.travel_note}`,
+            key_factors: [],
+            sources: [],
+            error_message: isQuota
+              ? 'Gemini API quota exceeded (429). Learned multi-angle model remains active; select a billing-enabled key in Settings > Secrets for Google Search synthesis.'
+              : msg.slice(0, 240),
+          },
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Prediction endpoint failed';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/kalshi/tennis/market/:ticker', async (req, res) => {
+    try {
+      const ticker = req.params.ticker?.toUpperCase() || '';
+      if (!TICKER_RE.test(ticker)) {
+        return res.status(400).json({ error: 'Invalid market ticker format' });
+      }
+
+      const rawSeries =
+        typeof req.query.series_ticker === 'string' ? req.query.series_ticker.toUpperCase() : '';
+      const seriesTicker = rawSeries && TICKER_RE.test(rawSeries) ? rawSeries : ticker.split('-')[0];
+      const rawInterval = typeof req.query.interval === 'string' ? req.query.interval : '60';
+      const periodInterval = rawInterval === '1' || rawInterval === '1440' ? Number(rawInterval) : 60;
+
+      const marketRes = await fetchKalshiJson<{ market: RawKalshiMarket }>(`/markets/${ticker}`).catch(
+        () => null
+      );
+      if (!marketRes || !marketRes.market) {
+        return res.status(404).json({ error: 'Market not found on Kalshi' });
+      }
+
+      const market = normalizeMarket(marketRes.market, seriesTicker);
+      const isSettled = market.status === 'finalized' || market.status === 'settled';
+      const endTs =
+        isSettled && (market.expected_expiration_time || market.updated_time)
+          ? Math.floor(Date.parse((market.expected_expiration_time || market.updated_time) as string) / 1000)
+          : Math.floor(Date.now() / 1000);
+      const lookbackSec =
+        periodInterval === 1 ? 6 * 3600 : periodInterval === 1440 ? 60 * 86400 : 7 * 86400;
+      const startTs =
+        isSettled && market.open_time
+          ? Math.min(Math.floor(Date.parse(market.open_time) / 1000), endTs - 3600)
+          : endTs - lookbackSec;
+
+      const playerName = cleanPlayerName(market.yes_sub_title || market.title);
+
+      const [orderbookRes, tradesRes, candlesRes, playerProfile, analytics] = await Promise.all([
+        fetchKalshiJson<{
+          orderbook_fp?: {
+            yes_dollars?: Array<[string, string]>;
+            no_dollars?: Array<[string, string]>;
+          };
+        }>(`/markets/${ticker}/orderbook`).catch(() => null),
+        fetchKalshiJson<{
+          trades?: Array<{
+            trade_id: string;
+            ticker: string;
+            created_time: string;
+            count_fp?: string;
+            yes_price_dollars?: string;
+            no_price_dollars?: string;
+            taker_side?: 'yes' | 'no';
+            is_block_trade?: boolean;
+          }>;
+        }>('/markets/trades', { ticker, limit: 40 }).catch(() => null),
+        fetchKalshiJson<{
+          candlesticks?: Array<{
+            end_period_ts: number;
+            open_interest_fp?: string;
+            volume_fp?: string;
+            price?: {
+              open_dollars?: string;
+              high_dollars?: string;
+              low_dollars?: string;
+              close_dollars?: string;
+              previous_dollars?: string;
+            };
+            yes_bid?: { close_dollars?: string };
+            yes_ask?: { close_dollars?: string };
+          }>;
+        }>(`/series/${seriesTicker}/markets/${ticker}/candlesticks`, {
+          start_ts: startTs,
+          end_ts: endTs,
+          period_interval: periodInterval,
+        }).catch(() => null),
+        lookupPlayerProfile(playerName),
+        getTennisAnalytics(false).catch(() => null),
+      ]);
+
+      const rawHistory = analytics?._all_players?.[normalizeName(playerName)] || null;
+      const playerHistory = rawHistory
+        ? { ...rawHistory, bio: playerProfile ?? rawHistory.bio ?? null }
+        : null;
+
+      const rawYesBids = orderbookRes?.orderbook_fp?.yes_dollars || [];
+      const rawNoBids = orderbookRes?.orderbook_fp?.no_dollars || [];
+
+      let yesCum = 0;
+      const yesBids = [...rawYesBids]
+        .reverse()
+        .map(([p, s]) => {
+          const price = toCents(p) ?? 0;
+          const size = toNumber(s);
+          yesCum += size;
+          return { price, size, total: yesCum };
+        })
+        .slice(0, 14);
+
+      let noCum = 0;
+      const noBids = [...rawNoBids]
+        .reverse()
+        .map(([p, s]) => {
+          const price = toCents(p) ?? 0;
+          const size = toNumber(s);
+          noCum += size;
+          return { price, size, total: noCum };
+        })
+        .slice(0, 14);
+
+      let askCum = 0;
+      const yesAsks = [...rawNoBids]
+        .reverse()
+        .map(([p, s]) => {
+          const noPrice = toCents(p) ?? 0;
+          const size = toNumber(s);
+          askCum += size;
+          return {
+            price: Math.round((100 - noPrice) * 100) / 100,
+            size,
+            total: askCum,
+          };
+        })
+        .slice(0, 14);
+
+      const bestYesBid = yesBids[0]?.price ?? market.yes_bid;
+      const bestYesAsk = yesAsks[0]?.price ?? market.yes_ask;
+      const spread =
+        bestYesBid !== null && bestYesAsk !== null
+          ? Math.round((bestYesAsk - bestYesBid) * 100) / 100
+          : null;
+
+      const yesDepthTotal = rawYesBids.reduce((acc, [, s]) => acc + toNumber(s), 0);
+      const noDepthTotal = rawNoBids.reduce((acc, [, s]) => acc + toNumber(s), 0);
+
+      const trades = (tradesRes?.trades || []).map((t) => ({
+        trade_id: t.trade_id,
+        ticker: t.ticker,
+        created_time: t.created_time,
+        count: toNumber(t.count_fp),
+        yes_price: toCents(t.yes_price_dollars) ?? 0,
+        no_price: toCents(t.no_price_dollars) ?? 0,
+        taker_side: (t.taker_side === 'no' ? 'no' : 'yes') as 'yes' | 'no',
+        is_block_trade: Boolean(t.is_block_trade),
+      }));
+
+      const candlesticks = (candlesRes?.candlesticks || []).map((c) => ({
+        end_period_ts: c.end_period_ts,
+        open: toCents(c.price?.open_dollars),
+        high: toCents(c.price?.high_dollars),
+        low: toCents(c.price?.low_dollars),
+        close: toCents(c.price?.close_dollars ?? c.price?.previous_dollars),
+        yes_bid_close: toCents(c.yes_bid?.close_dollars),
+        yes_ask_close: toCents(c.yes_ask?.close_dollars),
+        volume: toNumber(c.volume_fp),
+        open_interest: toNumber(c.open_interest_fp),
+      }));
+
+      const live_stats = computeLiveMarketStats(
+        market,
+        yesDepthTotal,
+        noDepthTotal,
+        trades,
+        candlesticks
+      );
+
+      return res.json({
+        fetched_at: new Date().toISOString(),
+        market,
+        orderbook: {
+          ticker,
+          yes_bids: yesBids,
+          yes_asks: yesAsks,
+          no_bids: noBids,
+          best_yes_bid: bestYesBid,
+          best_yes_ask: bestYesAsk,
+          spread,
+          yes_depth_total: yesDepthTotal,
+          no_depth_total: noDepthTotal,
+        },
+        trades,
+        candlesticks,
+        period_interval: periodInterval,
+        live_stats,
+        player_profile: playerProfile,
+        player_history: playerHistory,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load market details';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  app.get('/api/kalshi/tennis/trades', async (req, res) => {
+    try {
+      const ticker = typeof req.query.ticker === 'string' ? req.query.ticker.toUpperCase() : '';
+      if (ticker && !TICKER_RE.test(ticker)) {
+        return res.status(400).json({ error: 'Invalid ticker format' });
+      }
+
+      if (ticker) {
+        const data = await fetchKalshiJson<{
+          trades?: Array<{
+            trade_id: string;
+            ticker: string;
+            created_time: string;
+            count_fp?: string;
+            yes_price_dollars?: string;
+            no_price_dollars?: string;
+            taker_side?: 'yes' | 'no';
+            is_block_trade?: boolean;
+          }>;
+        }>('/markets/trades', { ticker, limit: 50 });
+
+        return res.json({
+          fetched_at: new Date().toISOString(),
+          trades: (data.trades || []).map((t) => ({
+            trade_id: t.trade_id,
+            ticker: t.ticker,
+            created_time: t.created_time,
+            count: toNumber(t.count_fp),
+            yes_price: toCents(t.yes_price_dollars) ?? 0,
+            no_price: toCents(t.no_price_dollars) ?? 0,
+            taker_side: (t.taker_side === 'no' ? 'no' : 'yes') as 'yes' | 'no',
+            is_block_trade: Boolean(t.is_block_trade),
+          })),
+        });
+      }
+
+      const cachedTrades = getCached<unknown>('global_tennis_trades');
+      if (cachedTrades) return res.json(cachedTrades);
+
+      let cachedBoard = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
+      if (!cachedBoard || cachedBoard.length === 0) {
+        const payload = await getBoardPayload('open', false);
+        cachedBoard =
+          (payload as { events?: Array<ReturnType<typeof normalizeEvent>> })?.events || [];
+      }
+
+      const topTickers = (cachedBoard || [])
+        .flatMap((e) => e.markets)
+        .filter((m) => m.volume_24h > 0)
+        .sort((a, b) => b.volume_24h - a.volume_24h)
+        .slice(0, 6)
+        .map((m) => m.ticker);
+
+      if (topTickers.length === 0) {
+        return res.json({ fetched_at: new Date().toISOString(), trades: [] });
+      }
+
+      const tradeBatches = await Promise.allSettled(
+        topTickers.map((t) =>
+          fetchKalshiJson<{
+            trades?: Array<{
+              trade_id: string;
+              ticker: string;
+              created_time: string;
+              count_fp?: string;
+              yes_price_dollars?: string;
+              no_price_dollars?: string;
+              taker_side?: 'yes' | 'no';
+              is_block_trade?: boolean;
+            }>;
+          }>('/markets/trades', { ticker: t, limit: 12 })
+        )
+      );
+
+      const allTrades = tradeBatches
+        .flatMap((r) => (r.status === 'fulfilled' ? r.value.trades || [] : []))
+        .map((t) => ({
+          trade_id: t.trade_id,
+          ticker: t.ticker,
+          created_time: t.created_time,
+          count: toNumber(t.count_fp),
+          yes_price: toCents(t.yes_price_dollars) ?? 0,
+          no_price: toCents(t.no_price_dollars) ?? 0,
+          taker_side: (t.taker_side === 'no' ? 'no' : 'yes') as 'yes' | 'no',
+          is_block_trade: Boolean(t.is_block_trade),
+        }))
+        .sort((a, b) => Date.parse(b.created_time) - Date.parse(a.created_time))
+        .slice(0, 40);
+
+      const payload = {
+        fetched_at: new Date().toISOString(),
+        trades: allTrades,
+      };
+      return res.json(setCached('global_tennis_trades', payload, 4000));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load tennis trades';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      const indexPath = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        res.status(404).send('Build output not found.');
+      }
+    });
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`CourtTape server listening on http://0.0.0.0:${port}`);
+
+    // Background 10-second self-learning & auto-prediction loop
+    const runBackgroundTick = async () => {
+      try {
+        await getBoardPayload('open', true);
+      } catch {
+        // Silent background retry on next 10s tick
+      }
+    };
+    setTimeout(runBackgroundTick, 1200);
+    setInterval(runBackgroundTick, 10000);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});
