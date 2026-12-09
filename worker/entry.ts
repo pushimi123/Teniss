@@ -161,12 +161,21 @@ export default {
       }
       const app = await bootPromise;
 
-      if (url.pathname.startsWith('/api/')) {
+      // Public aliases for the two read-only paper endpoints. The worker only
+      // hands /api/* to the app, so map them to their canonical routes here.
+      const apiPathname =
+        url.pathname === '/paper/scan'
+          ? '/api/kalshi/tennis/paper/scan'
+          : url.pathname === '/paper/gate-selftest'
+            ? '/api/kalshi/tennis/paper/gate-selftest'
+            : url.pathname;
+
+      if (url.pathname.startsWith('/api/') || apiPathname !== url.pathname) {
         const body =
           request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text();
         const result = await app.handle({
           method: request.method,
-          pathname: url.pathname,
+          pathname: apiPathname,
           searchParams: url.searchParams,
           headers: request.headers,
           body,

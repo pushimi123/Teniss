@@ -2544,6 +2544,11 @@ const PAPER_RULES = {
   // surge lane paid +208c over 21 bets with the price-band and depth rule
   // below, and the newest 6 of those bets made +57c.
   value_lane_enabled: false,
+  // The arbitrage lane lost 102c over 33 bets, but every loss came outside the
+  // 30-60c band: 10-19c -68c, 20-29c -55c, 61c+ -47c. Inside 30-60c it made
+  // +68c over 9 bets (6 wins), positive in both halves of the record. Keep it
+  // on only there; the shared price_range_cents floor still blocks the rest.
+  arb_lane_enabled: true,
   anytime_enabled: true,
   // The live near-certain-win trigger has zero recorded bets. The replay cannot
   // price it, so it stays off until the record can show it pays.
@@ -2609,6 +2614,9 @@ function paperEntryFilterIssues(input: {
   isMarginal: boolean;
   isSurgeOverride: boolean;
   isAnytimeProfit?: boolean;
+  // Cross-feed arbitrage lane. It shares the value checks, but it is enabled
+  // only inside the profitable 30-60c band (see arb_lane_enabled).
+  isArbLane?: boolean;
   tourGroup: string;
   topAngle?: string | null;
 }): string[] {
@@ -2618,8 +2626,9 @@ function paperEntryFilterIssues(input: {
   // call site must prove the trigger, the positive edge over the bid and the
   // spread before it sets this flag.
   if (input.isAnytimeProfit) return reasons;
-  // The replay shows the value lane loses under every supported setting.
-  if (!PAPER_RULES.value_lane_enabled) {
+  // The replay shows the value lane loses under every supported setting. The
+  // arbitrage lane is the one exception, and only in its profitable band.
+  if (!PAPER_RULES.value_lane_enabled && !(input.isArbLane && PAPER_RULES.arb_lane_enabled)) {
     reasons.push('value-lane-disabled');
     return reasons;
   }
@@ -4131,6 +4140,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               isBigEdge: discrepancyCents >= PAPER_RULES.min_ask_edge_cents,
               isMarginal: true,
               isSurgeOverride: false,
+              isArbLane: true,
               tourGroup,
               topAngle: ap.top_angle ?? null,
             });
@@ -7132,6 +7142,9 @@ async function startServer() {
       const coverageBands: Record<string, { markets: number; gate_qualifying: number }> = {};
       let evaluatedEvents = 0;
       let evaluatedMarkets = 0;
+      let arbEligible = 0;
+      let arbRulePassing = 0;
+      let arbAccepted = 0;
 
       for (const ev of events) {
         if (ev.tour_group === 'Grand Slam & Futures') continue;
@@ -7267,6 +7280,30 @@ async function startServer() {
           ) {
             blockers.push('market-already-won');
           }
+          // Cross-feed arbitrage lane. It trades the same numbers the tick
+          // executes: fair over the Ask by 7.5c or more, inside the 30-60c
+          // band, on the shared value checks. The scan reports it so a quiet
+          // anytime lane cannot hide this path.
+          const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
+          if (arbDiscrepancy >= 7.5) {
+            arbEligible += 1;
+            const arbIssues = paperEntryFilterIssues({
+              entryPriceCents: ask,
+              fairProb,
+              edgeCents: arbDiscrepancy,
+              isBigEdge: arbDiscrepancy >= PAPER_RULES.min_ask_edge_cents,
+              isMarginal: true,
+              isSurgeOverride: false,
+              isArbLane: true,
+              tourGroup: ev.tour_group,
+              topAngle: ap.top_angle ?? null,
+            });
+            if (arbIssues.length === 0) {
+              arbRulePassing += 1;
+              if (blockers.length === 0) arbAccepted += 1;
+            }
+          }
+
           const record = {
             event_ticker: ev.event_ticker,
             market_ticker: m.ticker,
@@ -7319,6 +7356,11 @@ async function startServer() {
             .sort((a, b) => b.board_events - a.board_events),
           bands: coverageBands,
           lane_reason_counts: laneReasonCounts,
+          arb: {
+            eligible: arbEligible,
+            rule_passing: arbRulePassing,
+            accepted: arbAccepted,
+          },
         },
         portfolio: {
           open_positions: openPositions.length,

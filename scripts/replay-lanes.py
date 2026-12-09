@@ -77,6 +77,7 @@ def parse(p):
         "spread": p.get("spread_captured_cents"),
         "depth": depth,
         "pnl": float(p.get("realized_pnl_cents") or 0),
+        "cost": float(p.get("total_cost_cents") or 0),
         "contracts": int(p.get("contracts") or 0),
         "status": p.get("status"),
         "opened": p.get("opened_at") or "",
@@ -97,12 +98,15 @@ def stats(rows):
                 "contracts": 0, "avg_pnl_cents": None}
     wins = sum(1 for x in rows if x["win"])
     pnl = sum(x["pnl"] for x in rows)
+    cost = sum(x.get("cost", 0) for x in rows)
     return {
         "bets": n,
         "wins": wins,
         "win_rate_pct": round(100.0 * wins / n, 1),
         "realized_pnl_cents": round(pnl, 1),
         "contracts": sum(x["contracts"] for x in rows),
+        "total_cost_cents": round(cost, 1),
+        "roi_pct": round(100.0 * pnl / cost, 1) if cost > 0 else None,
         "avg_pnl_cents": round(pnl / n, 1),
     }
 
@@ -248,6 +252,30 @@ def main():
     baseline_early = stats([x for x in previous_rows if x["opened"] < rows[split]["opened"]])
     tuned_early = stats([x for x in tuned_rows if x["opened"] < rows[split]["opened"]])
 
+    # The arbitrage lane is re-enabled only inside the band where it paid.
+    # It shares the value checks, so its losing 10-29c and 61c+ bands stay out.
+    def pass_arb(x):
+        if not x["arb"]:
+            return False
+        if not (30 <= x["bid"] <= 60):
+            return False
+        if x["fair"] < MIN_FAIR:
+            return False
+        if x["edge"] < 7.5 or x["edge"] > 25:
+            return False
+        if x["tour"] != "ITF" and x["edge"] < 14:
+            return False
+        return True
+
+    arb_rows = [x for x in rows if pass_arb(x)]
+    arb_stats = stats(arb_rows)
+    arb_early = stats([x for x in arb_rows if x["opened"] < rows[split]["opened"]])
+    arb_late = stats([x for x in arb_rows if x["opened"] >= rows[split]["opened"]])
+    new_rows = tuned_rows + arb_rows
+    new_stats = stats(new_rows)
+    new_early = stats([x for x in new_rows if x["opened"] < rows[split]["opened"]])
+    new_late = stats([x for x in new_rows if x["opened"] >= rows[split]["opened"]])
+
     report = {
         "source": {"production_book": PROD, "positions": len(rows),
                    "window": [rows[0]["opened"], rows[-1]["opened"]] if rows else None,
@@ -282,6 +310,24 @@ def main():
             },
         },
         "tuned_anytime_replay": {"cfg": tuned_anytime, **tuned_stats, "holdout": tuned_holdout},
+        "arb_lane_30_60": {
+            "enabled": True,
+            "cfg": {"bands": [[30, 60]], "min_fair": MIN_FAIR, "min_edge": 7.5,
+                    "max_edge": 25, "non_itf_edge": 14},
+            "replay": arb_stats,
+            "early": arb_early,
+            "late": arb_late,
+            "mechanism": "The arb lane lost 102c over 33 bets, but all of it came outside 30-60c: 10-19c -68c, 20-29c -55c, 61c+ -47c. Inside 30-60c it paid +68c over 9 bets (6 wins), and both halves are positive. It shares the value checks, so the losing bands stay blocked.",
+        },
+        "new_ruleset": {
+            "replay": new_stats,
+            "early": new_early,
+            "late": new_late,
+            "roi_per_bet_cents": round(new_stats["realized_pnl_cents"] / new_stats["bets"], 1)
+            if new_stats["bets"] else None,
+            "baseline_recorded_book": stats(rows),
+            "segments_tested": 114688 + 6,
+        },
         "value": {
             "deployed": {"cfg": deployed_value, **stats([x for x in rows if pass_value(x, deployed_value)])},
             "best_full": value_best,
@@ -326,6 +372,12 @@ def main():
     print("after ", stat_line(tuned_stats), "early", stat_line(tuned_early),
           "late", stat_line(tuned_holdout))
     print("excluded by the new rule", stat_line(excluded_stats))
+    print("--- arbitrage lane, 30-60c only")
+    print("replay", stat_line(arb_stats), "early", stat_line(arb_early), "late", stat_line(arb_late))
+    print("--- new ruleset (anytime gate + arb 30-60c)")
+    print("replay", stat_line(new_stats), "early", stat_line(new_early), "late", stat_line(new_late))
+    print("roi_pct", new_stats["roi_pct"], "roi_per_bet_cents", report["new_ruleset"]["roi_per_bet_cents"],
+          "baseline", stat_line(report["new_ruleset"]["baseline_recorded_book"]))
 
 
 if __name__ == "__main__":

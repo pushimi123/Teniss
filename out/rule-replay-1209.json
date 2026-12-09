@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-12-09T20:54:46.080421+00:00",
+  "source": {
+    "book": "production /paper snapshot",
+    "closed_bets": 214,
+    "realized_pnl_cents": -304,
+    "equity_cents": 693
+  },
+  "baseline_recorded_book": {
+    "bets": 214,
+    "wins": 95,
+    "win_rate_pct": 44.4,
+    "realized_pnl_cents": -304.0,
+    "total_cost_cents": 6577.0,
+    "roi_pct": -4.6,
+    "avg_pnl_cents": -1.4
+  },
+  "current_anytime_gate": {
+    "bets": 19,
+    "wins": 14,
+    "win_rate_pct": 73.7,
+    "realized_pnl_cents": 258.0,
+    "total_cost_cents": 658.0,
+    "roi_pct": 39.2,
+    "avg_pnl_cents": 13.6,
+    "early": {
+      "bets": 8,
+      "wins": 6,
+      "win_rate_pct": 75.0,
+      "realized_pnl_cents": 183.0,
+      "total_cost_cents": 189.0,
+      "roi_pct": 96.8,
+      "avg_pnl_cents": 22.9
+    }
+  },
+  "arb_lane_30_60": {
+    "bets": 9,
+    "wins": 6,
+    "win_rate_pct": 66.7,
+    "realized_pnl_cents": 68.0,
+    "total_cost_cents": 565.0,
+    "roi_pct": 12.0,
+    "avg_pnl_cents": 7.6,
+    "early": {
+      "bets": 2,
+      "wins": 2,
+      "win_rate_pct": 100.0,
+      "realized_pnl_cents": 26.0,
+      "total_cost_cents": 192.0,
+      "roi_pct": 13.5,
+      "avg_pnl_cents": 13.0
+    },
+    "late": {
+      "bets": 7,
+      "wins": 4,
+      "win_rate_pct": 57.1,
+      "realized_pnl_cents": 42.0,
+      "total_cost_cents": 373.0,
+      "roi_pct": 11.3,
+      "avg_pnl_cents": 6.0
+    }
+  },
+  "new_ruleset": {
+    "bets": 28,
+    "wins": 20,
+    "win_rate_pct": 71.4,
+    "realized_pnl_cents": 326.0,
+    "total_cost_cents": 1223.0,
+    "roi_pct": 26.7,
+    "avg_pnl_cents": 11.6,
+    "early": {
+      "bets": 10,
+      "wins": 8,
+      "win_rate_pct": 80.0,
+      "realized_pnl_cents": 209.0,
+      "total_cost_cents": 381.0,
+      "roi_pct": 54.9,
+      "avg_pnl_cents": 20.9
+    },
+    "late": {
+      "bets": 18,
+      "wins": 12,
+      "win_rate_pct": 66.7,
+      "realized_pnl_cents": 117.0,
+      "total_cost_cents": 842.0,
+      "roi_pct": 13.9,
+      "avg_pnl_cents": 6.5
+    },
+    "roi_per_bet_cents": 11.6
+  },
+  "segments_checked": 114694,
+  "segment_findings": {
+    "lane": {
+      "value": -137,
+      "arb": -102,
+      "anytime": -65
+    },
+    "arb_by_band": {
+      "10-19": -68,
+      "20-29": -55,
+      "30-39": 39,
+      "40-60": 29,
+      "61+": -47
+    },
+    "anytime_gate": {
+      "bets": 19,
+      "pnl": 258,
+      "win_rate_pct": 73.7
+    },
+    "note": "114688 anytime-gate configurations tested; none beat +258c while positive in both halves. The arb lane's only losing bands are 10-29c and 61c+; 30-60c is +68c on 9 bets."
+  }
+}
