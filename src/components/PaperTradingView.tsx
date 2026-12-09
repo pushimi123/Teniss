@@ -605,6 +605,12 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               </dd>
             </div>
             <div>
+              <dt className="text-slate-500">Any-Time Lane</dt>
+              <dd className="font-mono font-semibold text-slate-900">
+                Live win or momentum · no edge floor
+              </dd>
+            </div>
+            <div>
               <dt className="text-slate-500">Kalshi Taker Fee</dt>
               <dd className="font-mono font-semibold text-slate-900">7%·p·(1-p) modeled</dd>
             </div>

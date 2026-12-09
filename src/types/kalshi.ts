@@ -676,6 +676,8 @@ export interface PaperPosition {
   execution_style?: 'maker' | 'taker';
   maker_fee_saved_cents?: number;
   spread_captured_cents?: number;
+  // Which entry lane opened the position. Missing means the value lane.
+  entry_lane?: 'value' | 'momentum' | 'anytime-profit';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
   edge_at_entry_cents: number;
@@ -813,7 +815,18 @@ export interface PaperPortfolioResponse {
     min_expected_roi_pct: number;
     max_spread_cents: number;
     price_range_cents: [number, number];
+    anytime_min_fair_prob?: number;
+    anytime_min_bid_edge_cents?: number;
+    anytime_max_price_cents?: number;
   };
+  entry_gates?: string[];
+  entry_lanes?: Array<{
+    lane: string;
+    closed: number;
+    wins: number;
+    realized_pnl_cents: number;
+    win_rate_pct: number | null;
+  }>;
   last_tick_at: string | null;
   last_action_summary: string | null;
 }

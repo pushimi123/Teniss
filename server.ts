@@ -2402,6 +2402,8 @@ interface PaperPosition {
   execution_style?: 'maker' | 'taker';
   maker_fee_saved_cents?: number;
   spread_captured_cents?: number;
+  // Which entry lane opened the position. Missing means the value lane.
+  entry_lane?: 'value' | 'momentum' | 'anytime-profit';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
   edge_at_entry_cents: number;
@@ -2523,6 +2525,14 @@ const PAPER_RULES = {
   price_range_cents: [30, 60] as [number, number],
   // The model is unreliable below 40% and bets in the 30-39% band lost money.
   min_model_fair_prob: 40.0,
+  // Any-time-profit lane: a live near-certain win or a live surge can pay
+  // without a pricing edge. These bets skip the price band, the model fair
+  // floor and the edge floors. Spread, depth, sizing and exposure caps still
+  // apply. The edge over the bid must be positive, so a bet that loses by
+  // price is never taken.
+  anytime_min_fair_prob: 72.0,
+  anytime_min_bid_edge_cents: 2.0,
+  anytime_max_price_cents: 95,
   // Momentum entries: a live surge or a fast price move can pay without a
   // model edge, as long as the projected exit clears the fee.
   momentum_min_price_move_cents: 3,
@@ -2561,10 +2571,16 @@ function paperEntryFilterIssues(input: {
   isBigEdge: boolean;
   isMarginal: boolean;
   isSurgeOverride: boolean;
+  isAnytimeProfit?: boolean;
   tourGroup: string;
   topAngle?: string | null;
 }): string[] {
   const reasons: string[] = [];
+  // The any-time-profit lane is a live win or a live surge. It skips every
+  // pricing rule below, because the price edge is not why it is taken. The
+  // call site must prove the trigger, the positive edge over the bid and the
+  // spread before it sets this flag.
+  if (input.isAnytimeProfit) return reasons;
   // No entry when the only support is a physical profile (age gap). This lives
   // here so every path that can open a position applies the same rule.
   if (paperTopAngleIsPhysicalProfileOnly({ top_angle: input.topAngle ?? null })) {
@@ -2982,6 +2998,28 @@ function markPaperPositions(events: Array<ReturnType<typeof normalizeEvent>>): v
   }
 }
 
+// Per-lane record, so the any-time lane is measured on its own instead of
+// hiding inside the value book.
+function paperEntryLaneStats() {
+  const lanes: Record<
+    string,
+    { lane: string; closed: number; wins: number; realized_pnl_cents: number }
+  > = {};
+  for (const p of [...paperPortfolio.closed_positions, ...paperPortfolio.open_positions]) {
+    const lane = p.entry_lane || 'value';
+    const row = (lanes[lane] ||= { lane, closed: 0, wins: 0, realized_pnl_cents: 0 });
+    if (p.status === 'open') continue;
+    row.closed += 1;
+    if ((p.realized_pnl_cents ?? 0) > 0) row.wins += 1;
+    row.realized_pnl_cents += p.realized_pnl_cents ?? 0;
+  }
+  return Object.values(lanes).map((r) => ({
+    ...r,
+    win_rate_pct:
+      r.closed > 0 ? Math.round((r.wins / r.closed) * 1000) / 10 : null,
+  }));
+}
+
 function buildPaperPortfolioResponse() {
   const openMarketValue = paperPortfolio.open_positions.reduce(
     (sum, p) => sum + computePositionMarkValueCents(p),
@@ -3100,6 +3138,7 @@ function buildPaperPortfolioResponse() {
     equity_curve: paperPortfolio.equity_curve,
     rules: PAPER_RULES,
     entry_gates: PAPER_ENTRY_GATES,
+    entry_lanes: paperEntryLaneStats(),
     last_tick_at: paperPortfolio.last_tick_at,
     last_action_summary: paperPortfolio.last_action_summary,
   };
@@ -3696,6 +3735,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
         score: number;
         rationale: string;
         isMomentum: boolean;
+        anytimeProfit: boolean;
         momentumGain: number;
         surgeHot: boolean;
       }
@@ -3742,14 +3782,21 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           const bid = m.yes_bid;
           if (ask === null || bid === null || bid <= 0) continue;
           // The maker fill is at the bid, so apply the price band to the bid.
+          const inPriceBand =
+            bid >= PAPER_RULES.price_range_cents[0] &&
+            bid <= PAPER_RULES.price_range_cents[1];
+          const spread = ask - bid;
+          // The hard spread limit; the any-time lane may use the wider
+          // momentum limit. The exact lane spread check is below.
           if (
-            bid < PAPER_RULES.price_range_cents[0] ||
-            bid > PAPER_RULES.price_range_cents[1]
+            spread >
+            Math.max(
+              PAPER_RULES.max_spread_cents,
+              PAPER_RULES.momentum_max_spread_cents
+            )
           ) {
             continue;
           }
-          const spread = ask - bid;
-          if (spread > PAPER_RULES.max_spread_cents) continue;
           if (m.yes_ask_size < 3 || m.yes_bid_size < 2) continue;
 
           const mName = cleanPlayerName(m.yes_sub_title || m.title);
@@ -3758,7 +3805,6 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             namesMatch(mName, ap.player_a_name) || mName === ap.player_a_name;
           const fairProb = matchesA ? ap.player_a_prob : ap.player_b_prob;
           const kalshiMid = matchesA ? ap.player_a_kalshi : ap.player_b_kalshi;
-          if (isLiveMatch && (kalshiMid >= 85 || kalshiMid <= 15)) continue;
 
           const askEdge = Math.round((fairProb - ask) * 10) / 10;
           const entryFee1 = calcKalshiTakerFeeCents(1, ask);
@@ -3794,6 +3840,35 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             momentumGain >= PAPER_RULES.momentum_min_gain_cents &&
             momentumGain - entryFee1 >= PAPER_RULES.momentum_min_net_gain_cents;
 
+          // Any-time-profit lane. A live near-certain win or a live surge can
+          // pay without an Ask edge, so this lane skips the price band, the
+          // fair floor and the edge floors. It still needs a positive edge over
+          // the bid, a tight spread and the depth check above.
+          const bidEdge = Math.round((fairProb - bid) * 10) / 10;
+          const anytimeImminentWin =
+            isLiveMatch &&
+            fairProb >= PAPER_RULES.anytime_min_fair_prob &&
+            bidEdge >= PAPER_RULES.anytime_min_bid_edge_cents &&
+            bid <= PAPER_RULES.anytime_max_price_cents &&
+            spread <= PAPER_RULES.max_spread_cents;
+          const anytimeMomentum =
+            isMomentum &&
+            bid >= 10 &&
+            momentumGain >= 2 &&
+            bidEdge >= 0 &&
+            spread <= PAPER_RULES.momentum_max_spread_cents;
+          const anytimeProfit = anytimeImminentWin || anytimeMomentum;
+
+          if (!inPriceBand && !anytimeProfit) continue;
+          if (!anytimeProfit && spread > PAPER_RULES.max_spread_cents) continue;
+          if (
+            isLiveMatch &&
+            (kalshiMid >= 85 || kalshiMid <= 15) &&
+            !anytimeProfit
+          ) {
+            continue;
+          }
+
           const netEv1 = fairProb - ask - entryFee1;
           const expectedRoiPct =
             Math.round((netEv1 / (ask + entryFee1)) * 1000) / 10;
@@ -3820,6 +3895,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             isBigEdge: bigEdge,
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
+            isAnytimeProfit: anytimeProfit,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
           });
@@ -3861,6 +3937,13 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               `Momentum entry: ${surgeHot ? `${surgeForThisSide?.urgency} surge` : `+${priceMove}¢ price move`} toward +${momentumGain}¢ (net +${Math.round((momentumGain - entryFee1) * 10) / 10}¢ after fee)`
             );
           }
+          if (anytimeProfit) {
+            rationaleParts.unshift(
+              anytimeImminentWin
+                ? `Any-time lane: live near-certain win (fair ${fairProb}% vs ${bid}¢ bid, +${bidEdge}¢)`
+                : `Any-time lane: live momentum (+${momentumGain}¢ projected, +${bidEdge}¢ over bid)`
+            );
+          }
           if (ap.top_angle) rationaleParts.push(ap.top_angle);
 
           candidates.push({
@@ -3879,6 +3962,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             score,
             rationale: rationaleParts.join(' · '),
             isMomentum,
+            anytimeProfit,
             momentumGain,
             surgeHot,
           });
@@ -4094,8 +4178,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           (bookEquityCents * PAPER_RULES.max_deployed_pct) / 100
         );
         const deployRoom = maxTotalDeploy - openCost;
-        const riskPct =
-          c.isMomentum && c.surgeHot
+        const riskPct = c.anytimeProfit
+          ? PAPER_RULES.max_risk_per_trade_pct
+          : c.isMomentum && c.surgeHot
             ? PAPER_RULES.max_risk_per_trade_pct
             : c.isMomentum
               ? PAPER_RULES.momentum_max_risk_per_trade_pct
@@ -4109,9 +4194,12 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           riskPct / 100,
           Math.max(0.05, fullKelly * 0.5)
         );
+        // Half-Kelly, hard-capped at the per-trade risk limit. The cap also
+        // blocks one contract that would cost more than the limit, so a
+        // high-price lane bet waits for a bigger book.
         const targetBudget = Math.min(
-          Math.max(c.bid, maxSingleTradeBudget),
-          Math.max(c.bid, Math.floor(equityCents * halfKellyFraction)),
+          maxSingleTradeBudget,
+          Math.floor(equityCents * halfKellyFraction),
           deployRoom,
           paperPortfolio.cash_cents
         );
@@ -4169,6 +4257,11 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               execution_style: 'maker',
               maker_fee_saved_cents: makerFeeSaved,
               spread_captured_cents: spreadCaptured,
+              entry_lane: c.anytimeProfit
+                ? 'anytime-profit'
+                : c.isMomentum
+                  ? 'momentum'
+                  : 'value',
               model_fair_prob: c.fairProb,
               kalshi_mid_at_entry: c.kalshiMid,
               edge_at_entry_cents: c.askEdge,
@@ -6949,10 +7042,40 @@ async function startServer() {
                 ap.surge_alert.urgency === 'Accelerating')
           );
           const fastMove = (m.price_delta ?? 0) >= PAPER_RULES.momentum_min_price_move_cents;
+          const surgeTarget = surgeHot
+            ? (ap.surge_alert?.projected_target_prob ?? null)
+            : null;
+          const priceMove = m.price_delta ?? 0;
+          const momentumGain =
+            Math.round(
+              (surgeTarget !== null
+                ? surgeTarget - ask
+                : fastMove
+                  ? priceMove
+                  : 0) * 10
+            ) / 10;
           const isMomentum =
-            (surgeHot || fastMove) && spread <= PAPER_RULES.momentum_max_spread_cents;
+            (surgeHot || fastMove) &&
+            spread <= PAPER_RULES.momentum_max_spread_cents &&
+            momentumGain >= PAPER_RULES.momentum_min_gain_cents &&
+            momentumGain - entryFee1 >= PAPER_RULES.momentum_min_net_gain_cents;
           const surgeOverride =
             isMomentum && surgeHot && profitableSmallEdge && askEdge >= 2;
+
+          const bidEdge = Math.round((fairProb - bid) * 10) / 10;
+          const anytimeImminentWin =
+            isLiveMatch &&
+            fairProb >= PAPER_RULES.anytime_min_fair_prob &&
+            bidEdge >= PAPER_RULES.anytime_min_bid_edge_cents &&
+            bid <= PAPER_RULES.anytime_max_price_cents &&
+            spread <= PAPER_RULES.max_spread_cents;
+          const anytimeMomentum =
+            isMomentum &&
+            bid >= 10 &&
+            momentumGain >= 2 &&
+            bidEdge >= 0 &&
+            spread <= PAPER_RULES.momentum_max_spread_cents;
+          const anytimeProfit = anytimeImminentWin || anytimeMomentum;
 
           const entryReasons = paperEntryFilterIssues({
             entryPriceCents: bid,
@@ -6961,6 +7084,7 @@ async function startServer() {
             isBigEdge: bigEdge,
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
+            isAnytimeProfit: anytimeProfit,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
           });
@@ -6970,7 +7094,10 @@ async function startServer() {
           if (openPositions.length >= PAPER_RULES.max_open_positions) blockers.push('position-cap');
           if (deployRoom <= ask) blockers.push('cash-reserve');
           if (eventVolume < (isLiveMatch ? 200 : 500)) blockers.push('low-volume');
-          if (spread > PAPER_RULES.max_spread_cents) blockers.push(`spread-${spread}-above-${PAPER_RULES.max_spread_cents}`);
+          const spreadCap = anytimeProfit
+            ? PAPER_RULES.momentum_max_spread_cents
+            : PAPER_RULES.max_spread_cents;
+          if (spread > spreadCap) blockers.push(`spread-${spread}-above-${spreadCap}`);
           if (m.yes_ask_size < 3 || m.yes_bid_size < 2) blockers.push('thin-book');
           const lastClosedMs = lastClosedByEvent.get(ev.event_ticker) ?? null;
           if (
@@ -7002,6 +7129,13 @@ async function startServer() {
             spread,
             volume: eventVolume,
             top_angle: ap.top_angle ?? null,
+            lane: anytimeProfit
+              ? 'anytime-profit'
+              : isMomentum
+                ? 'momentum'
+                : 'value',
+            anytime_profit: anytimeProfit,
+            bid_edge_cents: bidEdge,
             entry_reasons: entryReasons,
             blockers,
           };
@@ -7064,6 +7198,20 @@ async function startServer() {
     const supported = paperEntryFilterIssues({ ...base, topAngle: supportedAngle });
     const physicalRejected = physicalOnly.includes('physical-profile-only');
     const supportedPasses = supported.length === 0;
+    // Same high price and small edge: the any-time lane must pass, the value
+    // lane must fail the price band and the edge floors.
+    const laneNumbers = {
+      entryPriceCents: 88,
+      fairProb: 92,
+      edgeCents: 4,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      tourGroup: 'ITF',
+      topAngle: physicalOnlyAngle,
+    };
+    const anytimeLane = paperEntryFilterIssues({ ...laneNumbers, isAnytimeProfit: true });
+    const valueLane = paperEntryFilterIssues({ ...laneNumbers, isAnytimeProfit: false });
     return res.json({
       generated_at: new Date().toISOString(),
       entry_gates: PAPER_ENTRY_GATES,
@@ -7084,8 +7232,28 @@ async function startServer() {
           rejected: supported.length > 0,
           gate_named: supported.includes('physical-profile-only'),
         },
+        {
+          name: 'anytime-lane-high-price-small-edge',
+          top_angle: physicalOnlyAngle,
+          numerically_eligible: false,
+          reasons: anytimeLane,
+          rejected: anytimeLane.length > 0,
+          gate_named: false,
+        },
+        {
+          name: 'value-control-same-numbers',
+          top_angle: physicalOnlyAngle,
+          numerically_eligible: false,
+          reasons: valueLane,
+          rejected: valueLane.length > 0,
+          gate_named: valueLane.includes('physical-profile-only'),
+        },
       ],
-      passed: physicalRejected && supportedPasses,
+      passed:
+        physicalRejected &&
+        supportedPasses &&
+        anytimeLane.length === 0 &&
+        valueLane.length > 0,
     });
   });
 
