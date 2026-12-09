@@ -40,6 +40,19 @@ const CORE_MATCH_SERIES = [
   'KXWTASETWINNER',
   'KXEXHIBITIONMEN',
   'KXEXHIBITIONWOMEN',
+  // Head-to-head series the first hardcoded list missed. A live /series sweep
+  // found these with open, quoted two-way markets, so discovery must not be
+  // limited to the ATP/WTA/ITF singles tickers.
+  'KXATPCHALLENGERDOUBLES',
+  'KXITFDOUBLES',
+  'KXITFWDOUBLES',
+  'KXDAVISCUPMATCH',
+  'KXUNITEDCUPMATCH',
+  'KXLAVERCUPMATCH',
+  'KXLAVERCUPDOUBLESMATCH',
+  'KXMIXEDDOUBLESMATCH',
+  'KXSIXKINGSMATCH',
+  'KXSIXKINGSSLAMMATCH',
 ];
 
 const CORE_FUTURES_SERIES = [
@@ -6600,7 +6613,9 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
       let events: ReturnType<typeof normalizeEvent>[] = [];
 
       if (status === 'open') {
-        const matchEvents = await fetchEventsForSeriesList(CORE_MATCH_SERIES, 'open');
+        // Page through each series. The old single 50-event page dropped the
+        // rest of the open ITF cards as soon as a series went past 50 events.
+        const matchEvents = await fetchEventsForSeriesList(CORE_MATCH_SERIES, 'open', 100, 3);
 
         let futuresEvents = bypassCache
           ? null
@@ -7088,11 +7103,43 @@ async function startServer() {
       const rulePassing: Array<Record<string, unknown>> = [];
       const rejected: Array<Record<string, unknown>> = [];
       const rejectCounts: Record<string, number> = {};
+      const laneReasonCounts: Record<string, number> = {};
+
+      // Coverage proof: how many board events and markets the scan reached,
+      // beyond the first 60 rejected records the response returns.
+      const boardSeriesCounts = new Map<
+        string,
+        { board_events: number; evaluated_events: number; evaluated_markets: number; gate_qualifying: number }
+      >();
+      for (const ev of events) {
+        const row = boardSeriesCounts.get(ev.series_ticker) ?? {
+          board_events: 0,
+          evaluated_events: 0,
+          evaluated_markets: 0,
+          gate_qualifying: 0,
+        };
+        row.board_events += 1;
+        boardSeriesCounts.set(ev.series_ticker, row);
+      }
+      const bandOf = (cents: number): string => {
+        if (cents < 10) return 'below-10';
+        if (cents <= 19) return '10-19';
+        if (cents <= 29) return '20-29';
+        if (cents <= 39) return '30-39';
+        if (cents <= 60) return '40-60';
+        return 'above-60';
+      };
+      const coverageBands: Record<string, { markets: number; gate_qualifying: number }> = {};
+      let evaluatedEvents = 0;
+      let evaluatedMarkets = 0;
 
       for (const ev of events) {
         if (ev.tour_group === 'Grand Slam & Futures') continue;
         if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
         const ap = ev.auto_prediction;
+        evaluatedEvents += 1;
+        const seriesCoverage = boardSeriesCounts.get(ev.series_ticker);
+        if (seriesCoverage) seriesCoverage.evaluated_events += 1;
         const isLiveMatch = Boolean(
           ap.match_state === 'in' ||
             ap.live_score ||
@@ -7109,6 +7156,8 @@ async function startServer() {
           const ask = m.yes_ask;
           const bid = m.yes_bid;
           if (ask === null || bid === null || bid <= 0) continue;
+          evaluatedMarkets += 1;
+          if (seriesCoverage) seriesCoverage.evaluated_markets += 1;
 
           const playerName = cleanPlayerName(m.yes_sub_title || m.title);
           const opponentName = cleanPlayerName(oppM.yes_sub_title || oppM.title);
@@ -7169,6 +7218,9 @@ async function startServer() {
             isLiveMatch,
             tourGroup: ev.tour_group,
           });
+          for (const reason of laneReasons) {
+            laneReasonCounts[reason] = (laneReasonCounts[reason] ?? 0) + 1;
+          }
           const anytimeProfit = laneReasons.length === 0;
 
           const entryReasons = paperEntryFilterIssues({
@@ -7182,6 +7234,14 @@ async function startServer() {
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
           });
+
+          const bandRow = coverageBands[bandOf(bid)] ?? { markets: 0, gate_qualifying: 0 };
+          bandRow.markets += 1;
+          if (entryReasons.length === 0) {
+            bandRow.gate_qualifying += 1;
+            if (seriesCoverage) seriesCoverage.gate_qualifying += 1;
+          }
+          coverageBands[bandOf(bid)] = bandRow;
 
           const blockers: string[] = [];
           if (openEventTickers.has(ev.event_ticker)) blockers.push('event-already-open');
@@ -7250,6 +7310,16 @@ async function startServer() {
       return res.json({
         generated_at: new Date().toISOString(),
         rules: PAPER_RULES,
+        coverage: {
+          board_events: events.length,
+          evaluated_events: evaluatedEvents,
+          evaluated_markets: evaluatedMarkets,
+          series: [...boardSeriesCounts.entries()]
+            .map(([series_ticker, row]) => ({ series_ticker, ...row }))
+            .sort((a, b) => b.board_events - a.board_events),
+          bands: coverageBands,
+          lane_reason_counts: laneReasonCounts,
+        },
         portfolio: {
           open_positions: openPositions.length,
                       cash_cents: paperPortfolio.cash_cents,
