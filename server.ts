@@ -3812,6 +3812,14 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             if (!cooledDown) continue;
           }
 
+          // Do not chase a market that already paid its target. A re-entry after
+          // a win pays a higher price for the same outcome: the record is 4 wins
+          // in 18 such entries, for -156c. Re-entry after a loss is fine.
+          const alreadyWonMarket = paperPortfolio.closed_positions.some(
+            (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
+          );
+          if (alreadyWonMarket) continue;
+
           const surgeBonus =
             ap.surge_alert &&
             namesMatch(ap.surge_alert.player_name, mName) &&
@@ -3935,6 +3943,11 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               paperPortfolio.bot_enabled &&
               paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions &&
               !alreadyTradedEvents.has(eventTicker) &&
+              // Same rule as the main entry path: do not chase a market that
+              // already paid its target.
+              !paperPortfolio.closed_positions.some(
+                (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
+              ) &&
               paperPortfolio.cash_cents >= ask + 1 &&
               currentOpenCost + ask + 1 <= arbMaxDeploy
             ) {
@@ -6943,6 +6956,13 @@ async function startServer() {
             Date.now() - lastClosedMs < PAPER_RULES.reentry_cooldown_ms
           ) {
             blockers.push('reentry-cooldown');
+          }
+          if (
+            paperPortfolio.closed_positions.some(
+              (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
+            )
+          ) {
+            blockers.push('market-already-won');
           }
 
           const record = {
