@@ -2584,6 +2584,18 @@ function paperEntryFilterIssues(input: {
   return reasons;
 }
 
+// Entry gates that are not numeric filters. They come from the closed-position
+// replay. A physical profile alone (an age gap) is the weakest support level,
+// below form, W-L record and handedness; the filtered bets that had only that
+// profile netted -22c on the recounted book.
+const PAPER_ENTRY_GATES = ['no-reentry-after-target', 'physical-profile-only'] as const;
+
+function paperTopAngleIsPhysicalProfileOnly(
+  ap: { top_angle?: string | null } | null | undefined
+): boolean {
+  return /^ESPN Physical Profile/i.test((ap?.top_angle || '').trim());
+}
+
 function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
   if (contracts <= 0 || priceCents <= 0 || priceCents >= 100) return 0;
   const p = Math.max(0.01, Math.min(0.99, priceCents / 100));
@@ -3081,6 +3093,7 @@ function buildPaperPortfolioResponse() {
     },
     equity_curve: paperPortfolio.equity_curve,
     rules: PAPER_RULES,
+    entry_gates: PAPER_ENTRY_GATES,
     last_tick_at: paperPortfolio.last_tick_at,
     last_action_summary: paperPortfolio.last_action_summary,
   };
@@ -3820,6 +3833,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           );
           if (alreadyWonMarket) continue;
 
+          // No entry when the only support is a physical profile (age gap).
+          if (paperTopAngleIsPhysicalProfileOnly(ap)) continue;
+
           const surgeBonus =
             ap.surge_alert &&
             namesMatch(ap.surge_alert.player_name, mName) &&
@@ -3943,11 +3959,12 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               paperPortfolio.bot_enabled &&
               paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions &&
               !alreadyTradedEvents.has(eventTicker) &&
-              // Same rule as the main entry path: do not chase a market that
-              // already paid its target.
+              // Same rules as the main entry path: do not chase a market that
+              // already paid its target, and no physical-profile-only entries.
               !paperPortfolio.closed_positions.some(
                 (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
               ) &&
+              !paperTopAngleIsPhysicalProfileOnly(ap) &&
               paperPortfolio.cash_cents >= ask + 1 &&
               currentOpenCost + ask + 1 <= arbMaxDeploy
             ) {
@@ -6963,6 +6980,9 @@ async function startServer() {
             )
           ) {
             blockers.push('market-already-won');
+          }
+          if (paperTopAngleIsPhysicalProfileOnly(ap)) {
+            blockers.push('physical-profile-only');
           }
 
           const record = {
