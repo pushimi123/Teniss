@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   Filter,
@@ -36,6 +38,18 @@ interface PaperTradingViewProps {
 
 type PortfolioTab = 'all' | 'open' | 'closed';
 
+function holdDuration(openedAt: string, closedAt: string | null): string {
+  if (!closedAt) return '—';
+  const ms = Date.parse(closedAt) - Date.parse(openedAt);
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  return `${minutes}m ${totalSeconds % 60}s`;
+}
+
 function formatUsdCents(cents: number, signed = false): string {
   const absDollars = (Math.abs(cents) / 100).toFixed(2);
   if (cents < 0) return `-$${absDollars}`;
@@ -51,6 +65,8 @@ function actionMeta(action: PaperTradeAction): { label: string; badgeCls: string
       return { label: 'TAKE-PROFIT', badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
     case 'STOP_LOSS':
       return { label: 'STOP-LOSS', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    case 'TRAILING_STOP':
+      return { label: 'TRAILING STOP', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'SETTLED_WIN':
       return { label: 'SETTLED WIN', badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
     case 'SETTLED_LOSS':
@@ -72,6 +88,8 @@ function statusMeta(status: PaperPositionStatus): { label: string; cls: string }
       return { label: 'Settled Loss', cls: 'bg-red-50 text-red-800 border-red-200' };
     case 'exited_sl':
       return { label: 'Stop-Loss', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    case 'exited_trail':
+      return { label: 'Trailing Stop', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'void_refund':
       return { label: 'Void Refund', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
     default:
@@ -94,6 +112,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [tourFilter, setTourFilter] = useState<string>('ALL');
+  const [expandedClosedId, setExpandedClosedId] = useState<string | null>(null);
 
   const equityChart = useMemo(() => {
     const pts = portfolio?.equity_curve || [];
@@ -268,10 +287,10 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
 
   const netPositive = portfolio.net_pnl_cents >= 0;
   const deployedPct =
-    portfolio.total_equity_cents > 0
+    portfolio.book_equity_cents > 0
       ? Math.round(
           ((portfolio.open_positions.reduce((s, p) => s + p.total_cost_cents, 0)) /
-            portfolio.total_equity_cents) *
+            portfolio.book_equity_cents) *
             100
         )
       : 0;
@@ -402,7 +421,8 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             {formatUsdCents(portfolio.open_market_value_cents)}
           </div>
           <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
-            {deployedPct}% capital deployed · {portfolio.stats.open_count}/{portfolio.rules.max_open_positions} slots
+            {deployedPct}% capital deployed · {portfolio.stats.open_count} open ·{' '}
+            {portfolio.rules.max_open_positions >= 100000 ? 'unlimited slots' : `${portfolio.rules.max_open_positions} slots`}
           </div>
         </div>
 
@@ -435,6 +455,9 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
           </div>
           <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
             Kalshi fees paid: {formatUsdCents(portfolio.total_fees_cents)}
+          </div>
+          <div className="mt-0.5 text-[10px] text-slate-400 font-mono tabular-nums">
+            Archive: {portfolio.archive_stats?.archived_positions ?? 0} closed records saved
           </div>
         </div>
       </section>
@@ -575,7 +598,10 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             <div>
               <dt className="text-slate-500">Exposure Cap</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                {portfolio.rules.max_deployed_pct}% max ({portfolio.rules.max_open_positions} slots)
+                {portfolio.rules.max_deployed_pct}% max ·{' '}
+                {portfolio.rules.max_open_positions >= 100000
+                  ? 'unlimited positions'
+                  : `${portfolio.rules.max_open_positions} positions`}
               </dd>
             </div>
             <div>
@@ -814,6 +840,17 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                             </span>
                           </div>
                           <p className="mt-1 text-[11px] text-slate-500 line-clamp-1">{pos.rationale}</p>
+                          {pos.hold_reason && (
+                            <p className="mt-1 inline-flex flex-wrap items-center gap-1 px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-[10px] text-amber-800">
+                              <span className="font-semibold">Holding past target</span>
+                              <span>· {pos.hold_reason}</span>
+                              {pos.trailing_stop_cents != null && (
+                                <span className="text-slate-600">
+                                  · trailing stop {pos.trailing_stop_cents}¢
+                                </span>
+                              )}
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-5 shrink-0 font-mono tabular-nums">
@@ -865,67 +902,191 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                 No closed trades match your filter. Trades will settle automatically as matches finish or hit Take-Profit / Stop-Loss levels.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-2.5 px-4">Outcome</th>
-                      <th className="py-2.5 px-3">Match & Side</th>
-                      <th className="py-2.5 px-3 text-right">Size</th>
-                      <th className="py-2.5 px-3 text-right">Entry → Exit</th>
-                      <th className="py-2.5 px-3 text-right">Fees</th>
-                      <th className="py-2.5 px-4 text-right">Net P&L</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredClosed.map((pos) => {
-                      const meta = statusMeta(pos.status);
-                      const pnl = pos.realized_pnl_cents ?? 0;
-                      const totalFees = pos.entry_fee_cents + pos.exit_fee_cents;
-                      return (
-                        <tr
-                          key={pos.id}
-                          onClick={() => onSelectMarket(pos.market_ticker, pos.series_ticker)}
-                          className="hover:bg-slate-50 cursor-pointer transition-colors"
-                        >
-                          <td className="py-2.5 px-4 whitespace-nowrap">
-                            <span
-                              className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded border ${meta.cls}`}
+              <>
+                <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-mono tabular-nums">
+                  <span>
+                    {filteredClosed.length} closed records shown · full history kept, nothing trimmed
+                  </span>
+                  <span>
+                    Archive: {portfolio.archive_stats?.archived_positions ?? 0} positions ·{' '}
+                    {portfolio.archive_stats?.archived_snapshots ?? 0} snapshots
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="py-2.5 px-4">Outcome</th>
+                        <th className="py-2.5 px-3">Match, Side & Timing</th>
+                        <th className="py-2.5 px-3 text-right">Size</th>
+                        <th className="py-2.5 px-3 text-right">Entry Cost</th>
+                        <th className="py-2.5 px-3 text-right">Entry → Exit</th>
+                        <th className="py-2.5 px-3 text-right">Exit Value</th>
+                        <th className="py-2.5 px-3 text-right">Fees</th>
+                        <th className="py-2.5 px-4 text-right">Net P&L</th>
+                        <th className="py-2.5 px-3" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredClosed.map((pos) => {
+                        const meta = statusMeta(pos.status);
+                        const pnl = pos.realized_pnl_cents ?? 0;
+                        const totalFees = pos.entry_fee_cents + pos.exit_fee_cents;
+                        const exitValue =
+                          pos.exit_price_cents !== null ? pos.contracts * pos.exit_price_cents : 0;
+                        const isExpanded = expandedClosedId === pos.id;
+                        const roi =
+                          pos.total_cost_cents > 0
+                            ? Math.round((pnl / pos.total_cost_cents) * 1000) / 10
+                            : null;
+                        return (
+                          <React.Fragment key={pos.id}>
+                            <tr
+                              onClick={() => onSelectMarket(pos.market_ticker, pos.series_ticker)}
+                              className="hover:bg-slate-50 cursor-pointer transition-colors"
                             >
-                              {meta.label}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-900">
-                              {pos.player_name} <span className="font-normal text-slate-500">vs {pos.opponent_name}</span>
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {pos.tour_group} · {pos.closed_at ? formatShortDateTime(pos.closed_at) : ''}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800">
-                            {pos.contracts}x
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800">
-                            {pos.entry_price_cents}¢ →{' '}
-                            {pos.exit_price_cents !== null ? `${pos.exit_price_cents}¢` : '—'}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-500">
-                            {formatUsdCents(totalFees)}
-                          </td>
-                          <td
-                            className={`py-2.5 px-4 text-right font-mono font-bold tabular-nums ${
-                              pnl > 0 ? 'text-emerald-700' : pnl < 0 ? 'text-red-700' : 'text-slate-600'
-                            }`}
-                          >
-                            {formatUsdCents(pnl, true)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                              <td className="py-2.5 px-4 whitespace-nowrap align-top">
+                                <span
+                                  className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded border ${meta.cls}`}
+                                >
+                                  {meta.label}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 align-top">
+                                <div className="font-semibold text-slate-900">
+                                  {pos.player_name}{' '}
+                                  <span className="font-normal text-slate-500">YES vs {pos.opponent_name}</span>
+                                </div>
+                                <div className="text-[11px] text-slate-500">
+                                  {pos.tour_group} · {pos.title}
+                                </div>
+                                <div className="text-[10px] text-slate-400 font-mono tabular-nums">
+                                  Opened {formatShortDateTime(pos.opened_at)} → Closed{' '}
+                                  {pos.closed_at ? formatShortDateTime(pos.closed_at) : '—'} · held{' '}
+                                  {holdDuration(pos.opened_at, pos.closed_at)}
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800 align-top">
+                                {pos.contracts}x
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800 align-top">
+                                {formatUsdCents(pos.total_cost_cents)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800 align-top">
+                                {pos.entry_price_cents}¢ →{' '}
+                                {pos.exit_price_cents !== null ? `${pos.exit_price_cents}¢` : '—'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-800 align-top">
+                                {formatUsdCents(exitValue)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-500 align-top">
+                                {formatUsdCents(totalFees)}
+                              </td>
+                              <td
+                                className={`py-2.5 px-4 text-right font-mono font-bold tabular-nums align-top ${
+                                  pnl > 0 ? 'text-emerald-700' : pnl < 0 ? 'text-red-700' : 'text-slate-600'
+                                }`}
+                              >
+                                {formatUsdCents(pnl, true)}
+                                {roi !== null && (
+                                  <span className="block text-[10px] font-normal text-slate-500">
+                                    {roi >= 0 ? '+' : ''}
+                                    {roi}%
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right align-top">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedClosedId(isExpanded ? null : pos.id);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-slate-600 bg-white border border-slate-200 rounded hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  {isExpanded ? (
+                                    <ChevronUp className="w-3 h-3" />
+                                  ) : (
+                                    <ChevronDown className="w-3 h-3" />
+                                  )}
+                                  Details
+                                </button>
+                              </td>
+                            </tr>
+                            {isExpanded && (
+                              <tr className="bg-slate-50/70">
+                                <td colSpan={9} className="px-4 sm:px-5 py-3">
+                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-x-5 gap-y-2 text-[11px]">
+                                    <div>
+                                      <div className="text-slate-500">Model fair prob at entry</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {pos.model_fair_prob}%
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Kalshi mid at entry</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {pos.kalshi_mid_at_entry}¢
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Edge at entry</div>
+                                      <div className="font-mono font-semibold text-emerald-700">
+                                        +{pos.edge_at_entry_cents}¢
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Target / Stop-Loss</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {pos.target_exit_cents}¢ / {pos.stop_loss_cents}¢
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Entry fee / Exit fee</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {formatUsdCents(pos.entry_fee_cents)} /{' '}
+                                        {formatUsdCents(pos.exit_fee_cents)}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Order / Fill style</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {pos.order_type || '—'} · {pos.execution_style || '—'}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Fees saved / spread captured</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {formatUsdCents(pos.maker_fee_saved_cents ?? 0)} /{' '}
+                                        {pos.spread_captured_cents ?? 0}¢
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Last bid / ask before close</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {pos.current_bid_cents !== null ? `${pos.current_bid_cents}¢` : '—'}{' '}
+                                        / {pos.current_ask_cents !== null ? `${pos.current_ask_cents}¢` : '—'}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <p className="mt-2 text-[11px] text-slate-600 leading-relaxed">
+                                    <span className="font-semibold text-slate-800">Entry rationale:</span>{' '}
+                                    {pos.rationale}
+                                  </p>
+                                  <p className="mt-1 text-[10px] text-slate-400 font-mono break-all">
+                                    Market {pos.market_ticker} · Event {pos.event_ticker} · Series{' '}
+                                    {pos.series_ticker} · Position {pos.id}
+                                  </p>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}

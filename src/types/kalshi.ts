@@ -91,6 +91,27 @@ export interface PercentageSurgeAlert {
   detected_at: string;
 }
 
+export interface EspnLiveStatLine {
+  aces: number | null;
+  double_faults: number | null;
+  break_points_won: number | null;
+  break_points_faced: number | null;
+  break_points_saved: number | null;
+  service_games_won: number | null;
+  first_serve_pct: number | null;
+}
+
+export interface EspnMatchStatsPayload {
+  event_id: string;
+  event_name: string;
+  competition_id: string;
+  date: string;
+  fetched_at: string;
+  adjustment: number;
+  summary: string;
+  players: Array<{ name: string; stats: EspnLiveStatLine }>;
+}
+
 export interface AutoEventPrediction {
   event_ticker: string;
   predicted_winner: string;
@@ -114,6 +135,7 @@ export interface AutoEventPrediction {
   in_play_progression?: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement';
   live_score?: string | null;
   match_state?: 'pre' | 'in' | 'post' | null;
+  espn_live_stats?: EspnMatchStatsPayload | null;
   suggested_odds?: SuggestedOddsTarget;
   surge_alert?: PercentageSurgeAlert | null;
 }
@@ -494,6 +516,8 @@ export interface MatchPredictionResponse {
   in_play_progression?: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement';
   live_score?: string | null;
   match_state?: 'pre' | 'in' | 'post' | null;
+  espn_match_stats?: EspnMatchStatsPayload | null;
+  pre_match_form_adjustment?: number;
   confidence_meter?: PredictionConfidenceMeter;
   match_intel?: MatchIntel;
   suggested_odds?: SuggestedOddsTarget;
@@ -588,6 +612,7 @@ export interface TrackedPredictionRecord {
   top_angle: string;
   player_a_stats?: PlayerStatSnapshot | null;
   player_b_stats?: PlayerStatSnapshot | null;
+  pre_match_form_adjustment?: number;
   status: 'pending' | 'right' | 'wrong' | 'walkover';
   actual_winner: string | null;
   brier_error: number | null;
@@ -630,6 +655,7 @@ export type PaperPositionStatus =
   | 'settled_loss'
   | 'exited_tp'
   | 'exited_sl'
+  | 'exited_trail'
   | 'void_refund';
 
 export interface PaperPosition {
@@ -666,6 +692,10 @@ export interface PaperPosition {
   opened_at: string;
   updated_at: string;
   closed_at: string | null;
+  settlement_time_source?: 'kalshi' | 'backfill' | 'discovery';
+  hold_reason?: string | null;
+  peak_bid_cents?: number | null;
+  trailing_stop_cents?: number | null;
 }
 
 export interface PaperEquityPoint {
@@ -680,6 +710,7 @@ export type PaperTradeAction =
   | 'BUY'
   | 'TAKE_PROFIT'
   | 'STOP_LOSS'
+  | 'TRAILING_STOP'
   | 'SETTLED_WIN'
   | 'SETTLED_LOSS'
   | 'VOID_REFUND';
@@ -731,7 +762,11 @@ export interface PaperPortfolioResponse {
   execution_mode?: 'resting_limit_maker' | 'market_taker';
   starting_bankroll_cents: number;
   cash_cents: number;
+  open_cost_cents: number;
   open_market_value_cents: number;
+  book_equity_cents: number;
+  max_deploy_cents: number;
+  deploy_room_cents: number;
   total_equity_cents: number;
   realized_pnl_cents: number;
   unrealized_pnl_cents: number;
@@ -753,6 +788,11 @@ export interface PaperPortfolioResponse {
   open_positions: PaperPosition[];
   closed_positions: PaperPosition[];
   trade_history: PaperTradeExecution[];
+  archive_stats?: {
+    archived_positions: number;
+    archived_snapshots: number;
+    archive_file: string;
+  };
   stats: {
     total_trades: number;
     open_count: number;

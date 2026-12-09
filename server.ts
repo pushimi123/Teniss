@@ -15,13 +15,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const KALSHI_BASE_URL = 'https://api.elections.kalshi.com/trade-api/v2';
-const ESPN_SITE_URL = 'https://site.api.espn.com';
 const ESPN_WEB_URL = 'https://site.web.api.espn.com';
 const TICKER_RE = /^[A-Z0-9_-]{2,80}$/;
 
 const DATA_DIR = path.resolve(__dirname, 'data');
 const LEDGER_PATH = path.resolve(DATA_DIR, 'prediction_ledger.json');
 const PAPER_PORTFOLIO_PATH = path.resolve(DATA_DIR, 'paper_portfolio.json');
+const PAPER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'paper_archive.jsonl');
+const LEDGER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'prediction_archive.jsonl');
 const STARTING_PAPER_BANKROLL_CENTS = 1000;
 
 const CORE_MATCH_SERIES = [
@@ -75,7 +76,6 @@ interface CacheEntry<T> {
 }
 
 const cache = new Map<string, CacheEntry<unknown>>();
-const inFlight = new Map<string, Promise<unknown>>();
 
 interface ConfidenceObservation {
   ts: number;
@@ -839,12 +839,12 @@ async function getEspnRankings(): Promise<EspnRankEntry[]> {
       rankings?: Array<{
         ranks?: Array<{ current?: number; points?: number; athlete?: { displayName?: string } }>;
       }>;
-    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/atp/rankings`),
+    }>(`${ESPN_WEB_URL}/apis/site/v2/sports/tennis/atp/rankings`),
     fetchJsonSafe<{
       rankings?: Array<{
         ranks?: Array<{ current?: number; points?: number; athlete?: { displayName?: string } }>;
       }>;
-    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/wta/rankings`),
+    }>(`${ESPN_WEB_URL}/apis/site/v2/sports/tennis/wta/rankings`),
   ]);
 
   const list: EspnRankEntry[] = [];
@@ -892,7 +892,7 @@ async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
           }>;
         }>;
       }>;
-    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/atp/scoreboard`),
+    }>(`${ESPN_WEB_URL}/apis/site/v2/sports/tennis/atp/scoreboard`),
     fetchJsonSafe<{
       events?: Array<{
         name?: string;
@@ -908,7 +908,7 @@ async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
           }>;
         }>;
       }>;
-    }>(`${ESPN_SITE_URL}/apis/site/v2/sports/tennis/wta/scoreboard`),
+    }>(`${ESPN_WEB_URL}/apis/site/v2/sports/tennis/wta/scoreboard`),
   ]);
 
   const matches: EspnRecentMatch[] = [];
@@ -972,6 +972,352 @@ function namesMatch(a: string, b: string): boolean {
   return tennisNamesMatch(a, b);
 }
 
+// ---------------------------------------------------------------------------
+// ESPN per-match live statistics (aces, double faults, break points).
+// These come from ESPN's core API, which is reachable without a key and is
+// used only for ATP/WTA singles matches that ESPN already tracks.
+// ---------------------------------------------------------------------------
+const ESPN_CORE_BASE = 'https://sports.core.api.espn.com/v2/sports/tennis/leagues';
+
+interface EspnStatLine {
+  aces: number | null;
+  double_faults: number | null;
+  break_points_won: number | null;
+  break_points_faced: number | null;
+  break_points_saved: number | null;
+  service_games_won: number | null;
+  first_serve_pct: number | null;
+}
+
+interface EspnMatchStatsPayload {
+  event_id: string;
+  event_name: string;
+  competition_id: string;
+  date: string;
+  fetched_at: string;
+  adjustment: number;
+  summary: string;
+  players: Array<{ name: string; stats: EspnStatLine }>;
+}
+
+interface EspnCoreMatch {
+  event_id: string;
+  event_name: string;
+  competition_id: string;
+  date: string;
+  competitors: Array<{ id: string; name: string }>;
+  competition_ref: string;
+}
+
+const ESPN_STATS_NOT_FOUND = '__espn_stats_not_found__';
+
+function cleanEspnRef(ref: string): string {
+  return ref.split('?')[0].replace('http://', 'https://');
+}
+
+function normalizeStatKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function pickEspnStat(stats: Record<string, number>, keys: string[]): number | null {
+  for (const key of keys) {
+    const value = stats[normalizeStatKey(key)];
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+function parseEspnStatNumbers(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  const root = raw as {
+    splits?: { categories?: Array<{ stats?: unknown[] }> };
+    categories?: Array<{ stats?: unknown[] }>;
+    stats?: unknown[];
+  } | null;
+  const collect = (items?: unknown[]) => {
+    for (const item of items || []) {
+      const s = item as { name?: string; value?: number | string } | null;
+      if (!s || typeof s.name !== 'string') continue;
+      const value = Number(s.value);
+      if (Number.isFinite(value)) out[normalizeStatKey(s.name)] = value;
+    }
+  };
+  for (const category of root?.splits?.categories || []) collect(category.stats);
+  for (const category of root?.categories || []) collect(category.stats);
+  collect(root?.stats);
+  return out;
+}
+
+async function getEspnCoreMatches(tour: 'atp' | 'wta'): Promise<EspnCoreMatch[]> {
+  const cacheKey = `espn_core_matches_${tour}`;
+  const cached = getCached<EspnCoreMatch[]>(cacheKey);
+  if (cached) return cached;
+
+  const list = await fetchJsonSafe<{ items?: Array<{ $ref: string }> }>(
+    `${ESPN_CORE_BASE}/${tour}/events?limit=20`,
+    9000
+  );
+  if (!list?.items?.length) return setCached(cacheKey, [], 120000);
+
+  const events = await Promise.all(
+    list.items.slice(0, 5).map((item) =>
+      fetchJsonSafe<{
+        id?: string;
+        name?: string;
+        competitions?: Array<{ $ref: string }>;
+      }>(cleanEspnRef(item.$ref), 9000)
+    )
+  );
+
+  const refs: Array<{ eventId: string; eventName: string; ref: string }> = [];
+  for (const event of events) {
+    for (const competition of event?.competitions || []) {
+      refs.push({
+        eventId: String(event?.id || ''),
+        eventName: String(event?.name || ''),
+        ref: cleanEspnRef(competition.$ref),
+      });
+    }
+  }
+
+  const matches: EspnCoreMatch[] = [];
+  for (let i = 0; i < refs.length; i += 10) {
+    const batch = await Promise.all(
+      refs.slice(i, i + 10).map(async (entry) => {
+        const competition = await fetchJsonSafe<{
+          id?: string;
+          date?: string;
+          competitors?: Array<{ id?: string; name?: string; athlete?: { displayName?: string } }>;
+        }>(entry.ref, 9000);
+        if (!competition) return null;
+        const competitors = (competition.competitors || [])
+          .map((c) => ({
+            id: String(c.id || ''),
+            name: cleanPlayerName(String(c.name || c.athlete?.displayName || '')),
+          }))
+          .filter((c) => c.id && c.name);
+        if (competitors.length !== 2) return null;
+        return {
+          event_id: entry.eventId,
+          event_name: entry.eventName,
+          competition_id: String(competition.id || ''),
+          date: String(competition.date || ''),
+          competitors,
+          competition_ref: entry.ref,
+        } satisfies EspnCoreMatch;
+      })
+    );
+    for (const match of batch) if (match) matches.push(match);
+  }
+
+  return setCached(cacheKey, matches, 3 * 60 * 1000);
+}
+
+async function fetchEspnCompetitorStats(
+  competitionRef: string,
+  competitorId: string
+): Promise<EspnStatLine | null> {
+  const raw = await fetchJsonSafe<unknown>(
+    `${cleanEspnRef(competitionRef)}/competitors/${competitorId}/statistics`,
+    9000
+  );
+  if (!raw) return null;
+  const flat = parseEspnStatNumbers(raw);
+  if (Object.keys(flat).length === 0) return null;
+
+  const line: EspnStatLine = {
+    aces: pickEspnStat(flat, ['aces']),
+    double_faults: pickEspnStat(flat, ['doubleFaults', 'doubleFaultsCommitted', 'doubleFault']),
+    break_points_won: pickEspnStat(flat, ['breakPointsWon', 'breakPointsConverted']),
+    break_points_faced: pickEspnStat(flat, ['breakPointsFaced', 'breakPointsAgainst']),
+    break_points_saved: pickEspnStat(flat, ['breakPointsSaved']),
+    service_games_won: pickEspnStat(flat, ['serviceGamesWon', 'serviceHold']),
+    first_serve_pct: pickEspnStat(flat, ['firstServePercentage', 'firstServePct', 'firstServeIn']),
+  };
+  const known = Object.values(line).filter((value) => value !== null).length;
+  return known >= 2 ? line : null;
+}
+
+function computeEspnStatAdjustment(
+  a: EspnStatLine,
+  b: EspnStatLine
+): { delta: number; summary: string } {
+  const acesDiff = (a.aces ?? 0) - (b.aces ?? 0);
+  const doubleFaultDiff = (a.double_faults ?? 0) - (b.double_faults ?? 0);
+  const breakPointDiff = (a.break_points_won ?? 0) - (b.break_points_won ?? 0);
+  const savedRateA =
+    a.break_points_faced && a.break_points_faced > 0 && a.break_points_saved !== null
+      ? a.break_points_saved / a.break_points_faced
+      : null;
+  const savedRateB =
+    b.break_points_faced && b.break_points_faced > 0 && b.break_points_saved !== null
+      ? b.break_points_saved / b.break_points_faced
+      : null;
+
+  let delta = acesDiff * 0.35 - doubleFaultDiff * 0.5 + breakPointDiff * 1.1;
+  if (savedRateA !== null && savedRateB !== null) delta += (savedRateA - savedRateB) * 4;
+  delta = Math.max(-4, Math.min(4, Math.round(delta * 10) / 10));
+
+  const parts: string[] = [];
+  if (a.aces !== null || b.aces !== null) parts.push(`Aces ${a.aces ?? 0}-${b.aces ?? 0}`);
+  if (a.double_faults !== null || b.double_faults !== null) {
+    parts.push(`DF ${a.double_faults ?? 0}-${b.double_faults ?? 0}`);
+  }
+  if (a.break_points_won !== null || b.break_points_won !== null) {
+    parts.push(`BP won ${a.break_points_won ?? 0}-${b.break_points_won ?? 0}`);
+  }
+  if (a.break_points_faced !== null && a.break_points_saved !== null) {
+    parts.push(`BP saved ${a.break_points_saved}/${a.break_points_faced}`);
+  }
+
+  return { delta, summary: parts.join(' · ') };
+}
+
+// Bounded pre-match input that uses only real data:
+// ESPN season W-L, Kalshi settled W-L, real surface records, recent ESPN
+// results and head-to-head. It never uses the generated serve estimates.
+function computePreMatchFormAdjustment(params: {
+  bioA: PlayerBioProfile | null;
+  bioB: PlayerBioProfile | null;
+  histA: PlayerHistoryStat | null;
+  histB: PlayerHistoryStat | null;
+  h2hA: number;
+  h2hB: number;
+  surface: string;
+}): number {
+  const { bioA, bioB, histA, histB } = params;
+  let score = 0;
+  let signals = 0;
+
+  const seasonRate = (bio: PlayerBioProfile | null): number | null => {
+    if (!bio || bio.season_wins === null || bio.season_losses === null) return null;
+    const played = bio.season_wins + bio.season_losses;
+    if (played < 3) return null;
+    return (bio.season_wins + 1) / (played + 2);
+  };
+  const seasonA = seasonRate(bioA);
+  const seasonB = seasonRate(bioB);
+  if (seasonA !== null && seasonB !== null) {
+    score += (seasonA - seasonB) * 10;
+    signals += 1;
+  }
+
+  const kalshiRate = (hist: PlayerHistoryStat | null): number | null => {
+    if (!hist || hist.matches < 5) return null;
+    return (hist.wins + 1) / (hist.matches + 2);
+  };
+  const kalshiA = kalshiRate(histA);
+  const kalshiB = kalshiRate(histB);
+  if (kalshiA !== null && kalshiB !== null) {
+    score += (kalshiA - kalshiB) * 8;
+    signals += 1;
+  }
+
+  const surfaceRate = (hist: PlayerHistoryStat | null): number | null => {
+    const stats = hist?.surface_stats;
+    if (!stats) return null;
+    const surface = params.surface.toLowerCase();
+    const record = surface.includes('clay')
+      ? stats.clay
+      : surface.includes('grass')
+        ? stats.grass
+        : surface.includes('indoor')
+          ? stats.indoor_hard
+          : stats.hard;
+    return record && record.matches >= 3 ? record.win_rate : null;
+  };
+  const surfaceA = surfaceRate(histA);
+  const surfaceB = surfaceRate(histB);
+  if (surfaceA !== null && surfaceB !== null) {
+    score += ((surfaceA - surfaceB) / 100) * 6;
+    signals += 1;
+  }
+
+  if (bioA?.recent_espn_match) {
+    score += bioA.recent_espn_match.won ? 0.4 : -0.4;
+    signals += 1;
+  }
+  if (bioB?.recent_espn_match) {
+    score += bioB.recent_espn_match.won ? -0.4 : 0.4;
+    signals += 1;
+  }
+
+  if (params.h2hA + params.h2hB >= 2) {
+    score += Math.max(-1, Math.min(1, (params.h2hA - params.h2hB) * 0.25));
+    signals += 1;
+  }
+
+  if (signals === 0) return 0;
+  return Math.max(-3, Math.min(3, Math.round(score * 10) / 10));
+}
+
+async function getEspnMatchStats(
+  pAName: string,
+  pBName: string,
+  tourGroup: TourGroup
+): Promise<EspnMatchStatsPayload | null> {
+  const tour = tourGroup === 'WTA' ? 'wta' : tourGroup === 'ATP' ? 'atp' : null;
+  if (!tour) return null;
+
+  const cacheKey = `espn_match_stats_${tour}_${normalizeName(pAName)}_${normalizeName(pBName)}`;
+  const cached = getCached<EspnMatchStatsPayload | typeof ESPN_STATS_NOT_FOUND>(cacheKey);
+  if (cached === ESPN_STATS_NOT_FOUND) return null;
+  if (cached) return cached;
+
+  const matches = await getEspnCoreMatches(tour);
+  const match =
+    matches.find(
+      (m) =>
+        (namesMatch(m.competitors[0].name, pAName) && namesMatch(m.competitors[1].name, pBName)) ||
+        (namesMatch(m.competitors[0].name, pBName) && namesMatch(m.competitors[1].name, pAName))
+    ) || null;
+
+  if (!match) {
+    setCached(cacheKey, ESPN_STATS_NOT_FOUND, 2 * 60 * 1000);
+    return null;
+  }
+
+  const [first, second] = await Promise.all([
+    fetchEspnCompetitorStats(match.competition_ref, match.competitors[0].id),
+    fetchEspnCompetitorStats(match.competition_ref, match.competitors[1].id),
+  ]);
+  if (!first && !second) {
+    setCached(cacheKey, ESPN_STATS_NOT_FOUND, 90 * 1000);
+    return null;
+  }
+
+  const blank: EspnStatLine = {
+    aces: null,
+    double_faults: null,
+    break_points_won: null,
+    break_points_faced: null,
+    break_points_saved: null,
+    service_games_won: null,
+    first_serve_pct: null,
+  };
+  const nameA = match.competitors[0].name;
+  const nameB = match.competitors[1].name;
+  const aIsFirst = namesMatch(nameA, pAName);
+  const statsA = (aIsFirst ? first : second) || blank;
+  const statsB = (aIsFirst ? second : first) || blank;
+
+  const adjustment = computeEspnStatAdjustment(statsA, statsB);
+  const payload: EspnMatchStatsPayload = {
+    event_id: match.event_id,
+    event_name: match.event_name,
+    competition_id: match.competition_id,
+    date: match.date,
+    fetched_at: new Date().toISOString(),
+    adjustment: adjustment.delta,
+    summary: adjustment.summary,
+    players: [
+      { name: pAName, stats: statsA },
+      { name: pBName, stats: statsB },
+    ],
+  };
+  return setCached(cacheKey, payload, 60 * 1000);
+}
+
 async function lookupWikipediaTennisSummary(
   cleanName: string
 ): Promise<{ career_high_rank: number | null; wiki_url: string | null }> {
@@ -1011,7 +1357,7 @@ async function lookupWikipediaTennisSummary(
 
 function cleanProfileKey(rawName: string): string {
   const cleaned = cleanPlayerName(rawName).replace(/[^a-zA-Z0-9\s.'-]/g, '').trim().toLowerCase();
-  return `player_profile_v4_${cleaned}`;
+  return `player_profile_v5_${cleaned}`;
 }
 
 async function lookupPlayerProfile(rawName: string): Promise<PlayerBioProfile | null> {
@@ -1032,7 +1378,7 @@ async function lookupPlayerProfile(rawName: string): Promise<PlayerBioProfile | 
         league?: string;
       }>;
     }>(
-      `${ESPN_SITE_URL}/apis/common/v3/search?query=${encodeURIComponent(clean)}&type=player&sport=tennis`,
+      `${ESPN_WEB_URL}/apis/common/v3/search?query=${encodeURIComponent(clean)}&type=player&sport=tennis`,
       4000
     ),
     lookupWikipediaTennisSummary(clean),
@@ -1518,6 +1864,7 @@ interface RawKalshiMarket {
   open_time?: string;
   close_time?: string;
   expected_expiration_time?: string;
+  settlement_ts?: string;
   updated_time?: string;
   rules_primary?: string;
 }
@@ -1565,6 +1912,7 @@ function normalizeMarket(raw: RawKalshiMarket, seriesTicker: string) {
     open_time: raw.open_time || null,
     close_time: raw.close_time || null,
     expected_expiration_time: raw.expected_expiration_time || null,
+    settlement_ts: raw.settlement_ts || null,
     updated_time: raw.updated_time || null,
     rules_primary: raw.rules_primary || '',
   };
@@ -1662,6 +2010,7 @@ interface AutoEventPrediction {
   in_play_progression?: 'Pre-Match Prior' | 'In-Play Dynamic' | 'Late Match Settlement';
   live_score?: string | null;
   match_state?: 'pre' | 'in' | 'post' | null;
+  espn_live_stats?: EspnMatchStatsPayload | null;
   suggested_odds?: SuggestedOddsTarget;
   surge_alert?: PercentageSurgeAlert | null;
 }
@@ -1772,15 +2121,17 @@ interface WeightState {
   physical_signal: number;
   variance_reversion: number;
   market_logit: number;
+  temperature: number;
 }
 
 const INITIAL_WEIGHTS: WeightState = {
-  elo_signal: 0.72,
-  rank_signal: 0.68,
-  form_signal: 0.62,
-  physical_signal: 0.28,
-  variance_reversion: 0.08,
-  market_logit: 1.15,
+  elo_signal: 0.35,
+  rank_signal: 0.30,
+  form_signal: 0.45,
+  physical_signal: 0.15,
+  variance_reversion: -0.15,
+  market_logit: 1.65,
+  temperature: 1.0,
 };
 
 type FeatureVector6 = [number, number, number, number, number, number];
@@ -1801,6 +2152,7 @@ interface TrackedPredictionRecord {
   top_angle: string;
   player_a_stats?: PlayerStatSnapshot | null;
   player_b_stats?: PlayerStatSnapshot | null;
+  pre_match_form_adjustment?: number;
   features: FeatureVector6;
   status: 'pending' | 'right' | 'wrong' | 'walkover';
   actual_winner: string | null;
@@ -1840,7 +2192,8 @@ function predictFromFeatures(features: FeatureVector6, weights: WeightState): nu
     weights.physical_signal * features[3] +
     weights.variance_reversion * features[4] +
     weights.market_logit * features[5];
-  const probA = sigmoid(z) * 100;
+  const temperature = weights.temperature && weights.temperature > 0 ? weights.temperature : 1;
+  const probA = sigmoid(z / temperature) * 100;
   return Math.max(2, Math.min(98, Math.round(probA * 10) / 10));
 }
 
@@ -1851,8 +2204,8 @@ function recalibrateWeightsFromGraded(records: TrackedPredictionRecord[]): Weigh
     .filter((r) => !/grand slam|top\s*5|rank|wins/i.test(r.player_a_name + ' ' + r.player_b_name));
 
   // Replay graded decisive matches using repaired log-odds feature and strictly bounded variance weight
-  const lr = 0.14;
-  const reg = 0.025;
+  const lr = 0.18;
+  const reg = 0.018;
   for (const rec of graded) {
     const kP = Math.max(0.02, Math.min(0.98, (rec.kalshi_prob_a || 50) / 100));
     const marketLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
@@ -1869,14 +2222,54 @@ function recalibrateWeightsFromGraded(records: TrackedPredictionRecord[]): Weigh
     const y = aWon ? 1 : 0;
     const err = y - predP;
 
-    w.elo_signal = clampWeight(w.elo_signal + lr * err * f[0] - reg * (w.elo_signal - INITIAL_WEIGHTS.elo_signal), 0.1, 1.8);
-    w.rank_signal = clampWeight(w.rank_signal + lr * err * f[1] - reg * (w.rank_signal - INITIAL_WEIGHTS.rank_signal), 0.1, 1.8);
-    w.form_signal = clampWeight(w.form_signal + lr * err * f[2] - reg * (w.form_signal - INITIAL_WEIGHTS.form_signal), 0.1, 1.6);
-    w.physical_signal = clampWeight(w.physical_signal + lr * err * f[3] - reg * (w.physical_signal - INITIAL_WEIGHTS.physical_signal), 0.0, 0.9);
-    w.variance_reversion = clampWeight(w.variance_reversion + lr * err * f[4] - reg * (w.variance_reversion - INITIAL_WEIGHTS.variance_reversion), 0.0, 0.22);
-    w.market_logit = clampWeight(w.market_logit + lr * err * f[5] - reg * (w.market_logit - INITIAL_WEIGHTS.market_logit), 0.75, 1.45);
+    w.elo_signal = clampWeight(w.elo_signal + lr * err * f[0] - reg * (w.elo_signal - INITIAL_WEIGHTS.elo_signal), 0.05, 0.8);
+    w.rank_signal = clampWeight(w.rank_signal + lr * err * f[1] - reg * (w.rank_signal - INITIAL_WEIGHTS.rank_signal), 0.05, 0.8);
+    w.form_signal = clampWeight(w.form_signal + lr * err * f[2] - reg * (w.form_signal - INITIAL_WEIGHTS.form_signal), 0.05, 1.0);
+    w.physical_signal = clampWeight(w.physical_signal + lr * err * f[3] - reg * (w.physical_signal - INITIAL_WEIGHTS.physical_signal), -0.1, 0.5);
+    w.variance_reversion = clampWeight(w.variance_reversion + lr * err * f[4] - reg * (w.variance_reversion - INITIAL_WEIGHTS.variance_reversion), -0.2, 0.0);
+    w.market_logit = clampWeight(w.market_logit + lr * err * f[5] - reg * (w.market_logit - INITIAL_WEIGHTS.market_logit), 1.2, 1.8);
   }
+  w.temperature = calibrateTemperature(w, records);
   return w;
+}
+
+function calibrateTemperature(weights: WeightState, records: TrackedPredictionRecord[]): number {
+  const graded = records.filter((r) => (r.status === 'right' || r.status === 'wrong') && r.actual_winner);
+  if (graded.length < 20) return weights.temperature || 1;
+  let bestT = weights.temperature || 1;
+  let bestBrier = Infinity;
+  for (let t = 0.6; t <= 2.0; t += 0.05) {
+    let brier = 0;
+    for (const rec of graded) {
+      const kP = Math.max(0.02, Math.min(0.98, (rec.kalshi_prob_a || 50) / 100));
+      const repairedLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
+      const f: FeatureVector6 = [
+        rec.features?.[0] ?? 0,
+        rec.features?.[1] ?? 0,
+        rec.features?.[2] ?? 0,
+        rec.features?.[3] ?? 0,
+        -Math.tanh((rec.kalshi_prob_a - 50) / 35) * 0.5,
+        repairedLogit,
+      ];
+      const z =
+        weights.elo_signal * f[0] +
+        weights.rank_signal * f[1] +
+        weights.form_signal * f[2] +
+        weights.physical_signal * f[3] +
+        weights.variance_reversion * f[4] +
+        weights.market_logit * f[5];
+      const p = sigmoid(z / t);
+      const aWon =
+        namesMatch(rec.actual_winner || '', rec.player_a_name) || rec.actual_winner === rec.player_a_name;
+      const y = aWon ? 1 : 0;
+      brier += (y - p) ** 2;
+    }
+    if (brier < bestBrier) {
+      bestBrier = brier;
+      bestT = t;
+    }
+  }
+  return Math.round(bestT * 100) / 100;
 }
 
 function loadLedger(): PersistedLedger {
@@ -1946,6 +2339,7 @@ function loadLedger(): PersistedLedger {
 
         return {
           ...parsed,
+          weights: { ...parsed.weights, temperature: parsed.weights.temperature ?? 1 },
           records: cleanedRecords,
         };
       }
@@ -1987,6 +2381,7 @@ type PaperPositionStatus =
   | 'settled_loss'
   | 'exited_tp'
   | 'exited_sl'
+  | 'exited_trail'
   | 'void_refund';
 
 interface PaperPosition {
@@ -2023,6 +2418,11 @@ interface PaperPosition {
   opened_at: string;
   updated_at: string;
   closed_at: string | null;
+  settlement_time_source?: 'kalshi' | 'backfill' | 'discovery';
+  // Set only while a position is held past its profit target.
+  hold_reason?: string | null;
+  peak_bid_cents?: number | null;
+  trailing_stop_cents?: number | null;
 }
 
 interface PaperEquityPoint {
@@ -2037,6 +2437,7 @@ type PaperTradeAction =
   | 'BUY'
   | 'TAKE_PROFIT'
   | 'STOP_LOSS'
+  | 'TRAILING_STOP'
   | 'SETTLED_WIN'
   | 'SETTLED_LOSS'
   | 'VOID_REFUND';
@@ -2106,14 +2507,82 @@ interface PersistedPaperPortfolio {
 }
 
 const PAPER_RULES = {
-  max_open_positions: 100,
-  max_deployed_pct: 95,
-  max_risk_per_trade_pct: 12,
-  min_ask_edge_cents: 3.5,
-  min_expected_roi_pct: 7.0,
-  max_spread_cents: 7,
-  price_range_cents: [15, 88] as [number, number],
+  // Too many open bets split a small bankroll and leave no cash. Cap them.
+  max_open_positions: 20,
+  // Keep a cash reserve so new good bets can still be placed.
+  max_deployed_pct: 90,
+  max_risk_per_trade_pct: 10,
+  min_ask_edge_cents: 10.0,
+  min_expected_roi_pct: 25.0,
+  // Require meaningful expectancy after fees; skip marginal bets.
+  min_net_ev_cents: 5.0,
+  min_profitable_roi_pct: 12.0,
+  max_spread_cents: 4,
+  // Longshot range (20-29¢) and very high prices lost money. Trade only the
+  // middle range where history shows a positive win rate and profit.
+  price_range_cents: [30, 60] as [number, number],
+  // The model is unreliable below 40% and bets in the 30-39% band lost money.
+  min_model_fair_prob: 40.0,
+  // Momentum entries: a live surge or a fast price move can pay without a
+  // model edge, as long as the projected exit clears the fee.
+  momentum_min_price_move_cents: 3,
+  momentum_min_gain_cents: 1.5,
+  momentum_min_net_gain_cents: 1,
+  momentum_max_spread_cents: 6,
+  momentum_max_risk_per_trade_pct: 8,
+  // Any profitable bet can re-enter a closed event after this wait.
+  reentry_cooldown_ms: 2 * 60 * 1000,
+  // A winning position can pass its target only while the match is live and
+  // the model value is this fresh. Older models fall back to a normal exit.
+  model_fresh_ms: 2 * 60 * 1000,
+  // Held winners close when the bid falls this far below its peak.
+  trailing_stop_cents: 6,
 };
+
+// The deploy cap is a cost-basis limit: cash plus the cost already committed to
+// open positions. Mark-to-market P&L still drives equity and the cash reserve,
+// but it must not shrink the cap below money already spent.
+function paperBookEquityCents(cashCents: number, openCostCents: number): number {
+  return cashCents + openCostCents;
+}
+
+function paperDeployCapCents(cashCents: number, openCostCents: number): number {
+  return Math.floor(
+    (paperBookEquityCents(cashCents, openCostCents) * PAPER_RULES.max_deployed_pct) / 100
+  );
+}
+
+// Shared entry gate for every path that can create a paper position.
+// Keep this in sync with the history-backed rules in PAPER_RULES.
+function paperEntryFilterIssues(input: {
+  entryPriceCents: number;
+  fairProb: number;
+  edgeCents: number;
+  isBigEdge: boolean;
+  isMarginal: boolean;
+  isSurgeOverride: boolean;
+  tourGroup: string;
+}): string[] {
+  const reasons: string[] = [];
+  if (!input.isBigEdge && !input.isSurgeOverride && !input.isMarginal) {
+    reasons.push('no-edge-path');
+  }
+  if (
+    input.entryPriceCents < PAPER_RULES.price_range_cents[0] ||
+    input.entryPriceCents > PAPER_RULES.price_range_cents[1]
+  ) {
+    reasons.push(
+      `entry-price-${input.entryPriceCents}-outside-${PAPER_RULES.price_range_cents[0]}-${PAPER_RULES.price_range_cents[1]}`
+    );
+  }
+  if (input.edgeCents > 25) reasons.push('edge-above-25');
+  if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
+    reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
+  }
+  if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
+  if (input.tourGroup !== 'ITF' && input.edgeCents < 14) reasons.push('non-itf-edge-below-14');
+  return reasons;
+}
 
 function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
   if (contracts <= 0 || priceCents <= 0 || priceCents >= 100) return 0;
@@ -2265,11 +2734,60 @@ function loadPaperPortfolio(): PersistedPaperPortfolio {
         Array.isArray(parsed.open_positions) &&
         Array.isArray(parsed.closed_positions)
       ) {
-        if (!Array.isArray(parsed.trade_history) || parsed.trade_history.length === 0) {
-          parsed.trade_history = reconstructTradeHistory(
-            parsed.open_positions,
-            parsed.closed_positions
+        // Merge the complete reconstructed ledger with the saved one so no fill is ever lost.
+        const reconstructed = reconstructTradeHistory(
+          parsed.open_positions,
+          parsed.closed_positions
+        );
+        const savedTrades = Array.isArray(parsed.trade_history) ? parsed.trade_history : [];
+        const seenTrades = new Set(savedTrades.map((t) => `${t.position_id}:${t.action}`));
+        parsed.trade_history = [
+          ...savedTrades,
+          ...reconstructed.filter((t) => !seenTrades.has(`${t.position_id}:${t.action}`)),
+        ].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+        if (!Array.isArray(parsed.equity_curve)) parsed.equity_curve = [];
+        // Repair a clock collision where an entry was stamped with the same
+        // millisecond as the exits processed just before it. The entry happened
+        // after those exits, so move it 1ms later and keep the trade log in sync.
+        const closedTimes = new Set(
+          parsed.closed_positions.map((p) => p.closed_at).filter((t): t is string => !!t)
+        );
+        for (const pos of [...parsed.open_positions, ...parsed.closed_positions]) {
+          if (pos.opened_at && closedTimes.has(pos.opened_at)) {
+            const bumped = new Date(Date.parse(pos.opened_at) + 1).toISOString();
+            pos.opened_at = bumped;
+            if (Array.isArray(parsed.trade_history)) {
+              for (const trade of parsed.trade_history) {
+                if (trade.position_id === pos.id && trade.action === 'BUY') trade.ts = bumped;
+              }
+            }
+          }
+        }
+        // Repair exit labels so the trade log records the reason that the
+        // stored exit price, target and stop actually show.
+        for (const pos of parsed.closed_positions) {
+          const exitTrade = parsed.trade_history.find(
+            (t) => t.position_id === pos.id && t.action !== 'BUY'
           );
+          const note = (exitTrade?.note || '').toLowerCase();
+          let action: PaperTradeAction | null = null;
+          if (pos.status === 'settled_win') action = 'SETTLED_WIN';
+          else if (pos.status === 'settled_loss') action = 'SETTLED_LOSS';
+          else if (pos.status === 'void_refund') action = 'VOID_REFUND';
+          else if (pos.exit_price_cents != null) {
+            if (note.includes('trailing')) action = 'TRAILING_STOP';
+            else if (pos.exit_price_cents >= pos.target_exit_cents) action = 'TAKE_PROFIT';
+            else if (pos.exit_price_cents <= pos.stop_loss_cents) action = 'STOP_LOSS';
+            else if (note.includes('take-profit')) action = 'TAKE_PROFIT';
+            else if (note.includes('stop-loss')) action = 'STOP_LOSS';
+            else if (pos.status === 'exited_sl') action = 'STOP_LOSS';
+            else action = 'TAKE_PROFIT';
+          }
+          if (!action) continue;
+          if (exitTrade) exitTrade.action = action;
+          if (action === 'TRAILING_STOP') pos.status = 'exited_trail';
+          else if (action === 'TAKE_PROFIT') pos.status = 'exited_tp';
+          else if (action === 'STOP_LOSS') pos.status = 'exited_sl';
         }
         return parsed;
       }
@@ -2287,9 +2805,124 @@ function loadPaperPortfolio(): PersistedPaperPortfolio {
   return initial;
 }
 
+const paperArchiveCounts = { archived_positions: 0, archived_snapshots: 0 };
+const archivedPositionIds = new Set<string>();
+
+function initPaperArchiveCounts() {
+  try {
+    if (!fs.existsSync(PAPER_ARCHIVE_PATH)) return;
+    for (const line of fs.readFileSync(PAPER_ARCHIVE_PATH, 'utf8').split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const rec = JSON.parse(line) as { kind?: string; payload?: { id?: string } };
+        if (rec.kind === 'position') {
+          paperArchiveCounts.archived_positions += 1;
+          if (rec.payload?.id) archivedPositionIds.add(rec.payload.id);
+        } else if (rec.kind === 'portfolio_snapshot') {
+          paperArchiveCounts.archived_snapshots += 1;
+        }
+      } catch {
+        // Skip a damaged archive line and keep reading
+      }
+    }
+  } catch {
+    // Archive is optional; ignore read errors
+  }
+}
+
+function appendPaperArchive(
+  kind: 'position' | 'portfolio_snapshot' | 'position_correction',
+  payload: unknown
+): void {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.appendFileSync(
+      PAPER_ARCHIVE_PATH,
+      JSON.stringify({ kind, archived_at: new Date().toISOString(), payload }) + '\n',
+      'utf8'
+    );
+    if (kind === 'position') {
+      paperArchiveCounts.archived_positions += 1;
+      const id = (payload as { id?: string } | null)?.id;
+      if (id) archivedPositionIds.add(id);
+    } else if (kind === 'portfolio_snapshot') {
+      paperArchiveCounts.archived_snapshots += 1;
+    }
+  } catch (err) {
+    console.error('Failed to append paper archive:', err);
+  }
+}
+
+function appendLedgerArchive(records: unknown[]): void {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.appendFileSync(
+      LEDGER_ARCHIVE_PATH,
+      records.map((r) => JSON.stringify({ archived_at: new Date().toISOString(), record: r })).join('\n') +
+        '\n',
+      'utf8'
+    );
+  } catch (err) {
+    console.error('Failed to append prediction archive:', err);
+  }
+}
+
+initPaperArchiveCounts();
+
 let paperPortfolio: PersistedPaperPortfolio = loadPaperPortfolio();
+
+// Backfill so closed history that predates the archive file (or a missing line) is kept.
+for (const pos of [...paperPortfolio.closed_positions].reverse()) {
+  if (!archivedPositionIds.has(pos.id)) appendPaperArchive('position', pos);
+}
+
 let lastPaperDiskSaveMs = 0;
 let paperTickRunning = false;
+const paperSettlementCheckedAt = new Map<string, number>();
+
+let settlementBackfillRunning = false;
+
+// Repair older settled rows: replace discovery time with Kalshi's official settlement time.
+async function backfillSettlementTimes(): Promise<void> {
+  if (settlementBackfillRunning) return;
+  settlementBackfillRunning = true;
+  try {
+    const targets = paperPortfolio.closed_positions.filter(
+      (p) =>
+        (p.status === 'settled_win' ||
+          p.status === 'settled_loss' ||
+          p.status === 'void_refund') &&
+        p.settlement_time_source !== 'kalshi'
+    );
+    let changed = false;
+    for (const pos of targets) {
+      try {
+        const detail = await fetchKalshiJson<{ market: RawKalshiMarket }>(
+          `/markets/${pos.market_ticker}`
+        );
+        const norm = normalizeMarket(detail.market, pos.series_ticker);
+        const settledMs = norm.settlement_ts ? Date.parse(norm.settlement_ts) : NaN;
+        if (!Number.isFinite(settledMs)) continue;
+        const iso = new Date(Math.max(settledMs, Date.parse(pos.opened_at))).toISOString();
+        if (pos.closed_at !== iso) {
+          pos.closed_at = iso;
+          changed = true;
+        }
+        pos.settlement_time_source = 'kalshi';
+        for (const trade of paperPortfolio.trade_history) {
+          if (trade.position_id === pos.id && trade.action !== 'BUY') trade.ts = iso;
+        }
+        appendPaperArchive('position_correction', pos);
+      } catch {
+        // Keep the discovery time when Kalshi gives no settlement timestamp.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    if (changed) savePaperPortfolio(true);
+  } finally {
+    settlementBackfillRunning = false;
+  }
+}
 
 function savePaperPortfolio(force = false) {
   const now = Date.now();
@@ -2312,6 +2945,25 @@ function computePositionMarkValueCents(pos: PaperPosition): number {
   return pos.total_cost_cents;
 }
 
+function markPaperPositions(events: Array<ReturnType<typeof normalizeEvent>>): void {
+  const latest = new Map<string, ReturnType<typeof normalizeMarket>>();
+  for (const ev of events) {
+    for (const m of ev.markets) latest.set(m.ticker, m);
+  }
+  const now = new Date().toISOString();
+  for (const pos of paperPortfolio.open_positions) {
+    const m = latest.get(pos.market_ticker);
+    if (!m || m.status === 'settled' || m.status === 'finalized') continue;
+    pos.current_bid_cents = m.yes_bid;
+    pos.current_ask_cents = m.yes_ask;
+    if (m.yes_bid !== null && m.yes_bid > 0) {
+      const exitFee = calcKalshiTakerFeeCents(pos.contracts, m.yes_bid);
+      pos.unrealized_pnl_cents = pos.contracts * m.yes_bid - exitFee - pos.total_cost_cents;
+    }
+    pos.updated_at = now;
+  }
+}
+
 function buildPaperPortfolioResponse() {
   const openMarketValue = paperPortfolio.open_positions.reduce(
     (sum, p) => sum + computePositionMarkValueCents(p),
@@ -2323,6 +2975,9 @@ function buildPaperPortfolioResponse() {
   );
   const unrealizedPnl = openMarketValue - openCostBasis;
   const totalEquity = paperPortfolio.cash_cents + openMarketValue;
+  const bookEquity = paperBookEquityCents(paperPortfolio.cash_cents, openCostBasis);
+  const maxDeploy = paperDeployCapCents(paperPortfolio.cash_cents, openCostBasis);
+  const deployRoom = maxDeploy - openCostBasis;
   const netPnl = totalEquity - paperPortfolio.starting_bankroll_cents;
   const roiPct =
     paperPortfolio.starting_bankroll_cents > 0
@@ -2382,7 +3037,11 @@ function buildPaperPortfolioResponse() {
     execution_mode: 'resting_limit_maker' as const,
     starting_bankroll_cents: paperPortfolio.starting_bankroll_cents,
     cash_cents: paperPortfolio.cash_cents,
+    open_cost_cents: openCostBasis,
     open_market_value_cents: openMarketValue,
+    book_equity_cents: bookEquity,
+    max_deploy_cents: maxDeploy,
+    deploy_room_cents: deployRoom,
     total_equity_cents: totalEquity,
     realized_pnl_cents: paperPortfolio.realized_pnl_cents,
     unrealized_pnl_cents: unrealizedPnl,
@@ -2402,8 +3061,13 @@ function buildPaperPortfolioResponse() {
       active_opportunities: [],
     },
     open_positions: paperPortfolio.open_positions,
-    closed_positions: paperPortfolio.closed_positions.slice(0, 120),
-    trade_history: (paperPortfolio.trade_history || []).slice(0, 250),
+    closed_positions: paperPortfolio.closed_positions,
+    trade_history: paperPortfolio.trade_history || [],
+    archive_stats: {
+      archived_positions: paperArchiveCounts.archived_positions,
+      archived_snapshots: paperArchiveCounts.archived_snapshots,
+      archive_file: 'data/paper_archive.jsonl',
+    },
     stats: {
       total_trades: paperPortfolio.open_positions.length + paperPortfolio.closed_positions.length,
       open_count: paperPortfolio.open_positions.length,
@@ -2420,6 +3084,66 @@ function buildPaperPortfolioResponse() {
     last_tick_at: paperPortfolio.last_tick_at,
     last_action_summary: paperPortfolio.last_action_summary,
   };
+}
+
+function paperMatchIsLive(ev: ReturnType<typeof normalizeEvent>): boolean {
+  const ap = ev.auto_prediction;
+  if (!ap) return false;
+  return Boolean(
+    ap.match_state === 'in' ||
+      ap.live_score ||
+      ap.in_play_progression === 'In-Play Dynamic'
+  );
+}
+
+function paperModelIsFresh(ap: AutoEventPrediction): boolean {
+  const ts = Date.parse(ap.updated_at);
+  return Number.isFinite(ts) && Date.now() - ts <= PAPER_RULES.model_fresh_ms;
+}
+
+// A position can pass its profit target but still have room to run. Hold it
+// only while the match is live, the model value is fresh, and the bid itself
+// is at or above the target. A last-price print alone must not cancel the
+// resting target order: that gave back 28¢ on one lost winner. The trailing
+// stop and the stop loss still close it if the win never lands.
+function paperHoldReason(
+  pos: PaperPosition,
+  ev: ReturnType<typeof normalizeEvent>,
+  m: ReturnType<typeof normalizeMarket>
+): string | null {
+  const bid = m.yes_bid ?? 0;
+  if (bid <= 0) return null;
+  if (!paperMatchIsLive(ev)) return null;
+  const ap = ev.auto_prediction;
+  if (ap && paperModelIsFresh(ap)) {
+    const matchesA =
+      namesMatch(pos.player_name, ap.player_a_name) ||
+      pos.player_name === ap.player_a_name;
+    const liveFair = matchesA ? ap.player_a_prob : ap.player_b_prob;
+    if (Number.isFinite(liveFair)) {
+      // The model still sees value above the current bid. Do not exit early.
+      if (liveFair - bid >= 2) {
+        return `model fair ${liveFair}% vs ${bid}\u00a2 bid`;
+      }
+      // A win that is near certain can ride to 100\u00a2. The stop-loss is
+      // still checked below, in case the model is wrong.
+      if (liveFair >= 95) {
+        return `win looks inevitable (fair ${liveFair}%), ride to 100\u00a2`;
+      }
+    }
+    const surge = ap.surge_alert;
+    if (
+      surge &&
+      namesMatch(surge.player_name, pos.player_name) &&
+      surge.is_surging &&
+      (surge.urgency === 'Imminent' || surge.urgency === 'Accelerating')
+    ) {
+      return `${surge.urgency} surge still running`;
+    }
+  }
+  const priceMove = m.price_delta ?? 0;
+  if (priceMove >= 2) return `price still rising (+${priceMove}\u00a2)`;
+  return null;
 }
 
 async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalizeEvent>>) {
@@ -2468,7 +3192,90 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           const tpExitPrice = Math.max(m.yes_bid, pos.target_exit_cents);
           const tpFeeSaved = calcKalshiTakerFeeCents(pos.contracts, tpExitPrice);
           const tpMakerProceeds = pos.contracts * tpExitPrice;
-          if (tpHit && tpMakerProceeds > pos.total_cost_cents) {
+          // No profit cap: keep the position open when the model still sees
+          // more upside or the win is nearly certain.
+          const peakBid = Math.max(m.yes_bid, pos.peak_bid_cents ?? 0);
+          if (pos.peak_bid_cents !== peakBid) {
+            pos.peak_bid_cents = peakBid;
+            mutated = true;
+          }
+          const holdReason = paperHoldReason(pos, liveEntry.event, m);
+          const trailStopLevel = Math.max(1, peakBid - PAPER_RULES.trailing_stop_cents);
+          // Hold past the target only when the bid has paid the target. When
+          // only last_price reached it, the resting target order would have
+          // filled, so take that fill instead of holding for more.
+          const targetPaidByBid = m.yes_bid >= pos.target_exit_cents;
+
+          // Trailing stop: a winner held past its target still closes when the
+          // bid falls back from its peak. This protects a win that never lands.
+          if (
+            pos.hold_reason &&
+            m.yes_bid <= trailStopLevel &&
+            m.yes_bid >= 2 &&
+            (liveSpread === null || liveSpread <= 12)
+          ) {
+            const trailNet = Math.max(0, netLiquidation);
+            pos.status = 'exited_trail';
+            pos.exit_price_cents = m.yes_bid;
+            pos.exit_fee_cents = exitFee;
+            pos.realized_pnl_cents = trailNet - pos.total_cost_cents;
+            pos.closed_at = nowIso;
+            paperPortfolio.cash_cents += trailNet;
+            paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+            paperPortfolio.total_fees_cents += exitFee;
+            paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
+            const trailTrade: PaperTradeExecution = {
+              id: `trade_${pos.id}_exit_${Date.now()}`,
+              position_id: pos.id,
+              ts: nowIso,
+              action: 'TRAILING_STOP',
+              side: 'yes',
+              contracts: pos.contracts,
+              price_cents: m.yes_bid,
+              fee_cents: exitFee,
+              net_cash_impact_cents: trailNet,
+              player_name: pos.player_name,
+              opponent_name: pos.opponent_name,
+              tour_group: pos.tour_group,
+              market_ticker: pos.market_ticker,
+              event_ticker: pos.event_ticker,
+              series_ticker: pos.series_ticker,
+              realized_pnl_cents: pos.realized_pnl_cents,
+              roi_pct:
+                pos.total_cost_cents > 0
+                  ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                  : null,
+              note: `Trailing stop exit @ ${m.yes_bid}\u00a2 (peak ${peakBid}\u00a2, ${PAPER_RULES.trailing_stop_cents}\u00a2 give-back)`,
+            };
+            paperPortfolio.trade_history.unshift(trailTrade);
+            actions.push(
+              `TRAIL EXIT ${pos.player_name} ${pos.contracts}x @ ${m.yes_bid}\u00a2 (peak ${peakBid}\u00a2, ${pos.realized_pnl_cents >= 0 ? '+' : ''}$${(pos.realized_pnl_cents / 100).toFixed(2)})`
+            );
+            mutated = true;
+            continue;
+          }
+
+          const canHoldPastTarget =
+            tpHit &&
+            tpMakerProceeds > pos.total_cost_cents &&
+            !!holdReason &&
+            targetPaidByBid;
+          if (canHoldPastTarget) {
+            // Hold past the target. Record why, and keep the trailing stop
+            // under the peak bid so the position still closes on a pullback.
+            if (pos.hold_reason !== holdReason) {
+              pos.hold_reason = holdReason;
+              mutated = true;
+            }
+            if (pos.trailing_stop_cents !== trailStopLevel) {
+              pos.trailing_stop_cents = trailStopLevel;
+              mutated = true;
+            }
+          }
+          if (tpHit && tpMakerProceeds > pos.total_cost_cents && !canHoldPastTarget) {
+            pos.hold_reason = null;
+            pos.trailing_stop_cents = null;
             pos.status = 'exited_tp';
             pos.exit_price_cents = tpExitPrice;
             pos.exit_fee_cents = 0;
@@ -2477,6 +3284,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             paperPortfolio.cash_cents += tpMakerProceeds;
             paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
             paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
             const exitTrade: PaperTradeExecution = {
               id: `trade_${pos.id}_exit_${Date.now()}`,
               position_id: pos.id,
@@ -2527,6 +3335,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
             paperPortfolio.total_fees_cents += exitFee;
             paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
             const exitTrade: PaperTradeExecution = {
               id: `trade_${pos.id}_exit_${Date.now()}`,
               position_id: pos.id,
@@ -2561,7 +3370,66 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
 
         remainingOpen.push(pos);
       } else {
-        // Absent from open board or settled: check exact Kalshi settlement status
+        // Absent from the open board. If the last recorded bid already hit the
+        // position's own stop or target, close it now instead of waiting forever.
+        const storedBid = pos.current_bid_cents ?? 0;
+        const storedTp = storedBid > 0 && storedBid >= pos.target_exit_cents;
+        const storedSl = storedBid > 0 && storedBid <= pos.stop_loss_cents;
+        if (storedTp || storedSl) {
+          const exitFee = calcKalshiTakerFeeCents(pos.contracts, storedBid);
+          const netLiquidation = pos.contracts * storedBid - exitFee;
+          pos.status = storedTp ? 'exited_tp' : 'exited_sl';
+          pos.exit_price_cents = storedBid;
+          pos.exit_fee_cents = exitFee;
+          pos.realized_pnl_cents = netLiquidation - pos.total_cost_cents;
+          pos.unrealized_pnl_cents = pos.realized_pnl_cents;
+          pos.closed_at = nowIso;
+          paperPortfolio.cash_cents += netLiquidation;
+          paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+          paperPortfolio.total_fees_cents += exitFee;
+          paperPortfolio.closed_positions.unshift(pos);
+          appendPaperArchive('position', pos);
+          const exitTrade: PaperTradeExecution = {
+            id: `trade_${pos.id}_exit_${Date.now()}`,
+            position_id: pos.id,
+            ts: nowIso,
+            action: storedTp ? 'TAKE_PROFIT' : 'STOP_LOSS',
+            side: 'yes',
+            contracts: pos.contracts,
+            price_cents: storedBid,
+            fee_cents: exitFee,
+            net_cash_impact_cents: Math.max(0, netLiquidation),
+            player_name: pos.player_name,
+            opponent_name: pos.opponent_name,
+            tour_group: pos.tour_group,
+            market_ticker: pos.market_ticker,
+            event_ticker: pos.event_ticker,
+            series_ticker: pos.series_ticker,
+            realized_pnl_cents: pos.realized_pnl_cents,
+            roi_pct:
+              pos.total_cost_cents > 0
+                ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                : null,
+            note: storedTp
+              ? `Take-Profit exit @ ${storedBid}¢ (market absent from open board)`
+              : `Stop-Loss exit @ ${storedBid}¢ (market absent from open board)`,
+          };
+          paperPortfolio.trade_history.unshift(exitTrade);
+          actions.push(
+            `${storedTp ? 'TP' : 'SL'} ${pos.player_name} ${pos.contracts}x @ ${storedBid}¢`
+          );
+          mutated = true;
+          continue;
+        }
+
+        // Otherwise check exact Kalshi settlement status.
+        // Poll quickly while it is live, but back off to an API check every 15s.
+        const lastSettlementCheck = paperSettlementCheckedAt.get(pos.market_ticker) || 0;
+        if (Date.now() - lastSettlementCheck < 15000) {
+          remainingOpen.push(pos);
+          continue;
+        }
+        paperSettlementCheckedAt.set(pos.market_ticker, Date.now());
         try {
           const detail = await fetchKalshiJson<{ market: RawKalshiMarket }>(
             `/markets/${pos.market_ticker}`
@@ -2578,7 +3446,67 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             norm.result === 'no' ||
             norm.result === 'void';
 
+          // If the market left the open board but is not settled, still apply
+          // the position's own take-profit / stop-loss rules to its last price.
+          if (!isFinal && norm.yes_bid !== null && norm.yes_bid > 0) {
+            const exitFee = calcKalshiTakerFeeCents(pos.contracts, norm.yes_bid);
+            const netLiquidation = pos.contracts * norm.yes_bid - exitFee;
+            pos.unrealized_pnl_cents = netLiquidation - pos.total_cost_cents;
+            const tpHit = norm.yes_bid >= pos.target_exit_cents;
+            const stopHit = norm.yes_bid <= pos.stop_loss_cents;
+            if (tpHit || stopHit) {
+              pos.status = tpHit ? 'exited_tp' : 'exited_sl';
+              pos.exit_price_cents = norm.yes_bid;
+              pos.exit_fee_cents = exitFee;
+              pos.realized_pnl_cents = netLiquidation - pos.total_cost_cents;
+              pos.closed_at = nowIso;
+              paperPortfolio.cash_cents += netLiquidation;
+              paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+              paperPortfolio.total_fees_cents += exitFee;
+              paperPortfolio.closed_positions.unshift(pos);
+              appendPaperArchive('position', pos);
+              const exitTrade: PaperTradeExecution = {
+                id: `trade_${pos.id}_exit_${Date.now()}`,
+                position_id: pos.id,
+                ts: nowIso,
+                action: tpHit ? 'TAKE_PROFIT' : 'STOP_LOSS',
+                side: 'yes',
+                contracts: pos.contracts,
+                price_cents: norm.yes_bid,
+                fee_cents: exitFee,
+                net_cash_impact_cents: Math.max(0, netLiquidation),
+                player_name: pos.player_name,
+                opponent_name: pos.opponent_name,
+                tour_group: pos.tour_group,
+                market_ticker: pos.market_ticker,
+                event_ticker: pos.event_ticker,
+                series_ticker: pos.series_ticker,
+                realized_pnl_cents: pos.realized_pnl_cents,
+                roi_pct:
+                  pos.total_cost_cents > 0
+                    ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                    : null,
+                note: tpHit
+                  ? `Take-Profit exit @ ${norm.yes_bid}¢ after market left the open board`
+                  : `Stop-Loss exit @ ${norm.yes_bid}¢ after market left the open board`,
+              };
+              paperPortfolio.trade_history.unshift(exitTrade);
+              actions.push(
+                `${tpHit ? 'TP' : 'SL'} ${pos.player_name} ${pos.contracts}x @ ${norm.yes_bid}¢`
+              );
+              mutated = true;
+              continue;
+            }
+          }
+
           if (isFinal) {
+            // Use Kalshi's official settlement timestamp, not the time we noticed it.
+            const settlementMs = norm.settlement_ts ? Date.parse(norm.settlement_ts) : NaN;
+            const settlementIso = new Date(
+              Number.isFinite(settlementMs)
+                ? Math.max(settlementMs, Date.parse(pos.opened_at))
+                : Date.now()
+            ).toISOString();
             if (norm.result === 'yes') {
               const payout = pos.contracts * 100;
               pos.status = 'settled_win';
@@ -2586,14 +3514,16 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               pos.exit_fee_cents = 0;
               pos.realized_pnl_cents = payout - pos.total_cost_cents;
               pos.unrealized_pnl_cents = 0;
-              pos.closed_at = nowIso;
+              pos.closed_at = settlementIso;
+              pos.settlement_time_source = 'kalshi';
               paperPortfolio.cash_cents += payout;
               paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
               paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
               const exitTradeWin: PaperTradeExecution = {
                 id: `trade_${pos.id}_exit_${Date.now()}`,
                 position_id: pos.id,
-                ts: nowIso,
+                ts: settlementIso,
                 action: 'SETTLED_WIN',
                 side: 'yes',
                 contracts: pos.contracts,
@@ -2625,13 +3555,15 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               pos.exit_fee_cents = 0;
               pos.realized_pnl_cents = -pos.total_cost_cents;
               pos.unrealized_pnl_cents = 0;
-              pos.closed_at = nowIso;
+              pos.closed_at = settlementIso;
+              pos.settlement_time_source = 'kalshi';
               paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
               paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
               const exitTradeLoss: PaperTradeExecution = {
                 id: `trade_${pos.id}_exit_${Date.now()}`,
                 position_id: pos.id,
-                ts: nowIso,
+                ts: settlementIso,
                 action: 'SETTLED_LOSS',
                 side: 'yes',
                 contracts: pos.contracts,
@@ -2661,17 +3593,19 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               pos.exit_fee_cents = 0;
               pos.realized_pnl_cents = 0;
               pos.unrealized_pnl_cents = 0;
-              pos.closed_at = nowIso;
+              pos.closed_at = settlementIso;
+              pos.settlement_time_source = 'kalshi';
               paperPortfolio.cash_cents += pos.total_cost_cents;
               paperPortfolio.total_fees_cents = Math.max(
                 0,
                 paperPortfolio.total_fees_cents - pos.entry_fee_cents
               );
               paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
               const exitTradeVoid: PaperTradeExecution = {
                 id: `trade_${pos.id}_exit_${Date.now()}`,
                 position_id: pos.id,
-                ts: nowIso,
+                ts: settlementIso,
                 action: 'VOID_REFUND',
                 side: 'yes',
                 contracts: pos.contracts,
@@ -2711,6 +3645,17 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
         ...paperPortfolio.open_positions.map((p) => p.event_ticker),
         ...paperPortfolio.closed_positions.map((p) => p.event_ticker),
       ]);
+      // A hot surge may re-enter an event after its earlier position closed.
+      const openEventTickers = new Set(paperPortfolio.open_positions.map((p) => p.event_ticker));
+      const lastClosedByEvent = new Map<string, number>();
+      for (const pos of paperPortfolio.closed_positions) {
+        const ts = Date.parse(pos.closed_at || pos.updated_at);
+        if (!Number.isFinite(ts)) continue;
+        lastClosedByEvent.set(
+          pos.event_ticker,
+          Math.max(ts, lastClosedByEvent.get(pos.event_ticker) ?? 0)
+        );
+      }
 
       interface CandidateTrade {
         event: ReturnType<typeof normalizeEvent>;
@@ -2727,6 +3672,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
         entryFee1: number;
         score: number;
         rationale: string;
+        isMomentum: boolean;
+        momentumGain: number;
+        surgeHot: boolean;
       }
 
       const candidates: CandidateTrade[] = [];
@@ -2734,7 +3682,8 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
       for (const ev of openEvents) {
         if (ev.tour_group === 'Grand Slam & Futures') continue;
         if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
-        if (alreadyTradedEvents.has(ev.event_ticker)) continue;
+        if (openEventTickers.has(ev.event_ticker)) continue;
+        const lastClosedMs = lastClosedByEvent.get(ev.event_ticker) ?? null;
 
         const ap = ev.auto_prediction;
         const isLiveMatch = Boolean(
@@ -2746,7 +3695,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           ev.total_volume_24h,
           ev.markets.reduce((sum, m) => sum + m.volume, 0)
         );
-        if (eventVolume < (isLiveMatch ? 100 : 150)) continue;
+        if (eventVolume < (isLiveMatch ? 200 : 500)) continue;
 
         const statA = ap.player_a_stats;
         const statB = ap.player_b_stats;
@@ -2769,15 +3718,16 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           const ask = m.yes_ask;
           const bid = m.yes_bid;
           if (ask === null || bid === null || bid <= 0) continue;
+          // The maker fill is at the bid, so apply the price band to the bid.
           if (
-            ask < PAPER_RULES.price_range_cents[0] ||
-            ask > PAPER_RULES.price_range_cents[1]
+            bid < PAPER_RULES.price_range_cents[0] ||
+            bid > PAPER_RULES.price_range_cents[1]
           ) {
             continue;
           }
           const spread = ask - bid;
           if (spread > PAPER_RULES.max_spread_cents) continue;
-          if (m.yes_ask_size < 2 && m.yes_bid_size < 2) continue;
+          if (m.yes_ask_size < 3 || m.yes_bid_size < 2) continue;
 
           const mName = cleanPlayerName(m.yes_sub_title || m.title);
           const oppName = cleanPlayerName(oppM.yes_sub_title || oppM.title);
@@ -2785,15 +3735,78 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             namesMatch(mName, ap.player_a_name) || mName === ap.player_a_name;
           const fairProb = matchesA ? ap.player_a_prob : ap.player_b_prob;
           const kalshiMid = matchesA ? ap.player_a_kalshi : ap.player_b_kalshi;
+          if (isLiveMatch && (kalshiMid >= 85 || kalshiMid <= 15)) continue;
 
           const askEdge = Math.round((fairProb - ask) * 10) / 10;
-          if (askEdge < PAPER_RULES.min_ask_edge_cents) continue;
-
           const entryFee1 = calcKalshiTakerFeeCents(1, ask);
+
+          // Momentum path: ride a live surge or a fast price move when the
+          // projected exit still pays more than the ask and the fee.
+          const surgeForThisSide =
+            ap.surge_alert && namesMatch(ap.surge_alert.player_name, mName)
+              ? ap.surge_alert
+              : null;
+          const surgeHot = Boolean(
+            surgeForThisSide?.is_surging &&
+              (surgeForThisSide.urgency === 'Imminent' ||
+                surgeForThisSide.urgency === 'Accelerating')
+          );
+          const priceMove = m.price_delta ?? 0;
+          const fastMove =
+            priceMove >= PAPER_RULES.momentum_min_price_move_cents;
+          const surgeTarget = surgeHot ? surgeForThisSide?.projected_target_prob ?? null : null;
+          // Project the gain from what the market already did. No extra
+          // discount factor: the surge target or the measured move is used.
+          const momentumGain =
+            Math.round(
+              (surgeTarget !== null
+                ? surgeTarget - ask
+                : fastMove
+                  ? priceMove
+                  : 0) * 10
+            ) / 10;
+          const isMomentum =
+            (surgeHot || fastMove) &&
+            spread <= PAPER_RULES.momentum_max_spread_cents &&
+            momentumGain >= PAPER_RULES.momentum_min_gain_cents &&
+            momentumGain - entryFee1 >= PAPER_RULES.momentum_min_net_gain_cents;
+
           const netEv1 = fairProb - ask - entryFee1;
           const expectedRoiPct =
             Math.round((netEv1 / (ask + entryFee1)) * 1000) / 10;
-          if (expectedRoiPct < PAPER_RULES.min_expected_roi_pct) continue;
+          // Any positive expectancy that clears the fee is a valid bet.
+          const profitableSmallEdge =
+            netEv1 >= PAPER_RULES.min_net_ev_cents &&
+            expectedRoiPct >= PAPER_RULES.min_profitable_roi_pct;
+          const bigEdge =
+            askEdge >= PAPER_RULES.min_ask_edge_cents &&
+            expectedRoiPct >= PAPER_RULES.min_expected_roi_pct;
+          // Only take bets where the model shows a clear edge over Kalshi.
+          // Momentum and marginal edges produced a poor win/loss ratio.
+          // Exception: an accelerating surge with positive expectancy can be bet.
+          const surgeOverride =
+            isMomentum &&
+            surgeHot &&
+            profitableSmallEdge &&
+            askEdge >= 2;
+          const plannedEntryPrice = bid;
+          const filterIssues = paperEntryFilterIssues({
+            entryPriceCents: plannedEntryPrice,
+            fairProb,
+            edgeCents: askEdge,
+            isBigEdge: bigEdge,
+            isMarginal: profitableSmallEdge,
+            isSurgeOverride: surgeOverride,
+            tourGroup: ev.tour_group,
+          });
+          if (filterIssues.length > 0) continue;
+
+          // The cooldown applies to every bet, not only momentum bets.
+          if (lastClosedMs !== null) {
+            const cooledDown =
+              Date.now() - lastClosedMs >= PAPER_RULES.reentry_cooldown_ms;
+            if (!cooledDown) continue;
+          }
 
           const surgeBonus =
             ap.surge_alert &&
@@ -2804,12 +3817,18 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               : 0;
           const liquidityBonus = Math.min(3, Math.log10(Math.max(100, eventVolume)) - 2);
           const spreadBonus = (PAPER_RULES.max_spread_cents - spread) * 0.6;
-          const score = askEdge + surgeBonus + liquidityBonus + spreadBonus;
+          const score =
+            askEdge + (isMomentum ? 2 : 0) + surgeBonus + liquidityBonus + spreadBonus;
 
           const rationaleParts = [
             `Fair ${fairProb}% vs ${ask}¢ Ask (+${askEdge}¢ net edge, ${expectedRoiPct}% EV)`,
             `${spread}¢ spread · ${m.yes_ask_size} ask depth`,
           ];
+          if (isMomentum) {
+            rationaleParts.unshift(
+              `Momentum entry: ${surgeHot ? `${surgeForThisSide?.urgency} surge` : `+${priceMove}¢ price move`} toward +${momentumGain}¢ (net +${Math.round((momentumGain - entryFee1) * 10) / 10}¢ after fee)`
+            );
+          }
           if (ap.top_angle) rationaleParts.push(ap.top_angle);
 
           candidates.push({
@@ -2827,6 +3846,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             entryFee1,
             score,
             rationale: rationaleParts.join(' · '),
+            isMomentum,
+            momentumGain,
+            surgeHot,
           });
         }
       }
@@ -2879,6 +3901,16 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               status: 'detected',
             };
 
+            // The same entry gate applies to this path. No bypass.
+            const arbFilterIssues = paperEntryFilterIssues({
+              entryPriceCents: ask,
+              fairProb: modelProb,
+              edgeCents: discrepancyCents,
+              isBigEdge: discrepancyCents >= PAPER_RULES.min_ask_edge_cents,
+              isMarginal: true,
+              isSurgeOverride: false,
+              tourGroup,
+            });
             // If we have budget and space, auto-execute the arbitrage discrepancy as a guaranteed value grab
             const currentOpenCost = paperPortfolio.open_positions.reduce(
               (sum, p) => sum + p.total_cost_cents,
@@ -2889,9 +3921,13 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               0
             );
             const currentEquity = paperPortfolio.cash_cents + currentOpenMtm;
-            const arbMaxDeploy = Math.floor((currentEquity * PAPER_RULES.max_deployed_pct) / 100);
+            const arbMaxDeploy = paperDeployCapCents(
+              paperPortfolio.cash_cents,
+              currentOpenCost
+            );
             const arbMaxSingle = Math.floor((currentEquity * PAPER_RULES.max_risk_per_trade_pct) / 100);
             if (
+              arbFilterIssues.length === 0 &&
               paperPortfolio.bot_enabled &&
               paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions &&
               !alreadyTradedEvents.has(eventTicker) &&
@@ -2909,6 +3945,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                 oppItem.status = 'executed';
                 const targetExit = Math.min(96, entryPrice + Math.round(discrepancyCents * 0.75));
                 const stopLoss = Math.max(2, Math.round(entryPrice * 0.45));
+                const entryIso = new Date(Date.now() + 1).toISOString();
 
                 const arbPos: PaperPosition = {
                   id: `paper_arb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
@@ -2941,8 +3978,8 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                   exit_fee_cents: 0,
                   realized_pnl_cents: null,
                   status: 'open',
-                  opened_at: nowIso,
-                  updated_at: nowIso,
+                  opened_at: entryIso,
+                  updated_at: entryIso,
                   closed_at: null,
                 };
 
@@ -2953,7 +3990,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                 const arbTrade: PaperTradeExecution = {
                   id: `trade_${arbPos.id}_entry`,
                   position_id: arbPos.id,
-                  ts: nowIso,
+                  ts: entryIso,
                   action: 'BUY',
                   side: 'yes',
                   contracts,
@@ -3001,7 +4038,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
 
       for (const c of candidates) {
         if (paperPortfolio.open_positions.length >= PAPER_RULES.max_open_positions) break;
-        if (alreadyTradedEvents.has(c.event.event_ticker)) continue;
+        if (paperPortfolio.open_positions.some((p) => p.event_ticker === c.event.event_ticker)) {
+          continue;
+        }
 
         const openCost = paperPortfolio.open_positions.reduce(
           (sum, p) => sum + p.total_cost_cents,
@@ -3012,19 +4051,24 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           0
         );
         const equityCents = paperPortfolio.cash_cents + openMtm;
+        const bookEquityCents = paperBookEquityCents(paperPortfolio.cash_cents, openCost);
         const maxTotalDeploy = Math.floor(
-          (equityCents * PAPER_RULES.max_deployed_pct) / 100
+          (bookEquityCents * PAPER_RULES.max_deployed_pct) / 100
         );
         const deployRoom = maxTotalDeploy - openCost;
-        const maxSingleTradeBudget = Math.floor(
-          (equityCents * PAPER_RULES.max_risk_per_trade_pct) / 100
-        );
+        const riskPct =
+          c.isMomentum && c.surgeHot
+            ? PAPER_RULES.max_risk_per_trade_pct
+            : c.isMomentum
+              ? PAPER_RULES.momentum_max_risk_per_trade_pct
+              : PAPER_RULES.max_risk_per_trade_pct;
+        const maxSingleTradeBudget = Math.floor((equityCents * riskPct) / 100);
 
         const p = Math.max(0.05, Math.min(0.95, c.fairProb / 100));
         const b = (100 - c.ask) / c.ask;
         const fullKelly = Math.max(0, (p * (b + 1) - 1) / b);
         const halfKellyFraction = Math.min(
-          PAPER_RULES.max_risk_per_trade_pct / 100,
+          riskPct / 100,
           Math.max(0.05, fullKelly * 0.5)
         );
         const targetBudget = Math.min(
@@ -3036,7 +4080,14 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
 
         if (targetBudget < Math.max(1, c.bid)) continue;
 
-        const maxContractsCap = paperPortfolio.cash_cents > 600 ? 2 : 1;
+        const surgeBoost = c.surgeHot ? 1.5 : 1;
+        const maxContractsCap = c.surgeHot
+          ? paperPortfolio.cash_cents > 600
+            ? 3
+            : 2
+          : paperPortfolio.cash_cents > 600
+            ? 2
+            : 1;
         let contracts = Math.min(
           maxContractsCap,
           Math.max(1, Math.floor(c.market.yes_bid_size || c.market.yes_ask_size || 1)),
@@ -3054,13 +4105,13 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             totalCost <= paperPortfolio.cash_cents &&
             openCost + totalCost <= maxTotalDeploy
           ) {
-            const targetExit = Math.min(
-              95,
-              Math.max(entryPrice + 6, Math.round(c.fairProb - 1))
-            );
+            const targetExit = c.isMomentum
+              ? Math.min(95, Math.max(entryPrice + 4, Math.round(c.ask + c.momentumGain)))
+              : Math.min(95, Math.max(entryPrice + 6, Math.round(c.fairProb - 1)));
             const stopLoss = Math.max(2, Math.round(entryPrice * 0.5));
             const estExitFeeNow = 0; // maker exit fee is also 0
             const initUnrealized = contracts * c.bid - estExitFeeNow - totalCost;
+            const entryIso = new Date(Date.now() + 1).toISOString();
 
             const newPos: PaperPosition = {
               id: `paper_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -3093,8 +4144,8 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               exit_fee_cents: 0,
               realized_pnl_cents: null,
               status: 'open',
-              opened_at: nowIso,
-              updated_at: nowIso,
+              opened_at: entryIso,
+              updated_at: entryIso,
               closed_at: null,
             };
 
@@ -3105,7 +4156,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             const buyTrade: PaperTradeExecution = {
               id: `trade_${newPos.id}_entry`,
               position_id: newPos.id,
-              ts: nowIso,
+              ts: entryIso,
               action: 'BUY',
               side: 'yes',
               contracts,
@@ -3166,9 +4217,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
         unrealized_cents: finalUnrealized,
         realized_pnl_cents: paperPortfolio.realized_pnl_cents,
       });
-      if (paperPortfolio.equity_curve.length > 140) {
-        paperPortfolio.equity_curve = paperPortfolio.equity_curve.slice(-140);
-      }
+      // Keep the full equity history; never trim it.
     }
 
     paperPortfolio.last_tick_at = nowIso;
@@ -3198,48 +4247,60 @@ function applyOnlineLearningStep(record: TrackedPredictionRecord, actualAWon: bo
   record.graded_at = new Date().toISOString();
 
   // Strictly bounded SGD on log-loss with L2 shrinkage toward calibrated priors
-  const lr = 0.14;
-  const reg = 0.025;
+  const lr = 0.18;
+  const reg = 0.018;
   const err = y - predP;
-  const f = record.features;
+  const kP = Math.max(0.02, Math.min(0.98, (record.kalshi_prob_a || 50) / 100));
+  const repairedLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
+  const f: FeatureVector6 = [
+    record.features?.[0] ?? 0,
+    record.features?.[1] ?? 0,
+    record.features?.[2] ?? 0,
+    record.features?.[3] ?? 0,
+    -Math.tanh((record.kalshi_prob_a - 50) / 35) * 0.5,
+    repairedLogit,
+  ];
 
   ledger.weights.elo_signal = clampWeight(
     ledger.weights.elo_signal + lr * err * f[0] - reg * (ledger.weights.elo_signal - INITIAL_WEIGHTS.elo_signal),
-    0.1,
-    1.8
+    0.05,
+    0.8
   );
   ledger.weights.rank_signal = clampWeight(
     ledger.weights.rank_signal + lr * err * f[1] - reg * (ledger.weights.rank_signal - INITIAL_WEIGHTS.rank_signal),
-    0.1,
-    1.8
+    0.05,
+    0.8
   );
   ledger.weights.form_signal = clampWeight(
     ledger.weights.form_signal + lr * err * f[2] - reg * (ledger.weights.form_signal - INITIAL_WEIGHTS.form_signal),
-    0.1,
-    1.6
+    0.05,
+    1.0
   );
   ledger.weights.physical_signal = clampWeight(
     ledger.weights.physical_signal +
       lr * err * f[3] -
       reg * (ledger.weights.physical_signal - INITIAL_WEIGHTS.physical_signal),
-    0.0,
-    0.9
+    -0.1,
+    0.5
   );
   ledger.weights.variance_reversion = clampWeight(
     ledger.weights.variance_reversion +
       lr * err * f[4] -
       reg * (ledger.weights.variance_reversion - INITIAL_WEIGHTS.variance_reversion),
-    0.0,
-    0.22
+    -0.25,
+    0.25
   );
   ledger.weights.market_logit = clampWeight(
     ledger.weights.market_logit +
       lr * err * f[5] -
       reg * (ledger.weights.market_logit - INITIAL_WEIGHTS.market_logit),
-    0.75,
-    1.45
+    0.9,
+    1.75
   );
 
+  if (ledger.learning_updates % 10 === 9) {
+    ledger.weights.temperature = calibrateTemperature(ledger.weights, ledger.records);
+  }
   ledger.learning_updates += 1;
 
   const graded = ledger.records.filter((r) => r.status === 'right' || r.status === 'wrong');
@@ -3256,8 +4317,8 @@ function applyOnlineLearningStep(record: TrackedPredictionRecord, actualAWon: bo
       model_accuracy: Math.round((modelRight / graded.length) * 1000) / 10,
       kalshi_accuracy: Math.round((kalshiRight / graded.length) * 1000) / 10,
     });
-    if (ledger.accuracy_trend.length > 60) {
-      ledger.accuracy_trend = ledger.accuracy_trend.slice(-60);
+    if (ledger.accuracy_trend.length > 1000) {
+      ledger.accuracy_trend = ledger.accuracy_trend.slice(-1000);
     }
   }
 }
@@ -3631,12 +4692,34 @@ function computeDynamicInPlayProb(params: {
   const liveWeight = isFinished ? 0.85 : isLiveEspn || marketMoved ? 0.68 : 0.25;
   let z = priorLogit * (1 - liveWeight) + kalshiLogit * liveWeight;
 
-  // Apply live ESPN set-score lead adjustment if match is in progress
+  // Apply live ESPN set-score lead adjustment if match is in progress.
+  // Also use the per-set games (for example "6-4 3-2") so the current set
+  // lead and total games won are real model inputs, not only sets won.
   if (scoreMatch && scoreMatch.state === 'in') {
     const p1IsA = namesMatch(scoreMatch.player1, pAName);
     const setsA = p1IsA ? scoreMatch.setsWon1 : scoreMatch.setsWon2;
     const setsB = p1IsA ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
     z += (setsA - setsB) * 0.45;
+
+    const pairs = scoreMatch.score.match(/(\d+)\s*-\s*(\d+)/g) || [];
+    let gamesA = 0;
+    let gamesB = 0;
+    let currentSetLead = 0;
+    pairs.forEach((pair, index) => {
+      const parts = pair.split('-');
+      const g1 = Number(parts[0]);
+      const g2 = Number(parts[1]);
+      if (!Number.isFinite(g1) || !Number.isFinite(g2)) return;
+      const a = p1IsA ? g1 : g2;
+      const b = p1IsA ? g2 : g1;
+      gamesA += a;
+      gamesB += b;
+      if (index === pairs.length - 1) currentSetLead = a - b;
+    });
+    if (gamesA + gamesB > 0) {
+      z += Math.max(-0.45, Math.min(0.45, (gamesA - gamesB) * 0.045));
+      z += Math.max(-0.3, Math.min(0.3, currentSetLead * 0.09));
+    }
   }
 
   // Microstructure buy flow / book pressure tilt
@@ -3916,12 +4999,12 @@ function buildVerifiedSources(params: {
   const espnTour = tourGroup === 'WTA' ? 'wta' : 'atp';
   add(
     `ESPN ${espnTour.toUpperCase()} Live Scoreboard & Match Scores`,
-    `${ESPN_SITE_URL}/apis/site/v2/sports/tennis/${espnTour}/scoreboard`,
+    `${ESPN_WEB_URL}/apis/site/v2/sports/tennis/${espnTour}/scoreboard`,
     'Live Scores'
   );
   add(
     `ESPN ${espnTour.toUpperCase()} Official Rankings`,
-    `${ESPN_SITE_URL}/apis/site/v2/sports/tennis/${espnTour}/rankings`,
+    `${ESPN_WEB_URL}/apis/site/v2/sports/tennis/${espnTour}/rankings`,
     'Rankings'
   );
 
@@ -4219,9 +5302,6 @@ async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsP
     const cached = getCached<TennisAnalyticsPayload>(cacheKey);
     if (cached) return cached;
   }
-
-  const pending = inFlight.get(cacheKey);
-  if (pending) return pending as Promise<TennisAnalyticsPayload>;
 
   const work = (async () => {
     try {
@@ -4732,11 +5812,9 @@ async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsP
 
       return setCached(cacheKey, payload, 10 * 60 * 1000);
     } finally {
-      inFlight.delete(cacheKey);
     }
   })();
 
-  inFlight.set(cacheKey, work);
   return work;
 }
 
@@ -4929,7 +6007,13 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         volume24h: ev.total_volume_24h,
       });
 
-      const probA = dynamicProbA;
+      // ESPN per-match live stats are an explicit model input: aces, double
+      // faults and break points move the fair probability inside a ±4pt cap.
+      const espnLiveStats = await getEspnMatchStats(pAName, pBName, ev.tour_group);
+      const probA = Math.max(
+        1,
+        Math.min(99, Math.round((dynamicProbA + (espnLiveStats?.adjustment ?? 0)) * 10) / 10)
+      );
       const probB = Math.round((100 - probA) * 10) / 10;
       const predictedWinner = probA >= 50 ? pAName : pBName;
       const predictedTicker = probA >= 50 ? liveA.ticker : liveB.ticker;
@@ -4952,6 +6036,35 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
 
       existing.player_a_stats = snapA;
       existing.player_b_stats = snapB;
+
+      // Keep the learning record in step with the improved pre-match model.
+      // This runs only before the match starts, so no live market data leaks
+      // into the graded prediction. It refreshes the record with the same
+      // real form inputs that the board uses.
+      if (existing.status === 'pending' && (!scoreMatch || scoreMatch.state === 'pre')) {
+        const basePrior = predictFromFeatures(existing.features, ledger.weights);
+        const formAdjustment = computePreMatchFormAdjustment({
+          bioA,
+          bioB,
+          histA,
+          histB,
+          h2hA,
+          h2hB,
+          surface: detectMatchSurface(ev.title, ev.series_ticker, ev.tour_group).surface,
+        });
+        const refreshedProbA =
+          Math.round(Math.max(1, Math.min(99, basePrior + formAdjustment)) * 10) / 10;
+        if (
+          Math.abs(refreshedProbA - existing.predicted_prob_a) >= 0.1 ||
+          existing.pre_match_form_adjustment === undefined
+        ) {
+          existing.predicted_prob_a = refreshedProbA;
+          existing.predicted_winner = refreshedProbA >= 50 ? pAName : pBName;
+          existing.edge_cents = Math.round((refreshedProbA - liveKA) * 10) / 10;
+          existing.pre_match_form_adjustment = formAdjustment;
+          saveLedger();
+        }
+      }
 
       const suggestedOdds = computeSuggestedOddsTarget({
         pAName,
@@ -5007,6 +6120,7 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         in_play_progression: progression,
         live_score: scoreMatch?.score || null,
         match_state: scoreMatch?.state || null,
+        espn_live_stats: espnLiveStats,
         suggested_odds: suggestedOdds,
         surge_alert: surgeAlert,
       };
@@ -5079,6 +6193,19 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
     });
 
     const preProbA = predictFromFeatures(features, ledger.weights);
+    const preMatchFormAdjustment = computePreMatchFormAdjustment({
+      bioA,
+      bioB,
+      histA,
+      histB,
+      h2hA,
+      h2hB,
+      surface: detectMatchSurface(ev.title, ev.series_ticker, ev.tour_group).surface,
+    });
+    const preProbAAdjusted =
+      Math.round(
+        Math.max(1, Math.min(99, preProbA + preMatchFormAdjustment)) * 10
+      ) / 10;
     const scoreMatch =
       scoreboard.find(
         (m) =>
@@ -5087,14 +6214,19 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
       ) || null;
 
     const { dynamicProbA, progression } = computeDynamicInPlayProb({
-      preMatchPriorA: preProbA,
+      preMatchPriorA: preProbAAdjusted,
       liveKalshiA: pAImplied,
       scoreMatch,
       pAName,
       volume24h: ev.total_volume_24h,
     });
 
-    const predProbA = dynamicProbA;
+    // Same ESPN per-match stat input for the auto model before a position is opened.
+    const espnLiveStats = await getEspnMatchStats(pAName, pBName, ev.tour_group);
+    const predProbA = Math.max(
+      1,
+      Math.min(99, Math.round((dynamicProbA + (espnLiveStats?.adjustment ?? 0)) * 10) / 10)
+    );
     const predProbB = Math.round((100 - predProbA) * 10) / 10;
     const predictedWinner = predProbA >= 50 ? pAName : pBName;
     const predictedTicker = predProbA >= 50 ? mA.ticker : mB.ticker;
@@ -5176,6 +6308,7 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
       in_play_progression: progression,
       live_score: scoreMatch?.score || null,
       match_state: scoreMatch?.state || null,
+      espn_live_stats: espnLiveStats,
       suggested_odds: suggestedOdds,
       surge_alert: surgeAlert,
     };
@@ -5192,13 +6325,14 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         player_a_ticker: mA.ticker,
         player_b_name: pBName,
         player_b_ticker: mB.ticker,
-        predicted_winner: preProbA >= 50 ? pAName : pBName,
-        predicted_prob_a: preProbA,
+        predicted_winner: predProbA >= 50 ? pAName : pBName,
+        predicted_prob_a: predProbA,
         kalshi_prob_a: pAImplied,
-        edge_cents: Math.round((preProbA - pAImplied) * 10) / 10,
+        edge_cents: Math.round((predProbA - pAImplied) * 10) / 10,
         top_angle: topAngle,
         player_a_stats: snapA,
         player_b_stats: snapB,
+        pre_match_form_adjustment: preMatchFormAdjustment,
         features,
         status: 'pending',
         actual_winner: null,
@@ -5219,9 +6353,12 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
     }
   }
 
-  if (ledger.records.length > 300) {
-    const gradedKeep = ledger.records.filter((r) => r.status !== 'pending').slice(-180);
-    const pendingKeep = ledger.records.filter((r) => r.status === 'pending').slice(0, 120);
+  if (ledger.records.length > 1200) {
+    const gradedKeep = ledger.records.filter((r) => r.status !== 'pending').slice(-1000);
+    const pendingKeep = ledger.records.filter((r) => r.status === 'pending').slice(0, 200);
+    const kept = new Set([...pendingKeep, ...gradedKeep].map((r) => r.event_ticker));
+    const removed = ledger.records.filter((r) => !kept.has(r.event_ticker));
+    if (removed.length > 0) appendLedgerArchive(removed);
     ledger.records = [...pendingKeep, ...gradedKeep];
     saveLedger();
   }
@@ -5233,9 +6370,6 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
     const cachedPayload = getCached<unknown>(cacheKey);
     if (cachedPayload) return cachedPayload;
   }
-
-  const existingPromise = inFlight.get(cacheKey);
-  if (existingPromise) return existingPromise;
 
   const work = (async () => {
     try {
@@ -5308,13 +6442,18 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         },
       };
 
+      // A transient empty scrape must not replace a good board for every client.
+      if (status === 'open' && dedupedEvents.length === 0) {
+        const previous = getCached<{ events?: unknown[] }>(cacheKey);
+        if (previous && Array.isArray(previous.events) && previous.events.length > 0) {
+          return previous;
+        }
+      }
       return setCached(cacheKey, payload, status === 'open' ? 8500 : 45000);
     } finally {
-      inFlight.delete(cacheKey);
     }
   })();
 
-  inFlight.set(cacheKey, work);
   return work;
 }
 
@@ -5592,8 +6731,87 @@ async function startServer() {
     }
   });
 
+  app.get('/api/kalshi/tennis/espn-scoreboard', async (_req, res) => {
+    try {
+      const matches = await getEspnScoreboardMatches();
+      return res.json({
+        fetched_at: new Date().toISOString(),
+        count: matches.length,
+        live: matches.filter((m) => m.state === 'in').length,
+        matches: matches.slice(0, 60),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load ESPN scoreboard';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  app.get('/api/kalshi/tennis/espn-match-stats', async (req, res) => {
+    try {
+      const pA = cleanPlayerName(String(req.query.player_a || ''));
+      const pB = cleanPlayerName(String(req.query.player_b || ''));
+      const tour = String(req.query.tour_group || 'ATP') as TourGroup;
+      if (!pA || !pB) {
+        return res.status(400).json({ error: 'player_a and player_b are required' });
+      }
+      const stats = await getEspnMatchStats(pA, pB, tour);
+      const coreMatches =
+        tour === 'ATP' || tour === 'WTA'
+          ? await getEspnCoreMatches(tour === 'WTA' ? 'wta' : 'atp')
+          : [];
+      const listed = coreMatches.some(
+        (m) =>
+          (namesMatch(m.competitors[0].name, pA) && namesMatch(m.competitors[1].name, pB)) ||
+          (namesMatch(m.competitors[0].name, pB) && namesMatch(m.competitors[1].name, pA))
+      );
+      return res.json({
+        fetched_at: new Date().toISOString(),
+        player_a: pA,
+        player_b: pB,
+        tour_group: tour,
+        listed,
+        competitions: coreMatches.length,
+        stats,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load ESPN match stats';
+      return res.status(502).json({ error: message });
+    }
+  });
+
   app.get('/api/kalshi/tennis/paper', (_req, res) => {
+    const cachedBoard = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
+    if (cachedBoard) markPaperPositions(cachedBoard);
     res.json(buildPaperPortfolioResponse());
+  });
+
+  app.get('/api/kalshi/tennis/paper/archive', (_req, res) => {
+    try {
+      if (!fs.existsSync(PAPER_ARCHIVE_PATH)) {
+        return res.json({ fetched_at: new Date().toISOString(), positions: [], snapshots: 0 });
+      }
+      const positions: unknown[] = [];
+      let snapshots = 0;
+      for (const line of fs.readFileSync(PAPER_ARCHIVE_PATH, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const rec = JSON.parse(line) as { kind?: string; payload?: unknown };
+          if (rec.kind === 'position') positions.push(rec.payload);
+          else if (rec.kind === 'portfolio_snapshot') snapshots += 1;
+        } catch {
+          // Skip a damaged archive line
+        }
+      }
+      return res.json({
+        fetched_at: new Date().toISOString(),
+        total: positions.length,
+        snapshots,
+        positions: positions.reverse(),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to read paper archive';
+      return res.status(500).json({ error: message });
+    }
   });
 
   app.post('/api/kalshi/tennis/paper/tick', async (_req, res) => {
@@ -5607,6 +6825,176 @@ async function startServer() {
       return res.json(buildPaperPortfolioResponse());
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to execute paper trading tick';
+      return res.status(502).json({ error: message });
+    }
+  });
+
+  // Dry-run scan: applies the real entry rules to current market data and
+  // returns accepted and rejected candidates with explicit reasons.
+  app.get('/api/kalshi/tennis/paper/scan', async (_req, res) => {
+    try {
+      let events = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
+      if (!events) {
+        await getBoardPayload('open', true);
+        events = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open') || [];
+      }
+
+      const openPositions = paperPortfolio.open_positions;
+      const openCost = openPositions.reduce((sum, p) => sum + p.total_cost_cents, 0);
+      const openMtm = openPositions.reduce(
+        (sum, p) => sum + computePositionMarkValueCents(p),
+        0
+      );
+      const equity = paperPortfolio.cash_cents + openMtm;
+      const bookEquity = paperBookEquityCents(paperPortfolio.cash_cents, openCost);
+      const maxDeploy = paperDeployCapCents(paperPortfolio.cash_cents, openCost);
+      const deployRoom = maxDeploy - openCost;
+      const openEventTickers = new Set(openPositions.map((p) => p.event_ticker));
+      const lastClosedByEvent = new Map<string, number>();
+      for (const pos of paperPortfolio.closed_positions) {
+        const ts = Date.parse(pos.closed_at || pos.updated_at);
+        if (!Number.isFinite(ts)) continue;
+        lastClosedByEvent.set(
+          pos.event_ticker,
+          Math.max(ts, lastClosedByEvent.get(pos.event_ticker) ?? 0)
+        );
+      }
+
+      const accepted: Array<Record<string, unknown>> = [];
+      const rulePassing: Array<Record<string, unknown>> = [];
+      const rejected: Array<Record<string, unknown>> = [];
+      const rejectCounts: Record<string, number> = {};
+
+      for (const ev of events) {
+        if (ev.tour_group === 'Grand Slam & Futures') continue;
+        if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
+        const ap = ev.auto_prediction;
+        const isLiveMatch = Boolean(
+          ap.match_state === 'in' ||
+            ap.live_score ||
+            ap.in_play_progression === 'In-Play Dynamic'
+        );
+        const eventVolume = Math.max(
+          ev.total_volume_24h,
+          ev.markets.reduce((sum, m) => sum + m.volume, 0)
+        );
+
+        for (let i = 0; i < 2; i++) {
+          const m = ev.markets[i];
+          const oppM = ev.markets[1 - i];
+          const ask = m.yes_ask;
+          const bid = m.yes_bid;
+          if (ask === null || bid === null || bid <= 0) continue;
+
+          const playerName = cleanPlayerName(m.yes_sub_title || m.title);
+          const opponentName = cleanPlayerName(oppM.yes_sub_title || oppM.title);
+          const matchesA =
+            namesMatch(playerName, ap.player_a_name) || playerName === ap.player_a_name;
+          const fairProb = matchesA ? ap.player_a_prob : ap.player_b_prob;
+          const kalshiMid = matchesA ? ap.player_a_kalshi : ap.player_b_kalshi;
+          const spread = ask - bid;
+          const askEdge = Math.round((fairProb - ask) * 10) / 10;
+          const entryFee1 = calcKalshiTakerFeeCents(1, ask);
+          const netEv1 = fairProb - ask - entryFee1;
+          const expectedRoiPct =
+            Math.round((netEv1 / (ask + entryFee1)) * 1000) / 10;
+          const bigEdge =
+            askEdge >= PAPER_RULES.min_ask_edge_cents &&
+            expectedRoiPct >= PAPER_RULES.min_expected_roi_pct;
+          const profitableSmallEdge =
+            netEv1 >= PAPER_RULES.min_net_ev_cents &&
+            expectedRoiPct >= PAPER_RULES.min_profitable_roi_pct;
+          const surgeHot = Boolean(
+            ap.surge_alert?.is_surging &&
+              namesMatch(ap.surge_alert.player_name, playerName) &&
+              (ap.surge_alert.urgency === 'Imminent' ||
+                ap.surge_alert.urgency === 'Accelerating')
+          );
+          const fastMove = (m.price_delta ?? 0) >= PAPER_RULES.momentum_min_price_move_cents;
+          const isMomentum =
+            (surgeHot || fastMove) && spread <= PAPER_RULES.momentum_max_spread_cents;
+          const surgeOverride =
+            isMomentum && surgeHot && profitableSmallEdge && askEdge >= 2;
+
+          const entryReasons = paperEntryFilterIssues({
+            entryPriceCents: bid,
+            fairProb,
+            edgeCents: askEdge,
+            isBigEdge: bigEdge,
+            isMarginal: profitableSmallEdge,
+            isSurgeOverride: surgeOverride,
+            tourGroup: ev.tour_group,
+          });
+
+          const blockers: string[] = [];
+          if (openEventTickers.has(ev.event_ticker)) blockers.push('event-already-open');
+          if (openPositions.length >= PAPER_RULES.max_open_positions) blockers.push('position-cap');
+          if (deployRoom <= ask) blockers.push('cash-reserve');
+          if (eventVolume < (isLiveMatch ? 200 : 500)) blockers.push('low-volume');
+          if (spread > PAPER_RULES.max_spread_cents) blockers.push(`spread-${spread}-above-${PAPER_RULES.max_spread_cents}`);
+          if (m.yes_ask_size < 3 || m.yes_bid_size < 2) blockers.push('thin-book');
+          const lastClosedMs = lastClosedByEvent.get(ev.event_ticker) ?? null;
+          if (
+            lastClosedMs !== null &&
+            Date.now() - lastClosedMs < PAPER_RULES.reentry_cooldown_ms
+          ) {
+            blockers.push('reentry-cooldown');
+          }
+
+          const record = {
+            event_ticker: ev.event_ticker,
+            market_ticker: m.ticker,
+            player_name: playerName,
+            opponent_name: opponentName,
+            tour_group: ev.tour_group,
+            ask,
+            bid,
+            entry_price: bid,
+            fair_prob: fairProb,
+            kalshi_mid: kalshiMid,
+            edge_cents: askEdge,
+            expected_roi_pct: expectedRoiPct,
+            spread,
+            volume: eventVolume,
+            entry_reasons: entryReasons,
+            blockers,
+          };
+
+          if (entryReasons.length === 0) rulePassing.push(record);
+          if (entryReasons.length === 0 && blockers.length === 0) {
+            accepted.push(record);
+          } else {
+            rejected.push(record);
+            for (const reason of [...entryReasons, ...blockers]) {
+              rejectCounts[reason] = (rejectCounts[reason] ?? 0) + 1;
+            }
+          }
+        }
+      }
+
+      return res.json({
+        generated_at: new Date().toISOString(),
+        rules: PAPER_RULES,
+        portfolio: {
+          open_positions: openPositions.length,
+                      cash_cents: paperPortfolio.cash_cents,
+            open_cost_cents: openCost,
+            equity_cents: equity,
+            book_equity_cents: bookEquity,
+            max_deploy_cents: maxDeploy,
+            deploy_room_cents: deployRoom,
+          bot_enabled: paperPortfolio.bot_enabled,
+        },
+        accepted_count: accepted.length,
+        rule_passing_count: rulePassing.length,
+        rejected_count: rejected.length,
+        reject_counts: rejectCounts,
+        accepted: accepted.slice(0, 25),
+        rule_passing: rulePassing.slice(0, 25),
+        rejected: rejected.slice(0, 60),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to run paper scan';
       return res.status(502).json({ error: message });
     }
   });
@@ -5625,6 +7013,10 @@ async function startServer() {
   });
 
   app.post('/api/kalshi/tennis/paper/reset', (_req, res) => {
+    appendPaperArchive('portfolio_snapshot', {
+      reset_at: new Date().toISOString(),
+      portfolio: paperPortfolio,
+    });
     paperPortfolio = createInitialPaperPortfolio();
     savePaperPortfolio(true);
     return res.json(buildPaperPortfolioResponse());
@@ -6052,7 +7444,7 @@ async function startServer() {
         preMatchPriorA = predictFromFeatures(features, ledger.weights);
       }
 
-      const { dynamicProbA: independentProbA, progression } = computeDynamicInPlayProb({
+      const { dynamicProbA: baseProbA, progression } = computeDynamicInPlayProb({
         preMatchPriorA,
         liveKalshiA: pAImplied,
         baselineKalshiA: lockedRec
@@ -6067,6 +7459,25 @@ async function startServer() {
         volume24h: Number(pA.volume_24h || 0) + Number(pB.volume_24h || 0),
         fatigueDiff,
       });
+      const espnMatchStats = await getEspnMatchStats(pAName, pBName, tourGroup);
+      const preMatchFormAdjustment = computePreMatchFormAdjustment({
+        bioA,
+        bioB,
+        histA: pAHist,
+        histB: pBHist,
+        h2hA: h2hDetails.player_a_wins ?? 0,
+        h2hB: h2hDetails.player_b_wins ?? 0,
+        surface: matchSurface.surface,
+      });
+      const independentProbA = Math.max(
+        1,
+        Math.min(
+          99,
+          Math.round(
+            (baseProbA + (espnMatchStats?.adjustment ?? 0) + preMatchFormAdjustment) * 10
+          ) / 10
+        )
+      );
       const independentProbB = Math.round((100 - independentProbA) * 10) / 10;
 
       // Build 1-hour historical win probability trend from real Kalshi 1m candles + recorded 10s live observations
@@ -6165,6 +7576,11 @@ async function startServer() {
           ...(scoreMatch?.score
             ? [`ESPN Scoreboard (${scoreMatch.status}): ${scoreMatch.player1} vs ${scoreMatch.player2} — ${scoreMatch.score}`]
             : []),
+          ...(espnMatchStats?.summary
+            ? [
+                `ESPN live match stats: ${espnMatchStats.summary} (model adjust ${espnMatchStats.adjustment >= 0 ? '+' : ''}${espnMatchStats.adjustment} pts)`,
+              ]
+            : []),
         ],
         recent_news_headlines: [
           ...intelA.recent_news.slice(0, 2),
@@ -6180,6 +7596,8 @@ async function startServer() {
         in_play_progression: progression,
         live_score: scoreMatch?.score || null,
         match_state: scoreMatch?.state || null,
+        espn_match_stats: espnMatchStats,
+        pre_match_form_adjustment: preMatchFormAdjustment,
         h2h: h2hDetails,
         match_intel: matchIntel,
         variance_profile: {
@@ -6533,6 +7951,11 @@ async function startServer() {
       const rawInterval = typeof req.query.interval === 'string' ? req.query.interval : '60';
       const periodInterval = rawInterval === '1' || rawInterval === '1440' ? Number(rawInterval) : 60;
 
+      // A 1s UI refresh must not flood Kalshi: serve the same detail for 2 seconds.
+      const detailCacheKey = `market_detail_${ticker}_${seriesTicker}_${periodInterval}`;
+      const cachedDetail = getCached<unknown>(detailCacheKey);
+      if (cachedDetail) return res.json(cachedDetail);
+
       const marketRes = await fetchKalshiJson<{ market: RawKalshiMarket }>(`/markets/${ticker}`).catch(
         () => null
       );
@@ -6684,7 +8107,7 @@ async function startServer() {
         candlesticks
       );
 
-      return res.json({
+      const detailPayload = {
         fetched_at: new Date().toISOString(),
         market,
         orderbook: {
@@ -6704,7 +8127,8 @@ async function startServer() {
         live_stats,
         player_profile: playerProfile,
         player_history: playerHistory,
-      });
+      };
+      return res.json(setCached(detailCacheKey, detailPayload, 2000));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load market details';
       return res.status(502).json({ error: message });
@@ -6845,6 +8269,7 @@ async function startServer() {
     };
     setTimeout(runBackgroundTick, 1200);
     setInterval(runBackgroundTick, 10000);
+    void backfillSettlementTimes();
   });
 }
 

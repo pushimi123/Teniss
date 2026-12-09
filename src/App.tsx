@@ -322,13 +322,20 @@ export default function App() {
     computeMatchPrediction(selectedEvent, false, false, false);
   }, [selectedEvent, computeMatchPrediction]);
 
-  // Live 10-second refresh loop for board, predictions, ledger, and selected market
+  // Fast 1-second loop for the paper portfolio only. It never refetches the board or model ledger.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      fetchPaperPortfolio(true);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [fetchPaperPortfolio]);
+
+  // Market cadence loop for board, ledger, selected market and predictions.
   useEffect(() => {
     if (pollIntervalMs <= 0) return;
     const timer = window.setInterval(() => {
       fetchOpenBoard(true);
       fetchLedger();
-      fetchPaperPortfolio(true);
       if (selectedTicker) {
         fetchMarketDetail(selectedTicker, selectedSeriesTicker, candleInterval, true);
       }
@@ -351,7 +358,6 @@ export default function App() {
     inspectorTab,
     fetchOpenBoard,
     fetchLedger,
-    fetchPaperPortfolio,
     fetchMarketDetail,
     computeMatchPrediction,
   ]);
@@ -628,18 +634,21 @@ export default function App() {
             </h1>
             <p className="mt-1 text-sm text-slate-600">
               {navSection === 'paper'
-                ? 'Live Bid/Ask paper execution with Kalshi taker fees, Half-Kelly sizing, 10s Take-Profit / Stop-Loss monitoring, and official settlement verification.'
+                ? 'Live Bid/Ask paper execution with Kalshi taker fees, Half-Kelly sizing, 1s portfolio marks, Take-Profit / Stop-Loss monitoring, and official settlement verification.'
                 : navSection === 'history'
                   ? 'Live right/wrong prediction tracking, online SGD weight updates, historical probability calibration, and player win-loss records.'
-                  : 'Auto-computed multi-angle tennis predictions, live Kalshi odds, order book depth, and continuous 10-second model updates.'}
+                  : 'Auto-computed multi-angle tennis predictions, live Kalshi odds, order book depth, and continuous 1-second portfolio refresh.'}
             </p>
           </div>
 
           <div className="flex items-center gap-3 text-xs text-slate-600 font-mono tabular-nums shrink-0">
-            {pollIntervalMs > 0 && !boardError && (
+            {!boardError && (
               <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                <span>Auto-refresh {pollIntervalMs / 1000}s</span>
+                <span>
+                  Paper 1s
+                  {pollIntervalMs > 0 ? ` · Markets ${pollIntervalMs / 1000}s` : ' · Markets paused'}
+                </span>
               </span>
             )}
             <span className="text-slate-300" aria-hidden="true">
@@ -866,7 +875,7 @@ export default function App() {
               )}
             </button>
 
-            <span className="text-xs text-slate-500">Refresh cadence:</span>
+            <span className="text-xs text-slate-500">Markets refresh:</span>
             <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
               {[
                 { label: '5s', ms: 5000 },
@@ -933,7 +942,13 @@ export default function App() {
             }}
           />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(390px,1fr)] gap-6 items-start">
+          <div
+            className={
+              navSection === 'paper'
+                ? 'grid grid-cols-1 gap-6 items-start'
+                : 'grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(390px,1fr)] gap-6 items-start'
+            }
+          >
             <div className="min-w-0">
               {navSection === 'paper' ? (
                 <PaperTradingView
@@ -994,7 +1009,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="lg:sticky lg:top-6">
+            <div className={navSection === 'paper' ? 'hidden' : 'lg:sticky lg:top-6'}>
               <MarketInspector
                 detail={marketDetail}
                 selectedEvent={selectedEvent}

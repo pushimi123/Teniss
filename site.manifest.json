@@ -1,0 +1,7 @@
+{
+  "entrypoint": "entry.js",
+  "compatibilityDate": "2026-12-01",
+  "modules": [{ "name": "entry.js", "type": "esm", "path": "worker/dist/entry.js" }],
+  "assetsDirectory": "dist",
+  "spa": false
+}

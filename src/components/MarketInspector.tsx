@@ -1766,7 +1766,7 @@ export const MarketInspector: React.FC<MarketInspectorProps> = ({
                                 Serve, Return & Pressure Statistics
                               </span>
                               <span className="text-[11px] text-slate-500 block">
-                                Quantitative shotmaking & break point conversion metrics
+                                Model estimates. Not ESPN match data. These values do not change the probability.
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -1906,6 +1906,49 @@ export const MarketInspector: React.FC<MarketInspectorProps> = ({
                             </span>
                           )}
                         </div>
+
+                        {typeof matchingPrediction.pre_match_form_adjustment === 'number' &&
+                          matchingPrediction.pre_match_form_adjustment !== 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 bg-slate-50 border border-slate-100 rounded-md text-[11px] font-mono tabular-nums">
+                              <span className="text-slate-700">
+                                <span className="font-sans font-semibold text-slate-900">
+                                  Pre-match form input:
+                                </span>{' '}
+                                ESPN season W-L, Kalshi W-L, surface record and H2H
+                              </span>
+                              <span
+                                className={
+                                  matchingPrediction.pre_match_form_adjustment >= 0
+                                    ? 'text-emerald-700 font-semibold'
+                                    : 'text-red-700 font-semibold'
+                                }
+                              >
+                                Model adjust{' '}
+                                {matchingPrediction.pre_match_form_adjustment >= 0 ? '+' : ''}
+                                {matchingPrediction.pre_match_form_adjustment} pts
+                              </span>
+                            </div>
+                          )}
+
+                        {matchingPrediction.espn_match_stats?.summary && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 bg-slate-50 border border-slate-100 rounded-md text-[11px] font-mono tabular-nums">
+                            <span className="text-slate-700">
+                              <span className="font-sans font-semibold text-slate-900">ESPN live stats:</span>{' '}
+                              {matchingPrediction.espn_match_stats.summary}
+                            </span>
+                            <span
+                              className={
+                                matchingPrediction.espn_match_stats.adjustment >= 0
+                                  ? 'text-emerald-700 font-semibold'
+                                  : 'text-red-700 font-semibold'
+                              }
+                            >
+                              Model adjust{' '}
+                              {matchingPrediction.espn_match_stats.adjustment >= 0 ? '+' : ''}
+                              {matchingPrediction.espn_match_stats.adjustment} pts
+                            </span>
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {[

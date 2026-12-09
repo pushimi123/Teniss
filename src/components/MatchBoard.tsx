@@ -272,6 +272,16 @@ export const MatchBoard: React.FC<MatchBoardProps> = ({
                         </span>
                       </>
                     )}
+                    {ev.auto_prediction.espn_live_stats?.summary && (
+                      <>
+                        <span className="text-slate-300" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-600">
+                          ESPN {ev.auto_prediction.espn_live_stats.summary}
+                        </span>
+                      </>
+                    )}
                     <span className="text-slate-300" aria-hidden="true">
                       ·
                     </span>

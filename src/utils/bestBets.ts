@@ -65,8 +65,13 @@ export function computeBestBets(events: KalshiEvent[], maxCount = 6): BestBetSig
         ev.total_volume_24h >= 50 || ev.total_open_interest >= 100 || spread <= 15;
       if (!isLiquid) continue;
 
+      if (modelProb < 40) continue;
+      if (askPrice < 30 || askPrice > 60) continue;
+      // The actual entry is near the bid, so require the bid in the same band.
+      if (bidPrice < 30 || bidPrice > 60) continue;
       const edgeCents = Math.round((modelProb - askPrice) * 10) / 10;
-      if (edgeCents < 6) continue;
+      if (edgeCents < 8) continue;
+      if (edgeCents > 25) continue;
 
       const isWinnerPick = tennisNamesMatch(auto.predicted_winner, cleanLabel);
       const surgeMatch =
