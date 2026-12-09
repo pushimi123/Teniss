@@ -65,6 +65,24 @@ function seedText(name: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+// Deploy safety: never replace a longer paper-trading history with a shorter
+// one. A missing or damaged D1 row used to boot a fresh book, and the first
+// save then erased the record. Keep whichever file has more closed positions.
+function richerPaperPortfolio(persisted: string): { text: string; fromSeed: boolean } {
+  const seeded = seedText('paper_portfolio.json');
+  if (seeded === undefined) return { text: persisted, fromSeed: false };
+  try {
+    const kept = JSON.parse(persisted);
+    const fromSeed = JSON.parse(seeded);
+    const keptCount = Array.isArray(kept.closed_positions) ? kept.closed_positions.length : -1;
+    const seedCount = Array.isArray(fromSeed.closed_positions) ? fromSeed.closed_positions.length : -1;
+    if (seedCount > keptCount) return { text: seeded, fromSeed: true };
+    return { text: persisted, fromSeed: false };
+  } catch {
+    return { text: persisted, fromSeed: false };
+  }
+}
+
 async function boot(env: any): Promise<any> {
   const globalAny = globalThis as any;
   globalAny.process = {
@@ -91,7 +109,13 @@ async function boot(env: any): Promise<any> {
   for (const name of FILES) {
     const persisted = saved.get(name);
     if (persisted !== undefined) {
-      entries.push([DATA_PREFIX + name, persisted]);
+      if (name === 'paper_portfolio.json') {
+        const kept = richerPaperPortfolio(persisted);
+        entries.push([DATA_PREFIX + name, kept.text]);
+        if (kept.fromSeed) toSeed.push(DATA_PREFIX + name);
+      } else {
+        entries.push([DATA_PREFIX + name, persisted]);
+      }
       continue;
     }
     const initial = seedText(name);
