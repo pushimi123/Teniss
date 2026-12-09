@@ -818,6 +818,13 @@ export interface PaperPortfolioResponse {
     anytime_min_fair_prob?: number;
     anytime_min_bid_edge_cents?: number;
     anytime_max_price_cents?: number;
+    value_lane_enabled?: boolean;
+    anytime_enabled?: boolean;
+    anytime_live_win_enabled?: boolean;
+    anytime_max_spread_cents?: number;
+    anytime_min_ask_depth?: number;
+    anytime_min_momentum_gain_cents?: number;
+    anytime_trigger_valid_ms?: number;
   };
   entry_gates?: string[];
   entry_lanes?: Array<{

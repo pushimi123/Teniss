@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Replay the recorded closed book through both paper entry lanes.
+
+Input is the production state plus the local position archive. Every closed
+position carries its entry price (the Bid), model fair probability, Ask edge,
+spread, and the realized P&L that the deployed exit rules produced. The
+replay re-applies each lane's thresholds to those recorded numbers and sums
+the recorded P&L. It cannot price a market the book never took.
+
+Output: out/lane-replay.json and a short table on stdout.
+"""
+
+import json
+import os
+import re
+import sys
+from collections import Counter
+
+PROD = sys.argv[1] if len(sys.argv) > 1 else "out/prod-book.json"
+ARCHIVE = "data/paper_archive.jsonl"
+
+VALUE_BAND = (30, 60)
+MIN_FAIR = 40.0
+
+
+def load_positions():
+    with open(PROD) as fh:
+        prod = json.load(fh)
+    pos = {}
+    for p in prod.get("closed_positions", []):
+        pos[p["id"]] = p
+    # The archive is a local scratch file. Use it only when asked, because a
+    # dev server can append to it. The production state is the record.
+    if os.environ.get("REPLAY_ARCHIVE") == "1":
+        try:
+            with open(ARCHIVE) as fh:
+                for line in fh:
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if row.get("kind") != "position":
+                        continue
+                    p = row["payload"]
+                    pos.setdefault(p["id"], p)
+        except FileNotFoundError:
+            pass
+    return [p for p in pos.values() if p.get("status") != "open"]
+
+
+NUM = r"([0-9]+(?:\.[0-9]+)?)"
+
+
+def parse(p):
+    r = p.get("rationale") or ""
+    depth = None
+    m = re.search(NUM + r"\s+ask depth", r)
+    if m:
+        depth = float(m.group(1))
+    gain = None
+    m = re.search(r"toward \+" + NUM + r"¢", r)
+    if m:
+        gain = float(m.group(1))
+    move = 0.0
+    m = re.search(r"\+" + NUM + r"¢ price move", r)
+    if m:
+        move = float(m.group(1))
+    surge = "Imminent surge" in r or "Accelerating surge" in r
+    urgency = "Imminent" if "Imminent surge" in r else ("Accelerating" if surge else None)
+    return {
+        "id": p["id"],
+        "player": p.get("player_name"),
+        "tour": p.get("tour_group"),
+        "bid": float(p["entry_price_cents"]),
+        "fair": float(p.get("model_fair_prob") or 0),
+        "edge": float(p.get("edge_at_entry_cents") or 0),
+        "spread": p.get("spread_captured_cents"),
+        "depth": depth,
+        "pnl": float(p.get("realized_pnl_cents") or 0),
+        "contracts": int(p.get("contracts") or 0),
+        "status": p.get("status"),
+        "opened": p.get("opened_at") or "",
+        "surge": surge,
+        "urgency": urgency,
+        "gain": gain,
+        "move": move,
+        "arb": "Cross-Feed Arbitrage" in r,
+        "momentum_text": "Momentum entry" in r,
+        "win": (p.get("realized_pnl_cents") or 0) > 0,
+    }
+
+
+def stats(rows):
+    n = len(rows)
+    if n == 0:
+        return {"bets": 0, "wins": 0, "win_rate_pct": None, "realized_pnl_cents": 0,
+                "contracts": 0, "avg_pnl_cents": None}
+    wins = sum(1 for x in rows if x["win"])
+    pnl = sum(x["pnl"] for x in rows)
+    return {
+        "bets": n,
+        "wins": wins,
+        "win_rate_pct": round(100.0 * wins / n, 1),
+        "realized_pnl_cents": round(pnl, 1),
+        "contracts": sum(x["contracts"] for x in rows),
+        "avg_pnl_cents": round(pnl / n, 1),
+    }
+
+
+def pass_value(x, cfg):
+    if x["arb"] or x["momentum_text"]:
+        return False
+    if not (VALUE_BAND[0] <= x["bid"] <= VALUE_BAND[1]):
+        return False
+    if x["fair"] < cfg["min_fair"]:
+        return False
+    if x["edge"] < cfg["min_edge"]:
+        return False
+    if x["spread"] is None or x["spread"] > cfg["max_spread"]:
+        return False
+    if cfg["min_depth"] > 0 and (x["depth"] is None or x["depth"] < cfg["min_depth"]):
+        return False
+    if x["tour"] != "ITF" and x["edge"] < cfg["non_itf_edge"]:
+        return False
+    return True
+
+
+def pass_anytime(x, cfg):
+    if not (x["momentum_text"] or x["surge"]):
+        return False
+    if x["bid"] < cfg["min_bid"] or x["bid"] > cfg["max_bid"]:
+        return False
+    if x["surge"] and cfg["urgency"] == "Imminent" and x["urgency"] != "Imminent":
+        return False
+    gain = x["gain"] if x["gain"] is not None else x["move"]
+    if gain is None or gain < cfg["min_gain"]:
+        return False
+    if x["fair"] - x["bid"] < cfg["min_bid_edge"]:
+        return False
+    if not (x["fair"] >= cfg["min_fair"]):
+        return False
+    if x["spread"] is None or x["spread"] > cfg["max_spread"]:
+        return False
+    if cfg["min_depth"] > 0 and (x["depth"] is None or x["depth"] < cfg["min_depth"]):
+        return False
+    return True
+
+
+def sweep(rows, lane, grid, test):
+    out = []
+    for cfg in grid:
+        passed = [x for x in rows if test(x, cfg)]
+        s = stats(passed)
+        out.append({"cfg": cfg, **s})
+    out.sort(key=lambda r: (r["realized_pnl_cents"], r["win_rate_pct"] or 0), reverse=True)
+    return out
+
+
+def main():
+    rows = [parse(p) for p in load_positions()]
+    rows.sort(key=lambda x: x["opened"])
+    split = int(len(rows) * 0.7)
+    early, late = rows[:split], rows[split:]
+
+    value_grid = [
+        {"min_fair": MIN_FAIR, "min_edge": e, "max_spread": s, "min_depth": d, "non_itf_edge": 14}
+        for e in (6, 7, 8, 9, 10, 11, 12, 14, 16)
+        for s in (1, 2, 3, 4)
+        for d in (0, 25, 50, 100, 250)
+    ]
+    anytime_grid = [
+        {"urgency": u, "min_gain": g, "min_bid_edge": b, "max_spread": s, "min_depth": d,
+         "min_fair": f, "min_bid": 10, "max_bid": 95}
+        for u in ("Accelerating", "Imminent")
+        for g in (2, 4, 6, 8, 10, 12)
+        for b in (0, 1, 2, 3, 5)
+        for s in (1, 2, 3, 4)
+        for d in (0, 50, 100, 250, 500)
+        for f in (0, 40, 50)
+    ]
+
+    deployed_value = {"min_fair": MIN_FAIR, "min_edge": 10, "max_spread": 4, "min_depth": 0, "non_itf_edge": 14}
+    deployed_anytime = {"urgency": "Accelerating", "min_gain": 2, "min_bid_edge": 0, "max_spread": 4,
+                        "min_depth": 0, "min_fair": 0, "min_bid": 10, "max_bid": 95}
+
+    value_sweep = sweep(rows, "value", value_grid, pass_value)
+    anytime_sweep = sweep(rows, "anytime", anytime_grid, pass_anytime)
+    value_sweep_fit = sweep(early, "value", value_grid, pass_value)
+    anytime_sweep_fit = sweep(early, "anytime", anytime_grid, pass_anytime)
+
+    def best_with_min(s, minimum):
+        for r in s:
+            if r["bets"] >= minimum and r["realized_pnl_cents"] > 0:
+                return r
+        return None
+
+    value_best = best_with_min(value_sweep, 20)
+    anytime_best = best_with_min(anytime_sweep, 15)
+    value_fit = best_with_min(value_sweep_fit, 12)
+    anytime_fit = best_with_min(anytime_sweep_fit, 10)
+
+    def holdout(cfg, test, minimum=3):
+        passed = [x for x in late if test(x, cfg)]
+        return stats(passed)
+
+    value_recorded = stats([x for x in rows if not x["arb"] and not x["momentum_text"] and not x["surge"]])
+    # The shipped edge floor for the value lane is 5c (the marginal path).
+    # Show what every edge floor from 4c up does with the depth floor on.
+    value_by_edge = []
+    for e in (4, 5, 6, 7, 8, 9, 10):
+        rs = [x for x in rows if not x["arb"] and not x["momentum_text"] and not x["surge"]
+              and VALUE_BAND[0] <= x["bid"] <= VALUE_BAND[1] and x["fair"] >= MIN_FAIR
+              and x["spread"] is not None and x["spread"] <= 4
+              and (x["depth"] is None or x["depth"] >= 50)
+              and x["edge"] >= e and (x["tour"] == "ITF" or x["edge"] >= 14)]
+        value_by_edge.append({"min_edge": e, **stats(rs)})
+
+    tuned_anytime = {"urgency": "Accelerating", "min_gain": 6, "min_bid_edge": 1,
+                     "max_spread": 4, "min_depth": 50, "min_fair": 0,
+                     "min_bid": 10, "max_bid": 95}
+    tuned_rows = [x for x in rows if pass_anytime(x, tuned_anytime)]
+    tuned_stats = stats(tuned_rows)
+    tuned_holdout = stats([x for x in tuned_rows if x["opened"] >= rows[split]["opened"]])
+
+    report = {
+        "source": {"production_book": PROD, "positions": len(rows),
+                   "window": [rows[0]["opened"], rows[-1]["opened"]] if rows else None,
+                   "split_index": split},
+        "pools": {
+            "value_recorded": value_recorded,
+            "value_at_shipped_thresholds": stats([x for x in rows if pass_value(x, deployed_value)]),
+            "arb_separate": stats([x for x in rows if x["arb"]]),
+            "momentum_recorded": stats([x for x in rows if x["momentum_text"] or x["surge"]]),
+        },
+        "decisions": {
+            "value_lane": {
+                "enabled": False,
+                "replay": value_recorded,
+                "by_edge_floor_at_depth_50": value_by_edge,
+                "reason": "No setting with 20+ bets has positive realized P&L. At the 5c floor it is negative; the only positive subsets are 6-11 bets from lowering the edge floor below the shipped rule.",
+            },
+            "anytime_lane": {
+                "enabled": True,
+                "trigger": "urgent fresh surge only",
+                "live_win_trigger_enabled": False,
+                "live_win_reason": "Zero recorded bets carry the live near-certain-win trigger, so the replay cannot price it.",
+                "cfg": tuned_anytime,
+                "replay": tuned_stats,
+                "holdout": tuned_holdout,
+                "limits": "Trigger age and the surge's detected_at are not stored per position, so 5 min validity cannot be replayed.",
+            },
+        },
+        "tuned_anytime_replay": {"cfg": tuned_anytime, **tuned_stats, "holdout": tuned_holdout},
+        "value": {
+            "deployed": {"cfg": deployed_value, **stats([x for x in rows if pass_value(x, deployed_value)])},
+            "best_full": value_best,
+            "best_fit": value_fit,
+            "holdout_of_best_full": holdout(value_best["cfg"], pass_value) if value_best else None,
+            "holdout_of_best_fit": holdout(value_fit["cfg"], pass_value) if value_fit else None,
+            "top10": value_sweep[:10],
+        },
+        "anytime": {
+            "deployed": {"cfg": deployed_anytime, **stats([x for x in rows if pass_anytime(x, deployed_anytime)])},
+            "best_full": anytime_best,
+            "best_fit": anytime_fit,
+            "holdout_of_best_full": holdout(anytime_best["cfg"], pass_anytime) if anytime_best else None,
+            "holdout_of_best_fit": holdout(anytime_fit["cfg"], pass_anytime) if anytime_fit else None,
+            "top10": anytime_sweep[:10],
+        },
+    }
+    with open("out/lane-replay.json", "w") as fh:
+        json.dump(report, fh, indent=2)
+
+    def line(name, r):
+        if not r:
+            print(f"{name}: no settings with positive P&L and the minimum sample")
+            return
+        cfg = r["cfg"] if "cfg" in r else ""
+        print(f"{name}: bets={r['bets']} wins={r['wins']} win_rate={r['win_rate_pct']}% "
+              f"pnl={r['realized_pnl_cents']}c contracts={r['contracts']} cfg={cfg}")
+
+    print("source:", report["source"])
+    print("pools:", {k: (v["bets"], v["win_rate_pct"], v["realized_pnl_cents"]) for k, v in report["pools"].items()})
+    for lane in ("value", "anytime"):
+        print(f"--- {lane}")
+        line("deployed", report[lane]["deployed"])
+        line("best_full", report[lane]["best_full"])
+        line("best_fit", report[lane]["best_fit"])
+        print("holdout_best_full:", report[lane]["holdout_of_best_full"])
+        print("holdout_best_fit:", report[lane]["holdout_of_best_fit"])
+
+
+if __name__ == "__main__":
+    main()

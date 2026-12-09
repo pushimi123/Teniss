@@ -605,9 +605,21 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               </dd>
             </div>
             <div>
+              <dt className="text-slate-500">Value Lane</dt>
+              <dd className="font-mono font-semibold text-slate-900">
+                {portfolio.rules.value_lane_enabled === false
+                  ? 'Off · replay lost −191¢ on 121 bets'
+                  : `On · ask edge +${portfolio.rules.min_ask_edge_cents}¢`}
+              </dd>
+            </div>
+            <div>
               <dt className="text-slate-500">Any-Time Lane</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                Live win or momentum · no edge floor
+                {portfolio.rules.anytime_enabled === false
+                  ? 'Off'
+                  : `Surge · ≤${portfolio.rules.anytime_max_spread_cents ?? 4}¢ spread · ≥${
+                      portfolio.rules.anytime_min_ask_depth ?? 50
+                    } Ask depth`}
               </dd>
             </div>
             <div>
@@ -616,7 +628,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: every entry requires tight liquidity (≥$300 volume, ≥5 Ask depth) and verified player rank, ESPN form, live match score, or surge signal.
+            Zero blind guesswork: every entry now needs a fresh urgent surge, a tight spread and real Ask depth. The value lane is off because the replay shows it lost money.
           </p>
         </div>
       </section>

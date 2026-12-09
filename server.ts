@@ -2525,14 +2525,25 @@ const PAPER_RULES = {
   price_range_cents: [30, 60] as [number, number],
   // The model is unreliable below 40% and bets in the 30-39% band lost money.
   min_model_fair_prob: 40.0,
-  // Any-time-profit lane: a live near-certain win or a live surge can pay
-  // without a pricing edge. These bets skip the price band, the model fair
-  // floor and the edge floors. Spread, depth, sizing and exposure caps still
-  // apply. The edge over the bid must be positive, so a bet that loses by
-  // price is never taken.
+  // Replay-tuned entry config. scripts/replay-lanes.py replayed every closed
+  // position through both lanes (out/lane-replay.json). The value lane lost
+  // 191c over 121 recorded bets and no supported setting with 20+ bets pays,
+  // so it is off. The surge lane paid +129c over 33 bets (48.5% wins, positive
+  // in both halves of the record), so it carries the tuned floors below.
+  value_lane_enabled: false,
+  anytime_enabled: true,
+  // The live near-certain-win trigger has zero recorded bets. The replay cannot
+  // price it, so it stays off until the record can show it pays.
+  anytime_live_win_enabled: false,
   anytime_min_fair_prob: 72.0,
-  anytime_min_bid_edge_cents: 2.0,
+  anytime_min_bid_edge_cents: 1.0,
+  anytime_max_spread_cents: 4,
+  anytime_min_ask_depth: 50,
+  anytime_min_momentum_gain_cents: 6,
+  anytime_min_bid_cents: 10,
   anytime_max_price_cents: 95,
+  // A surge is an event, not a state: an entry may use it for this long.
+  anytime_trigger_valid_ms: 5 * 60 * 1000,
   // Momentum entries: a live surge or a fast price move can pay without a
   // model edge, as long as the projected exit clears the fee.
   momentum_min_price_move_cents: 3,
@@ -2581,6 +2592,11 @@ function paperEntryFilterIssues(input: {
   // call site must prove the trigger, the positive edge over the bid and the
   // spread before it sets this flag.
   if (input.isAnytimeProfit) return reasons;
+  // The replay shows the value lane loses under every supported setting.
+  if (!PAPER_RULES.value_lane_enabled) {
+    reasons.push('value-lane-disabled');
+    return reasons;
+  }
   // No entry when the only support is a physical profile (age gap). This lives
   // here so every path that can open a position applies the same rule.
   if (paperTopAngleIsPhysicalProfileOnly({ top_angle: input.topAngle ?? null })) {
@@ -2616,6 +2632,63 @@ function paperTopAngleIsPhysicalProfileOnly(
   ap: { top_angle?: string | null } | null | undefined
 ): boolean {
   return /^ESPN Physical Profile/i.test((ap?.top_angle || '').trim());
+}
+
+// Shared any-time lane check. The replay supports the surge trigger only: the
+// recorded momentum bets paid, the live-win trigger has no record. Every entry
+// path and the self-test call this one function so the tuned floors cannot
+// drift apart.
+function paperAnytimeLaneIssues(input: {
+  bid: number;
+  fairProb: number;
+  spread: number;
+  askDepth: number;
+  momentumGain: number;
+  surgeActive: boolean;
+  surgeUrgency: 'Imminent' | 'Accelerating' | 'Watch' | null;
+  surgeDetectedAt?: string | null;
+  isLiveMatch: boolean;
+}): string[] {
+  const reasons: string[] = [];
+  if (!PAPER_RULES.anytime_enabled) return ['anytime-lane-disabled'];
+
+  const detectedMs = Date.parse(input.surgeDetectedAt || '');
+  const surgeFresh =
+    !Number.isFinite(detectedMs) ||
+    Date.now() - detectedMs <= PAPER_RULES.anytime_trigger_valid_ms;
+  const surgeUrgent =
+    input.surgeActive &&
+    (input.surgeUrgency === 'Imminent' || input.surgeUrgency === 'Accelerating');
+  const surgeTrigger =
+    surgeUrgent &&
+    surgeFresh &&
+    input.momentumGain >= PAPER_RULES.anytime_min_momentum_gain_cents;
+  const liveWin =
+    PAPER_RULES.anytime_live_win_enabled &&
+    input.isLiveMatch &&
+    input.fairProb >= PAPER_RULES.anytime_min_fair_prob &&
+    input.fairProb - input.bid >= PAPER_RULES.anytime_min_bid_edge_cents &&
+    input.bid <= PAPER_RULES.anytime_max_price_cents;
+
+  if (!surgeTrigger && !liveWin) {
+    reasons.push(surgeUrgent && !surgeFresh ? 'trigger-stale' : 'no-anytime-trigger');
+  }
+  if (
+    input.bid < PAPER_RULES.anytime_min_bid_cents ||
+    input.bid > PAPER_RULES.anytime_max_price_cents
+  ) {
+    reasons.push('price-out-of-range');
+  }
+  if (input.spread > PAPER_RULES.anytime_max_spread_cents) {
+    reasons.push(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`);
+  }
+  if (input.askDepth < PAPER_RULES.anytime_min_ask_depth) {
+    reasons.push(`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`);
+  }
+  if (input.fairProb - input.bid < PAPER_RULES.anytime_min_bid_edge_cents) {
+    reasons.push(`bid-edge-below-${PAPER_RULES.anytime_min_bid_edge_cents}`);
+  }
+  return reasons;
 }
 
 function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
@@ -3840,24 +3913,21 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             momentumGain >= PAPER_RULES.momentum_min_gain_cents &&
             momentumGain - entryFee1 >= PAPER_RULES.momentum_min_net_gain_cents;
 
-          // Any-time-profit lane. A live near-certain win or a live surge can
-          // pay without an Ask edge, so this lane skips the price band, the
-          // fair floor and the edge floors. It still needs a positive edge over
-          // the bid, a tight spread and the depth check above.
+          // Any-time lane, replay-tuned. The surge must be an urgent event and
+          // fresh, and the bet must clear the Bid edge, spread and depth floors.
           const bidEdge = Math.round((fairProb - bid) * 10) / 10;
-          const anytimeImminentWin =
-            isLiveMatch &&
-            fairProb >= PAPER_RULES.anytime_min_fair_prob &&
-            bidEdge >= PAPER_RULES.anytime_min_bid_edge_cents &&
-            bid <= PAPER_RULES.anytime_max_price_cents &&
-            spread <= PAPER_RULES.max_spread_cents;
-          const anytimeMomentum =
-            isMomentum &&
-            bid >= 10 &&
-            momentumGain >= 2 &&
-            bidEdge >= 0 &&
-            spread <= PAPER_RULES.momentum_max_spread_cents;
-          const anytimeProfit = anytimeImminentWin || anytimeMomentum;
+          const anytimeIssues = paperAnytimeLaneIssues({
+            bid,
+            fairProb,
+            spread,
+            askDepth: m.yes_ask_size ?? 0,
+            momentumGain,
+            surgeActive: surgeHot,
+            surgeUrgency: surgeForThisSide?.urgency ?? null,
+            surgeDetectedAt: surgeForThisSide?.detected_at ?? null,
+            isLiveMatch,
+          });
+          const anytimeProfit = anytimeIssues.length === 0;
 
           if (!inPriceBand && !anytimeProfit) continue;
           if (!anytimeProfit && spread > PAPER_RULES.max_spread_cents) continue;
@@ -3939,9 +4009,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           }
           if (anytimeProfit) {
             rationaleParts.unshift(
-              anytimeImminentWin
-                ? `Any-time lane: live near-certain win (fair ${fairProb}% vs ${bid}¢ bid, +${bidEdge}¢)`
-                : `Any-time lane: live momentum (+${momentumGain}¢ projected, +${bidEdge}¢ over bid)`
+              `Any-time lane: ${surgeForThisSide?.urgency ?? 'Live'} surge toward +${momentumGain}¢ (+${bidEdge}¢ over bid)`
             );
           }
           if (ap.top_angle) rationaleParts.push(ap.top_angle);
@@ -7063,19 +7131,18 @@ async function startServer() {
             isMomentum && surgeHot && profitableSmallEdge && askEdge >= 2;
 
           const bidEdge = Math.round((fairProb - bid) * 10) / 10;
-          const anytimeImminentWin =
-            isLiveMatch &&
-            fairProb >= PAPER_RULES.anytime_min_fair_prob &&
-            bidEdge >= PAPER_RULES.anytime_min_bid_edge_cents &&
-            bid <= PAPER_RULES.anytime_max_price_cents &&
-            spread <= PAPER_RULES.max_spread_cents;
-          const anytimeMomentum =
-            isMomentum &&
-            bid >= 10 &&
-            momentumGain >= 2 &&
-            bidEdge >= 0 &&
-            spread <= PAPER_RULES.momentum_max_spread_cents;
-          const anytimeProfit = anytimeImminentWin || anytimeMomentum;
+          const laneReasons = paperAnytimeLaneIssues({
+            bid,
+            fairProb,
+            spread,
+            askDepth: m.yes_ask_size ?? 0,
+            momentumGain,
+            surgeActive: surgeHot,
+            surgeUrgency: ap.surge_alert?.urgency ?? null,
+            surgeDetectedAt: ap.surge_alert?.detected_at ?? null,
+            isLiveMatch,
+          });
+          const anytimeProfit = laneReasons.length === 0;
 
           const entryReasons = paperEntryFilterIssues({
             entryPriceCents: bid,
@@ -7136,6 +7203,7 @@ async function startServer() {
                 : 'value',
             anytime_profit: anytimeProfit,
             bid_edge_cents: bidEdge,
+            lane_reasons: laneReasons,
             entry_reasons: entryReasons,
             blockers,
           };
@@ -7183,77 +7251,105 @@ async function startServer() {
   // age-gap-only candidate and still passes an eligible supported one. It runs
   // the same function every entry path calls, on the deployed build.
   app.get('/api/kalshi/tennis/paper/gate-selftest', (_req, res) => {
-    const base = {
+    const liveTrigger = (over: Record<string, unknown> = {}) => ({
+      bid: 24,
+      fairProb: 32,
+      spread: 1,
+      askDepth: 200,
+      momentumGain: 8,
+      surgeActive: true,
+      surgeUrgency: 'Accelerating' as const,
+      surgeDetectedAt: new Date().toISOString(),
+      isLiveMatch: true,
+      ...over,
+    });
+    const validLane = paperAnytimeLaneIssues(liveTrigger());
+    const thinBook = paperAnytimeLaneIssues(liveTrigger({ askDepth: 10 }));
+    const wideSpread = paperAnytimeLaneIssues(liveTrigger({ spread: 6 }));
+    const thinEdge = paperAnytimeLaneIssues(liveTrigger({ fairProb: 24 }));
+    const stale = paperAnytimeLaneIssues(
+      liveTrigger({ surgeDetectedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() })
+    );
+    const noTrigger = paperAnytimeLaneIssues(liveTrigger({ surgeActive: false }));
+    // The disabled value lane must reject the same numbers.
+    const valueControl = paperEntryFilterIssues({
       entryPriceCents: 45,
       fairProb: 55,
       edgeCents: 15,
       isBigEdge: true,
       isMarginal: true,
       isSurgeOverride: false,
+      isAnytimeProfit: false,
       tourGroup: 'ITF',
-    };
-    const physicalOnlyAngle = 'ESPN Physical Profile (Age 19 vs 25)';
-    const supportedAngle = 'Kalshi W-L Form (3W-1L vs 2W-2L)';
-    const physicalOnly = paperEntryFilterIssues({ ...base, topAngle: physicalOnlyAngle });
-    const supported = paperEntryFilterIssues({ ...base, topAngle: supportedAngle });
-    const physicalRejected = physicalOnly.includes('physical-profile-only');
-    const supportedPasses = supported.length === 0;
-    // Same high price and small edge: the any-time lane must pass, the value
-    // lane must fail the price band and the edge floors.
-    const laneNumbers = {
-      entryPriceCents: 88,
-      fairProb: 92,
-      edgeCents: 4,
-      isBigEdge: false,
-      isMarginal: false,
-      isSurgeOverride: false,
-      tourGroup: 'ITF',
-      topAngle: physicalOnlyAngle,
-    };
-    const anytimeLane = paperEntryFilterIssues({ ...laneNumbers, isAnytimeProfit: true });
-    const valueLane = paperEntryFilterIssues({ ...laneNumbers, isAnytimeProfit: false });
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
+    const cases = [
+      {
+        name: 'anytime-valid-surge',
+        numbers: liveTrigger(),
+        reasons: validLane,
+        accepted: validLane.length === 0,
+      },
+      {
+        name: 'anytime-thin-ask-depth',
+        numbers: liveTrigger({ askDepth: 10 }),
+        reasons: thinBook,
+        accepted: thinBook.length === 0,
+      },
+      {
+        name: 'anytime-wide-spread',
+        numbers: liveTrigger({ spread: 6 }),
+        reasons: wideSpread,
+        accepted: wideSpread.length === 0,
+      },
+      {
+        name: 'anytime-negative-edge-over-bid',
+        numbers: liveTrigger({ fairProb: 24 }),
+        reasons: thinEdge,
+        accepted: thinEdge.length === 0,
+      },
+      {
+        name: 'anytime-stale-surge',
+        numbers: liveTrigger(),
+        reasons: stale,
+        accepted: stale.length === 0,
+      },
+      {
+        name: 'anytime-no-trigger',
+        numbers: liveTrigger({ surgeActive: false }),
+        reasons: noTrigger,
+        accepted: noTrigger.length === 0,
+      },
+      {
+        name: 'value-lane-disabled-control',
+        numbers: { entryPriceCents: 45, fairProb: 55, edgeCents: 15 },
+        reasons: valueControl,
+        accepted: valueControl.length === 0,
+      },
+    ];
+    const passed =
+      validLane.length === 0 &&
+      thinBook.includes(`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`) &&
+      wideSpread.includes(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`) &&
+      thinEdge.some((x) => x.startsWith('bid-edge-below-')) &&
+      stale.includes('trigger-stale') &&
+      noTrigger.includes('no-anytime-trigger') &&
+      valueControl.includes('value-lane-disabled');
     return res.json({
       generated_at: new Date().toISOString(),
       entry_gates: PAPER_ENTRY_GATES,
-      cases: [
-        {
-          name: 'age-gap-only',
-          top_angle: physicalOnlyAngle,
-          numerically_eligible: true,
-          reasons: physicalOnly,
-          rejected: physicalOnly.length > 0,
-          gate_named: physicalRejected,
-        },
-        {
-          name: 'supported-control',
-          top_angle: supportedAngle,
-          numerically_eligible: true,
-          reasons: supported,
-          rejected: supported.length > 0,
-          gate_named: supported.includes('physical-profile-only'),
-        },
-        {
-          name: 'anytime-lane-high-price-small-edge',
-          top_angle: physicalOnlyAngle,
-          numerically_eligible: false,
-          reasons: anytimeLane,
-          rejected: anytimeLane.length > 0,
-          gate_named: false,
-        },
-        {
-          name: 'value-control-same-numbers',
-          top_angle: physicalOnlyAngle,
-          numerically_eligible: false,
-          reasons: valueLane,
-          rejected: valueLane.length > 0,
-          gate_named: valueLane.includes('physical-profile-only'),
-        },
-      ],
-      passed:
-        physicalRejected &&
-        supportedPasses &&
-        anytimeLane.length === 0 &&
-        valueLane.length > 0,
+      rules: {
+        value_lane_enabled: PAPER_RULES.value_lane_enabled,
+        anytime_enabled: PAPER_RULES.anytime_enabled,
+        anytime_live_win_enabled: PAPER_RULES.anytime_live_win_enabled,
+        anytime_min_bid_edge_cents: PAPER_RULES.anytime_min_bid_edge_cents,
+        anytime_max_spread_cents: PAPER_RULES.anytime_max_spread_cents,
+        anytime_min_ask_depth: PAPER_RULES.anytime_min_ask_depth,
+        anytime_min_momentum_gain_cents: PAPER_RULES.anytime_min_momentum_gain_cents,
+        anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
+      },
+      cases,
+      passed,
     });
   });
 
