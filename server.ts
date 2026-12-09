@@ -7099,6 +7099,11 @@ async function startServer() {
       const maxDeploy = paperDeployCapCents(paperPortfolio.cash_cents, openCost);
       const deployRoom = maxDeploy - openCost;
       const openEventTickers = new Set(openPositions.map((p) => p.event_ticker));
+      // The arb path blocks any event the book has already traded, not just
+      // events with an open position.
+      const tradedEventTickers = new Set(
+        [...openPositions, ...paperPortfolio.closed_positions].map((p) => p.event_ticker)
+      );
       const lastClosedByEvent = new Map<string, number>();
       for (const pos of paperPortfolio.closed_positions) {
         const ts = Date.parse(pos.closed_at || pos.updated_at);
@@ -7145,6 +7150,25 @@ async function startServer() {
       let arbEligible = 0;
       let arbRulePassing = 0;
       let arbAccepted = 0;
+      // The arb funnel follows the live arb path in order. It lets the scan
+      // show which gate starves the lane instead of applying the main path's
+      // volume, spread and bid-size blockers, which the arb path never checks.
+      const arbFunnel = {
+        eligible: 0,
+        ask_ok: 0,
+        filter_ok: 0,
+        bot_ok: 0,
+        position_room_ok: 0,
+        event_fresh_ok: 0,
+        market_not_won_ok: 0,
+        cash_ok: 0,
+        deploy_ok: 0,
+        accepted: 0,
+      };
+      const arbBlockerCounts: Record<string, number> = {};
+      let arbClosest: Record<string, unknown> | null = null;
+      let arbClosestReached = -1;
+      let arbClosestEdge = -Infinity;
 
       for (const ev of events) {
         if (ev.tour_group === 'Grand Slam & Futures') continue;
@@ -7282,11 +7306,12 @@ async function startServer() {
           }
           // Cross-feed arbitrage lane. It trades the same numbers the tick
           // executes: fair over the Ask by 7.5c or more, inside the 30-60c
-          // band, on the shared value checks. The scan reports it so a quiet
-          // anytime lane cannot hide this path.
+          // band, on the shared value checks. Each gate below matches the
+          // live arb path in order, so the funnel shows the real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
           if (arbDiscrepancy >= 7.5) {
             arbEligible += 1;
+            arbFunnel.eligible += 1;
             const arbIssues = paperEntryFilterIssues({
               entryPriceCents: ask,
               fairProb,
@@ -7298,9 +7323,91 @@ async function startServer() {
               tourGroup: ev.tour_group,
               topAngle: ap.top_angle ?? null,
             });
-            if (arbIssues.length === 0) {
-              arbRulePassing += 1;
-              if (blockers.length === 0) arbAccepted += 1;
+            let reached = 0;
+            let failedAt: string | null = null;
+            const fail = (name: string) => {
+              failedAt = name;
+              arbBlockerCounts[name] = (arbBlockerCounts[name] ?? 0) + 1;
+            };
+            if (ask >= 98 || m.yes_ask_size < 3) {
+              fail('arb-thin-ask');
+            } else {
+              arbFunnel.ask_ok += 1;
+              reached += 1;
+              if (arbIssues.length > 0) {
+                fail(`arb-filter:${arbIssues[0]}`);
+              } else {
+                arbRulePassing += 1;
+                arbFunnel.filter_ok += 1;
+                reached += 1;
+                if (!paperPortfolio.bot_enabled) {
+                  fail('arb-bot-disabled');
+                } else {
+                  arbFunnel.bot_ok += 1;
+                  reached += 1;
+                  if (openPositions.length >= PAPER_RULES.max_open_positions) {
+                    fail('arb-position-cap');
+                  } else {
+                    arbFunnel.position_room_ok += 1;
+                    reached += 1;
+                    if (tradedEventTickers.has(ev.event_ticker)) {
+                      fail('arb-event-already-traded');
+                    } else {
+                      arbFunnel.event_fresh_ok += 1;
+                      reached += 1;
+                      if (
+                        paperPortfolio.closed_positions.some(
+                          (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
+                        )
+                      ) {
+                        fail('arb-market-already-won');
+                      } else {
+                        arbFunnel.market_not_won_ok += 1;
+                        reached += 1;
+                        if (paperPortfolio.cash_cents < ask + 1) {
+                          fail('arb-cash-reserve');
+                        } else {
+                          arbFunnel.cash_ok += 1;
+                          reached += 1;
+                          if (deployRoom < ask + 1) {
+                            fail('arb-deploy-cap');
+                          } else {
+                            arbFunnel.deploy_ok += 1;
+                            reached += 1;
+                            arbAccepted += 1;
+                            arbFunnel.accepted += 1;
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            if (
+              failedAt === null ||
+              reached > arbClosestReached ||
+              (reached === arbClosestReached && arbDiscrepancy > arbClosestEdge)
+            ) {
+              arbClosestReached = reached;
+              arbClosestEdge = arbDiscrepancy;
+              arbClosest = {
+                event_ticker: ev.event_ticker,
+                market_ticker: m.ticker,
+                player_name: playerName,
+                opponent_name: opponentName,
+                tour_group: ev.tour_group,
+                ask,
+                bid,
+                fair_prob: fairProb,
+                discrepancy_cents: arbDiscrepancy,
+                spread,
+                volume: Math.round(eventVolume),
+                ask_size: m.yes_ask_size ?? 0,
+                bid_size: m.yes_bid_size ?? 0,
+                gates_cleared: reached,
+                failed_at: failedAt,
+              };
             }
           }
 
@@ -7360,6 +7467,9 @@ async function startServer() {
             eligible: arbEligible,
             rule_passing: arbRulePassing,
             accepted: arbAccepted,
+            funnel: arbFunnel,
+            blockers: arbBlockerCounts,
+            closest: arbClosest,
           },
         },
         portfolio: {
@@ -7429,6 +7539,29 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    // The arb lane must pass in its 30-60c band and stay out everywhere else.
+    const arbControl = paperEntryFilterIssues({
+      entryPriceCents: 45,
+      fairProb: 55,
+      edgeCents: 10,
+      isBigEdge: true,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isArbLane: true,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
+    const arbOutOfBand = paperEntryFilterIssues({
+      entryPriceCents: 70,
+      fairProb: 80,
+      edgeCents: 10,
+      isBigEdge: true,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isArbLane: true,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
     const cases = [
       {
         name: 'anytime-valid-surge',
@@ -7490,6 +7623,18 @@ async function startServer() {
         reasons: valueControl,
         accepted: valueControl.length === 0,
       },
+      {
+        name: 'arb-lane-30-60-enabled',
+        numbers: { entryPriceCents: 45, fairProb: 55, edgeCents: 10, isArbLane: true },
+        reasons: arbControl,
+        accepted: arbControl.length === 0,
+      },
+      {
+        name: 'arb-lane-outside-band',
+        numbers: { entryPriceCents: 70, fairProb: 80, edgeCents: 10, isArbLane: true },
+        reasons: arbOutOfBand,
+        accepted: arbOutOfBand.length === 0,
+      },
     ];
     const passed =
       validLane.length === 0 &&
@@ -7501,7 +7646,9 @@ async function startServer() {
       thinEdge.some((x) => x.startsWith('bid-edge-below-')) &&
       stale.includes('trigger-stale') &&
       noTrigger.includes('no-anytime-trigger') &&
-      valueControl.includes('value-lane-disabled');
+      valueControl.includes('value-lane-disabled') &&
+      arbControl.length === 0 &&
+      arbOutOfBand.some((r) => r.startsWith('entry-price-70-outside-'));
     return res.json({
       generated_at: new Date().toISOString(),
       entry_gates: PAPER_ENTRY_GATES,

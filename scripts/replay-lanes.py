@@ -15,6 +15,7 @@ import os
 import re
 import sys
 from collections import Counter
+from datetime import datetime
 
 PROD = sys.argv[1] if len(sys.argv) > 1 else "out/prod-book.json"
 ARCHIVE = "data/paper_archive.jsonl"
@@ -276,6 +277,71 @@ def main():
     new_early = stats([x for x in new_rows if x["opened"] < rows[split]["opened"]])
     new_late = stats([x for x in new_rows if x["opened"] >= rows[split]["opened"]])
 
+    # Replay the live entry blockers on the 28 bets the new rules take. The
+    # cooldown is 2 minutes in PAPER_RULES. Volume is not stored on the maker
+    # lane (the tick enforced it at entry); the arb path reads no volume,
+    # spread or bid size. Spread and depth come from the rationale text.
+    with open(PROD) as fh:
+        prod_state = json.load(fh)
+    all_positions = prod_state.get("closed_positions", []) + prod_state.get("open_positions", [])
+    pos_by_id = {p["id"]: p for p in all_positions}
+    closed_positions = prod_state.get("closed_positions", [])
+
+    def epoch(iso):
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() if iso else None
+
+    def live_blockers(x):
+        p = pos_by_id[x["id"]]
+        t = epoch(p.get("opened_at"))
+        others = [q for q in all_positions if q["event_ticker"] == p["event_ticker"] and q["id"] != p["id"]]
+        reasons = []
+        if any(epoch(q["opened_at"]) <= t and (not q.get("closed_at") or epoch(q["closed_at"]) > t) for q in others):
+            reasons.append("event-already-open")
+        if x["arb"] and any(epoch(q["opened_at"]) < t for q in others):
+            reasons.append("arb-event-already-traded")
+        closes = [epoch(q["closed_at"]) for q in others if q.get("closed_at") and epoch(q["closed_at"]) <= t]
+        if closes and t - max(closes) < 120:
+            reasons.append("reentry-cooldown")
+        if any(
+            q["market_ticker"] == p["market_ticker"]
+            and (q.get("realized_pnl_cents") or 0) > 0
+            and q.get("closed_at")
+            and epoch(q["closed_at"]) < t
+            for q in closed_positions
+        ):
+            reasons.append("market-already-won")
+        r = p.get("rationale") or ""
+        m = re.search(NUM + r"¢ spread", r)
+        if m and float(m.group(1)) > 4:
+            reasons.append("spread-above-4")
+        if x["depth"] is not None and x["depth"] < 3:
+            reasons.append("thin-book")
+        return reasons
+
+    blocker_detail = []
+    for x in new_rows:
+        reasons = live_blockers(x)
+        if reasons:
+            blocker_detail.append(
+                {
+                    "id": x["id"],
+                    "player": x["player"],
+                    "lane": "arb" if x["arb"] else "anytime",
+                    "entry_price_cents": x["bid"],
+                    "realized_pnl_cents": x["pnl"],
+                    "blockers": reasons,
+                }
+            )
+    blocker_counts = Counter(r for row in blocker_detail for r in row["blockers"])
+    blocker_replay = {
+        "bets": len(new_rows),
+        "accepted": len(new_rows) - len(blocker_detail),
+        "rejected": len(blocker_detail),
+        "blocker_counts": dict(blocker_counts),
+        "detail": blocker_detail,
+        "limits": "Volume is not stored on the maker lane; the tick enforced it when those bets opened. The arb path reads no volume, spread or bid size. Spread and ask depth come from the rationale text where present.",
+    }
+
     report = {
         "source": {"production_book": PROD, "positions": len(rows),
                    "window": [rows[0]["opened"], rows[-1]["opened"]] if rows else None,
@@ -319,6 +385,7 @@ def main():
             "late": arb_late,
             "mechanism": "The arb lane lost 102c over 33 bets, but all of it came outside 30-60c: 10-19c -68c, 20-29c -55c, 61c+ -47c. Inside 30-60c it paid +68c over 9 bets (6 wins), and both halves are positive. It shares the value checks, so the losing bands stay blocked.",
         },
+        "historical_blocker_replay": blocker_replay,
         "new_ruleset": {
             "replay": new_stats,
             "early": new_early,
@@ -378,6 +445,9 @@ def main():
     print("replay", stat_line(new_stats), "early", stat_line(new_early), "late", stat_line(new_late))
     print("roi_pct", new_stats["roi_pct"], "roi_per_bet_cents", report["new_ruleset"]["roi_per_bet_cents"],
           "baseline", stat_line(report["new_ruleset"]["baseline_recorded_book"]))
+    print("--- live blockers on the new ruleset")
+    print(blocker_replay["accepted"], "accepted /", blocker_replay["bets"], "bets;",
+          "blockers", blocker_replay["blocker_counts"], "detail", blocker_replay["detail"])
 
 
 if __name__ == "__main__":

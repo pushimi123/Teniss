@@ -1,0 +1,166 @@
+{
+  "generated_at": "2026-12-09T21:11:34.064956+00:00",
+  "summary": "The live blockers accept 27 of the 28 replay bets; the one rejection is the deliberate no-chase rule. The live arb rule filled a paper bet on both deployments after the scan was made to mirror the live arb path.",
+  "baseline_recorded_book": {
+    "bets": 214,
+    "wins": 95,
+    "win_rate_pct": 44.4,
+    "realized_pnl_cents": -304.0,
+    "total_cost_cents": 6577.0,
+    "roi_pct": -4.6,
+    "avg_pnl_cents": -1.4
+  },
+  "new_ruleset": {
+    "bets": 28,
+    "wins": 20,
+    "win_rate_pct": 71.4,
+    "realized_pnl_cents": 326.0,
+    "total_cost_cents": 1223.0,
+    "roi_pct": 26.7,
+    "avg_pnl_cents": 11.6,
+    "early": {
+      "bets": 10,
+      "wins": 8,
+      "win_rate_pct": 80.0,
+      "realized_pnl_cents": 209.0,
+      "total_cost_cents": 381.0,
+      "roi_pct": 54.9,
+      "avg_pnl_cents": 20.9
+    },
+    "late": {
+      "bets": 18,
+      "wins": 12,
+      "win_rate_pct": 66.7,
+      "realized_pnl_cents": 117.0,
+      "total_cost_cents": 842.0,
+      "roi_pct": 13.9,
+      "avg_pnl_cents": 6.5
+    },
+    "roi_per_bet_cents": 11.6
+  },
+  "arb_lane_30_60": {
+    "bets": 9,
+    "wins": 6,
+    "win_rate_pct": 66.7,
+    "realized_pnl_cents": 68.0,
+    "total_cost_cents": 565.0,
+    "roi_pct": 12.0,
+    "avg_pnl_cents": 7.6,
+    "early": {
+      "bets": 2,
+      "wins": 2,
+      "win_rate_pct": 100.0,
+      "realized_pnl_cents": 26.0,
+      "total_cost_cents": 192.0,
+      "roi_pct": 13.5,
+      "avg_pnl_cents": 13.0
+    },
+    "late": {
+      "bets": 7,
+      "wins": 4,
+      "win_rate_pct": 57.1,
+      "realized_pnl_cents": 42.0,
+      "total_cost_cents": 373.0,
+      "roi_pct": 11.3,
+      "avg_pnl_cents": 6.0
+    }
+  },
+  "historical_blocker_replay": {
+    "bets": 28,
+    "accepted": 27,
+    "rejected": 1,
+    "blocker_counts": {
+      "market-already-won": 1
+    },
+    "detail": [
+      {
+        "id": "paper_1796818963776_12n8p",
+        "player": "Dominik Recek",
+        "lane": "anytime",
+        "entry_price_cents": 16.0,
+        "realized_pnl_cents": 34.0,
+        "blockers": [
+          "market-already-won"
+        ]
+      }
+    ],
+    "limits": "Volume is not stored on the maker lane; the tick enforced it when those bets opened. The arb path reads no volume, spread or bid size. Spread and ask depth come from the rationale text where present."
+  },
+  "live_acceptance": {
+    "production": {
+      "position_id": "paper_arb_1796850637238_5au",
+      "player": "Manuel Plunger",
+      "market": "KXITFMATCH-26DEC09DARPLU-PLU",
+      "entry_price_cents": 43,
+      "edge_cents": 13.1,
+      "fair_prob": 56.1,
+      "opened_at": "2026-12-09T21:10:37.239Z",
+      "status": "open",
+      "realized_at_snapshot_cents": -281,
+      "open_positions_at_snapshot": 1
+    },
+    "preview": {
+      "position_id": "paper_arb_1796850471571_e7y",
+      "player": "Manuel Plunger",
+      "market": "KXITFMATCH-26DEC09DARPLU-PLU",
+      "entry_price_cents": 57,
+      "edge_cents": 9.1,
+      "fair_prob": 66.1,
+      "opened_at": "2026-12-09T21:07:51.572Z",
+      "status": "open"
+    }
+  },
+  "live_scan_after_entry": {
+    "events": 177,
+    "markets": 354,
+    "anytime_rule_passing": 1,
+    "accepted": 0,
+    "arb": {
+      "eligible": 5,
+      "rule_passing": 2,
+      "accepted": 0,
+      "funnel": {
+        "eligible": 5,
+        "ask_ok": 4,
+        "filter_ok": 2,
+        "bot_ok": 2,
+        "position_room_ok": 2,
+        "event_fresh_ok": 0,
+        "market_not_won_ok": 0,
+        "cash_ok": 0,
+        "deploy_ok": 0,
+        "accepted": 0
+      },
+      "blockers": {
+        "arb-filter:entry-price-26-outside-30-60": 1,
+        "arb-event-already-traded": 2,
+        "arb-filter:entry-price-28-outside-30-60": 1,
+        "arb-thin-ask": 1
+      },
+      "closest": {
+        "event_ticker": "KXITFMATCH-26DEC09DARPLU",
+        "market_ticker": "KXITFMATCH-26DEC09DARPLU-PLU",
+        "player_name": "Manuel Plunger",
+        "opponent_name": "Vito Antonio Darderi",
+        "tour_group": "ITF",
+        "ask": 39,
+        "bid": 34,
+        "fair_prob": 53.6,
+        "discrepancy_cents": 14.6,
+        "spread": 5,
+        "volume": 205604,
+        "ask_size": 15.04,
+        "bid_size": 121.37,
+        "gates_cleared": 4,
+        "failed_at": "arb-event-already-traded"
+      }
+    },
+    "note": "The board refresh runs the tick before the scan. The arb bet was already open, so the scan now reports its event as already traded (4 of 9 gates cleared) instead of accepted. The tick response is the pre-entry proof."
+  },
+  "selftest": {
+    "passed": true,
+    "cases": 12,
+    "note": "The scan now mirrors the arb path and adds two arb gate cases."
+  },
+  "scan_fix": "The scan judged the arb lane with the main path's volume, spread and bid-size blockers, which the arb code never reads, and it omitted the arb path's all-event check. The arb funnel now follows the live arb path in order."
+}
