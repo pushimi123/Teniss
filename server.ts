@@ -3206,23 +3206,24 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           // filled, so take that fill instead of holding for more.
           const targetPaidByBid = m.yes_bid >= pos.target_exit_cents;
 
-          // Trailing stop: a winner held past its target still closes when the
-          // bid falls back from its peak. This protects a win that never lands.
+          // A held winner sells with a resting maker order at the trail level.
+          // The target order stays on the book as the floor, so a pullback
+          // fills at the target at worst. The sale cannot land under the level.
+          const trailExitLevel = Math.max(pos.target_exit_cents, trailStopLevel);
           if (
             pos.hold_reason &&
-            m.yes_bid <= trailStopLevel &&
+            m.yes_bid <= trailExitLevel &&
             m.yes_bid >= 2 &&
             (liveSpread === null || liveSpread <= 12)
           ) {
-            const trailNet = Math.max(0, netLiquidation);
+            const trailNet = Math.max(0, pos.contracts * trailExitLevel);
             pos.status = 'exited_trail';
-            pos.exit_price_cents = m.yes_bid;
-            pos.exit_fee_cents = exitFee;
+            pos.exit_price_cents = trailExitLevel;
+            pos.exit_fee_cents = 0;
             pos.realized_pnl_cents = trailNet - pos.total_cost_cents;
             pos.closed_at = nowIso;
             paperPortfolio.cash_cents += trailNet;
             paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
-            paperPortfolio.total_fees_cents += exitFee;
             paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
             const trailTrade: PaperTradeExecution = {
@@ -3232,8 +3233,11 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               action: 'TRAILING_STOP',
               side: 'yes',
               contracts: pos.contracts,
-              price_cents: m.yes_bid,
-              fee_cents: exitFee,
+              price_cents: trailExitLevel,
+              fee_cents: 0,
+              order_type: 'resting_limit',
+              execution_style: 'maker',
+              maker_fee_saved_cents: exitFee,
               net_cash_impact_cents: trailNet,
               player_name: pos.player_name,
               opponent_name: pos.opponent_name,
@@ -3246,11 +3250,11 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                 pos.total_cost_cents > 0
                   ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
                   : null,
-              note: `Trailing stop exit @ ${m.yes_bid}\u00a2 (peak ${peakBid}\u00a2, ${PAPER_RULES.trailing_stop_cents}\u00a2 give-back)`,
+              note: `Trailing stop exit @ ${trailExitLevel}\u00a2 (resting sell, peak ${peakBid}\u00a2, bid ${m.yes_bid}\u00a2, target floor ${pos.target_exit_cents}\u00a2)`,
             };
             paperPortfolio.trade_history.unshift(trailTrade);
             actions.push(
-              `TRAIL EXIT ${pos.player_name} ${pos.contracts}x @ ${m.yes_bid}\u00a2 (peak ${peakBid}\u00a2, ${pos.realized_pnl_cents >= 0 ? '+' : ''}$${(pos.realized_pnl_cents / 100).toFixed(2)})`
+              `TRAIL EXIT ${pos.player_name} ${pos.contracts}x @ ${trailExitLevel}\u00a2 (resting sell, peak ${peakBid}\u00a2, ${pos.realized_pnl_cents >= 0 ? '+' : ''}$${(pos.realized_pnl_cents / 100).toFixed(2)})`
             );
             mutated = true;
             continue;
@@ -3268,8 +3272,8 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               pos.hold_reason = holdReason;
               mutated = true;
             }
-            if (pos.trailing_stop_cents !== trailStopLevel) {
-              pos.trailing_stop_cents = trailStopLevel;
+            if (pos.trailing_stop_cents !== trailExitLevel) {
+              pos.trailing_stop_cents = trailExitLevel;
               mutated = true;
             }
           }
