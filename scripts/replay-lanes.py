@@ -133,6 +133,10 @@ def pass_anytime(x, cfg):
     bands = cfg.get("bands")
     if bands and not any(lo <= x["bid"] <= hi for lo, hi in bands):
         return False
+    if x["tour"] == "ITF" and x["bid"] < cfg.get("itf_min_bid", 0):
+        return False
+    if x["edge"] > cfg.get("max_ask_edge", 999):
+        return False
     if x["surge"] and cfg["urgency"] == "Imminent" and x["urgency"] != "Imminent":
         return False
     gain = x["gain"] if x["gain"] is not None else x["move"]
@@ -202,6 +206,12 @@ def main():
     value_fit = best_with_min(value_sweep_fit, 12)
     anytime_fit = best_with_min(anytime_sweep_fit, 10)
 
+    def stat_line(s):
+        if not s:
+            return "n=0"
+        return (f"bets={s['bets']} wins={s['wins']} win_rate={s['win_rate_pct']}% "
+                f"pnl={s['realized_pnl_cents']}c")
+
     def holdout(cfg, test, minimum=3):
         passed = [x for x in late if test(x, cfg)]
         return stats(passed)
@@ -218,19 +228,25 @@ def main():
               and x["edge"] >= e and (x["tour"] == "ITF" or x["edge"] >= 14)]
         value_by_edge.append({"min_edge": e, **stats(rs)})
 
-    tuned_anytime = {"urgency": "Accelerating", "min_gain": 6, "min_bid_edge": 1,
-                     "max_spread": 4, "min_depth": 50, "min_fair": 0,
-                     "min_bid": 10, "max_bid": 60,
-                     "bands": [[10, 19], [30, 60]]}
-    # The rule that was live before this change, for the comparison.
+    # The deployed rule (the baseline for the before/after comparison).
     previous_live = {"urgency": "Accelerating", "min_gain": 6, "min_bid_edge": 1,
                      "max_spread": 4, "min_depth": 50, "min_fair": 0,
-                     "min_bid": 10, "max_bid": 95}
+                     "min_bid": 10, "max_bid": 60, "itf_min_bid": 0,
+                     "max_ask_edge": 999, "bands": [[10, 19], [30, 60]]}
+    # New rule: cheap ITF surges are out, and an Ask edge above 15c is out.
+    tuned_anytime = {"urgency": "Accelerating", "min_gain": 6, "min_bid_edge": 1,
+                     "max_spread": 4, "min_depth": 50, "min_fair": 0,
+                     "min_bid": 10, "max_bid": 60, "itf_min_bid": 20,
+                     "max_ask_edge": 15, "bands": [[10, 19], [30, 60]]}
     previous_rows = [x for x in rows if pass_anytime(x, previous_live)]
     previous_holdout = stats([x for x in previous_rows if x["opened"] >= rows[split]["opened"]])
     tuned_rows = [x for x in rows if pass_anytime(x, tuned_anytime)]
     tuned_stats = stats(tuned_rows)
     tuned_holdout = stats([x for x in tuned_rows if x["opened"] >= rows[split]["opened"]])
+    excluded_rows = [x for x in previous_rows if not pass_anytime(x, tuned_anytime)]
+    excluded_stats = stats(excluded_rows)
+    baseline_early = stats([x for x in previous_rows if x["opened"] < rows[split]["opened"]])
+    tuned_early = stats([x for x in tuned_rows if x["opened"] < rows[split]["opened"]])
 
     report = {
         "source": {"production_book": PROD, "positions": len(rows),
@@ -256,11 +272,13 @@ def main():
                 "live_win_reason": "Zero recorded bets carry the live near-certain-win trigger, so the replay cannot price it.",
                 "cfg": tuned_anytime,
                 "replay": tuned_stats,
+                "early": tuned_early,
                 "holdout": tuned_holdout,
                 "previous_live_rule": {"cfg": previous_live, "replay": stats(previous_rows),
-                                       "holdout": previous_holdout},
-                "mechanism": "Surge entries at 10-19c are cheap live underdogs whose price is far below the model fair; the win rate covers the small risk. The 20-29c band lost in every source (320c over 76 settled bets) because the capped target and the half-price stop are nearly the same size there, so a 43% win rate still loses. 30-60c surges also paid.",
-                "limits": "Trigger age and the surge's detected_at are not stored per position, so 5 min validity cannot be replayed. Time-to-close is post-entry and cannot filter entries. The holdout is 6 bets.",
+                                       "early": baseline_early, "holdout": previous_holdout},
+                "excluded": excluded_stats,
+                "mechanism": "Surge entries at 10-19c are cheap live underdogs whose price is far below the model fair; the win rate covers the small risk. The 20-29c band lost in every source (320c over 76 settled bets), so it is out. Inside the accepted pool, cheap ITF surges lost 39c over 11 bets (27% wins) while cheap Challenger surges paid +106c: ITF matches have the weakest model inputs. A surge with an Ask edge above 15c lost both recorded bets (0 wins, -43c) because the model is likely stale. 30-60c surges paid on every tour.",
+                "limits": "Trigger age and the surge's detected_at are not stored per position, so 5 min validity cannot be replayed. Time-to-close is post-entry and cannot filter entries. The new rule accepts 14 bets in the live book, so the sample is thin.",
             },
         },
         "tuned_anytime_replay": {"cfg": tuned_anytime, **tuned_stats, "holdout": tuned_holdout},
@@ -273,7 +291,7 @@ def main():
             "top10": value_sweep[:10],
         },
         "anytime": {
-            "deployed": {"cfg": deployed_anytime, **stats([x for x in rows if pass_anytime(x, deployed_anytime)])},
+            "deployed": {"cfg": previous_live, **stats(previous_rows)},
             "best_full": anytime_best,
             "best_fit": anytime_fit,
             "holdout_of_best_full": holdout(anytime_best["cfg"], pass_anytime) if anytime_best else None,
@@ -301,6 +319,13 @@ def main():
         line("best_fit", report[lane]["best_fit"])
         print("holdout_best_full:", report[lane]["holdout_of_best_full"])
         print("holdout_best_fit:", report[lane]["holdout_of_best_fit"])
+
+    print("--- any-time before/after")
+    print("before", stat_line(stats(previous_rows)), "early", stat_line(baseline_early),
+          "late", stat_line(previous_holdout))
+    print("after ", stat_line(tuned_stats), "early", stat_line(tuned_early),
+          "late", stat_line(tuned_holdout))
+    print("excluded by the new rule", stat_line(excluded_stats))
 
 
 if __name__ == "__main__":

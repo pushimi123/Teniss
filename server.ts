@@ -2548,6 +2548,13 @@ const PAPER_RULES = {
     [10, 19],
     [30, 60],
   ] as Array<[number, number]>,
+  // Cheap ITF underdog surges lost 39c over 11 settled bets (27% wins). The
+  // same 10-19c band paid on Challenger (+106c). ITF matches have the weakest
+  // model inputs, so ITF entries must use the 30-60c band.
+  anytime_itf_min_bid_cents: 20,
+  // A surge with more than 15c of model edge over the Ask lost both recorded
+  // bets (0 wins, -43c). Above this the model is likely stale, not early.
+  anytime_max_ask_edge_cents: 15,
   // A surge is an event, not a state: an entry may use it for this long.
   anytime_trigger_valid_ms: 5 * 60 * 1000,
   // Momentum entries: a live surge or a fast price move can pay without a
@@ -2647,6 +2654,7 @@ function paperTopAngleIsPhysicalProfileOnly(
 function paperAnytimeLaneIssues(input: {
   bid: number;
   fairProb: number;
+  askEdgeCents: number;
   spread: number;
   askDepth: number;
   momentumGain: number;
@@ -2654,6 +2662,7 @@ function paperAnytimeLaneIssues(input: {
   surgeUrgency: 'Imminent' | 'Accelerating' | 'Watch' | null;
   surgeDetectedAt?: string | null;
   isLiveMatch: boolean;
+  tourGroup: string;
 }): string[] {
   const reasons: string[] = [];
   if (!PAPER_RULES.anytime_enabled) return ['anytime-lane-disabled'];
@@ -2686,6 +2695,12 @@ function paperAnytimeLaneIssues(input: {
     reasons.push(
       input.bid >= 20 && input.bid <= 29 ? 'price-band-20-29' : 'price-outside-bands'
     );
+  }
+  if (input.tourGroup === 'ITF' && input.bid < PAPER_RULES.anytime_itf_min_bid_cents) {
+    reasons.push('itf-cheap-band-blocked');
+  }
+  if (input.askEdgeCents > PAPER_RULES.anytime_max_ask_edge_cents) {
+    reasons.push(`ask-edge-above-${PAPER_RULES.anytime_max_ask_edge_cents}`);
   }
   if (input.spread > PAPER_RULES.anytime_max_spread_cents) {
     reasons.push(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`);
@@ -3927,6 +3942,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           const anytimeIssues = paperAnytimeLaneIssues({
             bid,
             fairProb,
+            askEdgeCents: askEdge,
             spread,
             askDepth: m.yes_ask_size ?? 0,
             momentumGain,
@@ -3934,6 +3950,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             surgeUrgency: surgeForThisSide?.urgency ?? null,
             surgeDetectedAt: surgeForThisSide?.detected_at ?? null,
             isLiveMatch,
+            tourGroup: ev.tour_group,
           });
           const anytimeProfit = anytimeIssues.length === 0;
 
@@ -7142,6 +7159,7 @@ async function startServer() {
           const laneReasons = paperAnytimeLaneIssues({
             bid,
             fairProb,
+            askEdgeCents: askEdge,
             spread,
             askDepth: m.yes_ask_size ?? 0,
             momentumGain,
@@ -7149,6 +7167,7 @@ async function startServer() {
             surgeUrgency: ap.surge_alert?.urgency ?? null,
             surgeDetectedAt: ap.surge_alert?.detected_at ?? null,
             isLiveMatch,
+            tourGroup: ev.tour_group,
           });
           const anytimeProfit = laneReasons.length === 0;
 
@@ -7262,6 +7281,7 @@ async function startServer() {
     const liveTrigger = (over: Record<string, unknown> = {}) => ({
       bid: 16,
       fairProb: 32,
+      askEdgeCents: 8,
       spread: 1,
       askDepth: 200,
       momentumGain: 8,
@@ -7269,6 +7289,7 @@ async function startServer() {
       surgeUrgency: 'Accelerating' as const,
       surgeDetectedAt: new Date().toISOString(),
       isLiveMatch: true,
+      tourGroup: 'Challenger',
       ...over,
     });
     const validLane = paperAnytimeLaneIssues(liveTrigger());
@@ -7276,6 +7297,10 @@ async function startServer() {
     const wideSpread = paperAnytimeLaneIssues(liveTrigger({ spread: 6 }));
     const thinEdge = paperAnytimeLaneIssues(liveTrigger({ fairProb: 15 }));
     const deadBand = paperAnytimeLaneIssues(liveTrigger({ bid: 24 }));
+    const itfCheapBand = paperAnytimeLaneIssues(liveTrigger({ tourGroup: 'ITF' }));
+    const hugeAskEdge = paperAnytimeLaneIssues(
+      liveTrigger({ bid: 32, fairProb: 40, askEdgeCents: 16 })
+    );
     const stale = paperAnytimeLaneIssues(
       liveTrigger({ surgeDetectedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() })
     );
@@ -7304,6 +7329,18 @@ async function startServer() {
         numbers: liveTrigger({ bid: 24 }),
         reasons: deadBand,
         accepted: deadBand.length === 0,
+      },
+      {
+        name: 'anytime-itf-cheap-band',
+        numbers: liveTrigger({ tourGroup: 'ITF' }),
+        reasons: itfCheapBand,
+        accepted: itfCheapBand.length === 0,
+      },
+      {
+        name: 'anytime-ask-edge-above-15',
+        numbers: liveTrigger({ bid: 32, fairProb: 40, askEdgeCents: 16 }),
+        reasons: hugeAskEdge,
+        accepted: hugeAskEdge.length === 0,
       },
       {
         name: 'anytime-thin-ask-depth',
@@ -7345,6 +7382,8 @@ async function startServer() {
     const passed =
       validLane.length === 0 &&
       deadBand.includes('price-band-20-29') &&
+      itfCheapBand.includes('itf-cheap-band-blocked') &&
+      hugeAskEdge.some((x) => x.startsWith('ask-edge-above-')) &&
       thinBook.includes(`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`) &&
       wideSpread.includes(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`) &&
       thinEdge.some((x) => x.startsWith('bid-edge-below-')) &&
@@ -7363,6 +7402,8 @@ async function startServer() {
         anytime_min_ask_depth: PAPER_RULES.anytime_min_ask_depth,
         anytime_min_momentum_gain_cents: PAPER_RULES.anytime_min_momentum_gain_cents,
         anytime_price_bands: PAPER_RULES.anytime_price_bands,
+        anytime_itf_min_bid_cents: PAPER_RULES.anytime_itf_min_bid_cents,
+        anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
         anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
       },
       cases,

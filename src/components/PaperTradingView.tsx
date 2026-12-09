@@ -617,9 +617,11 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
                   ? 'Off'
-                  : `Surge · 10–19¢ / 30–60¢ · ≤${
+                  : `Surge · 10–19¢ non-ITF / 30–60¢ · ≤${
                       portfolio.rules.anytime_max_spread_cents ?? 4
-                    }¢ spread · ≥${portfolio.rules.anytime_min_ask_depth ?? 50} Ask depth`}
+                    }¢ spread · ≥${portfolio.rules.anytime_min_ask_depth ?? 50} depth · ask edge ≤${
+                      portfolio.rules.anytime_max_ask_edge_cents ?? 15
+                    }¢`}
               </dd>
             </div>
             <div>
