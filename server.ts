@@ -2562,8 +2562,14 @@ function paperEntryFilterIssues(input: {
   isMarginal: boolean;
   isSurgeOverride: boolean;
   tourGroup: string;
+  topAngle?: string | null;
 }): string[] {
   const reasons: string[] = [];
+  // No entry when the only support is a physical profile (age gap). This lives
+  // here so every path that can open a position applies the same rule.
+  if (paperTopAngleIsPhysicalProfileOnly({ top_angle: input.topAngle ?? null })) {
+    reasons.push('physical-profile-only');
+  }
   if (!input.isBigEdge && !input.isSurgeOverride && !input.isMarginal) {
     reasons.push('no-edge-path');
   }
@@ -3815,6 +3821,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
             tourGroup: ev.tour_group,
+            topAngle: ap.top_angle ?? null,
           });
           if (filterIssues.length > 0) continue;
 
@@ -3832,9 +3839,6 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
           );
           if (alreadyWonMarket) continue;
-
-          // No entry when the only support is a physical profile (age gap).
-          if (paperTopAngleIsPhysicalProfileOnly(ap)) continue;
 
           const surgeBonus =
             ap.surge_alert &&
@@ -3938,6 +3942,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               isMarginal: true,
               isSurgeOverride: false,
               tourGroup,
+              topAngle: ap.top_angle ?? null,
             });
             // If we have budget and space, auto-execute the arbitrage discrepancy as a guaranteed value grab
             const currentOpenCost = paperPortfolio.open_positions.reduce(
@@ -3964,7 +3969,6 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               !paperPortfolio.closed_positions.some(
                 (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
               ) &&
-              !paperTopAngleIsPhysicalProfileOnly(ap) &&
               paperPortfolio.cash_cents >= ask + 1 &&
               currentOpenCost + ask + 1 <= arbMaxDeploy
             ) {
@@ -6958,6 +6962,7 @@ async function startServer() {
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
             tourGroup: ev.tour_group,
+            topAngle: ap.top_angle ?? null,
           });
 
           const blockers: string[] = [];
@@ -6981,10 +6986,6 @@ async function startServer() {
           ) {
             blockers.push('market-already-won');
           }
-          if (paperTopAngleIsPhysicalProfileOnly(ap)) {
-            blockers.push('physical-profile-only');
-          }
-
           const record = {
             event_ticker: ev.event_ticker,
             market_ticker: m.ticker,
@@ -7000,6 +7001,7 @@ async function startServer() {
             expected_roi_pct: expectedRoiPct,
             spread,
             volume: eventVolume,
+            top_angle: ap.top_angle ?? null,
             entry_reasons: entryReasons,
             blockers,
           };
@@ -7041,6 +7043,50 @@ async function startServer() {
       const message = err instanceof Error ? err.message : 'Failed to run paper scan';
       return res.status(502).json({ error: message });
     }
+  });
+
+  // Read-only check that the shared entry filter rejects an eligible but
+  // age-gap-only candidate and still passes an eligible supported one. It runs
+  // the same function every entry path calls, on the deployed build.
+  app.get('/api/kalshi/tennis/paper/gate-selftest', (_req, res) => {
+    const base = {
+      entryPriceCents: 45,
+      fairProb: 55,
+      edgeCents: 15,
+      isBigEdge: true,
+      isMarginal: true,
+      isSurgeOverride: false,
+      tourGroup: 'ITF',
+    };
+    const physicalOnlyAngle = 'ESPN Physical Profile (Age 19 vs 25)';
+    const supportedAngle = 'Kalshi W-L Form (3W-1L vs 2W-2L)';
+    const physicalOnly = paperEntryFilterIssues({ ...base, topAngle: physicalOnlyAngle });
+    const supported = paperEntryFilterIssues({ ...base, topAngle: supportedAngle });
+    const physicalRejected = physicalOnly.includes('physical-profile-only');
+    const supportedPasses = supported.length === 0;
+    return res.json({
+      generated_at: new Date().toISOString(),
+      entry_gates: PAPER_ENTRY_GATES,
+      cases: [
+        {
+          name: 'age-gap-only',
+          top_angle: physicalOnlyAngle,
+          numerically_eligible: true,
+          reasons: physicalOnly,
+          rejected: physicalOnly.length > 0,
+          gate_named: physicalRejected,
+        },
+        {
+          name: 'supported-control',
+          top_angle: supportedAngle,
+          numerically_eligible: true,
+          reasons: supported,
+          rejected: supported.length > 0,
+          gate_named: supported.includes('physical-profile-only'),
+        },
+      ],
+      passed: physicalRejected && supportedPasses,
+    });
   });
 
   app.post('/api/kalshi/tennis/paper/toggle', (req, res) => {
