@@ -824,6 +824,7 @@ export interface PaperPortfolioResponse {
     anytime_max_spread_cents?: number;
     anytime_min_ask_depth?: number;
     anytime_min_momentum_gain_cents?: number;
+    anytime_price_bands?: Array<[number, number]>;
     anytime_trigger_valid_ms?: number;
   };
   entry_gates?: string[];

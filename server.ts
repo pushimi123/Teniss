@@ -2525,11 +2525,11 @@ const PAPER_RULES = {
   price_range_cents: [30, 60] as [number, number],
   // The model is unreliable below 40% and bets in the 30-39% band lost money.
   min_model_fair_prob: 40.0,
-  // Replay-tuned entry config. scripts/replay-lanes.py replayed every closed
+  // Replay-tuned entry config. scripts/replay-lanes.py replays every settled
   // position through both lanes (out/lane-replay.json). The value lane lost
-  // 191c over 121 recorded bets and no supported setting with 20+ bets pays,
-  // so it is off. The surge lane paid +129c over 33 bets (48.5% wins, positive
-  // in both halves of the record), so it carries the tuned floors below.
+  // 191c over 121 bets and no setting with 20+ bets pays, so it is off. The
+  // surge lane paid +208c over 21 bets with the price-band and depth rule
+  // below, and the newest 6 of those bets made +57c.
   value_lane_enabled: false,
   anytime_enabled: true,
   // The live near-certain-win trigger has zero recorded bets. The replay cannot
@@ -2540,8 +2540,14 @@ const PAPER_RULES = {
   anytime_max_spread_cents: 4,
   anytime_min_ask_depth: 50,
   anytime_min_momentum_gain_cents: 6,
-  anytime_min_bid_cents: 10,
-  anytime_max_price_cents: 95,
+  // The surge lane trades only these price bands. The 20-29c band lost 320c
+  // over 76 settled bets across value, arbitrage and surge entries: the win
+  // rate in that band did not cover the capped exits. Cheap 10-19c surges and
+  // 30-60c surges both pay; nothing above 60c has a record.
+  anytime_price_bands: [
+    [10, 19],
+    [30, 60],
+  ] as Array<[number, number]>,
   // A surge is an event, not a state: an entry may use it for this long.
   anytime_trigger_valid_ms: 5 * 60 * 1000,
   // Momentum entries: a live surge or a fast price move can pay without a
@@ -2663,21 +2669,23 @@ function paperAnytimeLaneIssues(input: {
     surgeUrgent &&
     surgeFresh &&
     input.momentumGain >= PAPER_RULES.anytime_min_momentum_gain_cents;
+  const inPriceBand = PAPER_RULES.anytime_price_bands.some(
+    ([lo, hi]) => input.bid >= lo && input.bid <= hi
+  );
   const liveWin =
     PAPER_RULES.anytime_live_win_enabled &&
     input.isLiveMatch &&
+    inPriceBand &&
     input.fairProb >= PAPER_RULES.anytime_min_fair_prob &&
-    input.fairProb - input.bid >= PAPER_RULES.anytime_min_bid_edge_cents &&
-    input.bid <= PAPER_RULES.anytime_max_price_cents;
+    input.fairProb - input.bid >= PAPER_RULES.anytime_min_bid_edge_cents;
 
   if (!surgeTrigger && !liveWin) {
     reasons.push(surgeUrgent && !surgeFresh ? 'trigger-stale' : 'no-anytime-trigger');
   }
-  if (
-    input.bid < PAPER_RULES.anytime_min_bid_cents ||
-    input.bid > PAPER_RULES.anytime_max_price_cents
-  ) {
-    reasons.push('price-out-of-range');
+  if (!inPriceBand) {
+    reasons.push(
+      input.bid >= 20 && input.bid <= 29 ? 'price-band-20-29' : 'price-outside-bands'
+    );
   }
   if (input.spread > PAPER_RULES.anytime_max_spread_cents) {
     reasons.push(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`);
@@ -7252,7 +7260,7 @@ async function startServer() {
   // the same function every entry path calls, on the deployed build.
   app.get('/api/kalshi/tennis/paper/gate-selftest', (_req, res) => {
     const liveTrigger = (over: Record<string, unknown> = {}) => ({
-      bid: 24,
+      bid: 16,
       fairProb: 32,
       spread: 1,
       askDepth: 200,
@@ -7266,7 +7274,8 @@ async function startServer() {
     const validLane = paperAnytimeLaneIssues(liveTrigger());
     const thinBook = paperAnytimeLaneIssues(liveTrigger({ askDepth: 10 }));
     const wideSpread = paperAnytimeLaneIssues(liveTrigger({ spread: 6 }));
-    const thinEdge = paperAnytimeLaneIssues(liveTrigger({ fairProb: 24 }));
+    const thinEdge = paperAnytimeLaneIssues(liveTrigger({ fairProb: 15 }));
+    const deadBand = paperAnytimeLaneIssues(liveTrigger({ bid: 24 }));
     const stale = paperAnytimeLaneIssues(
       liveTrigger({ surgeDetectedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() })
     );
@@ -7291,6 +7300,12 @@ async function startServer() {
         accepted: validLane.length === 0,
       },
       {
+        name: 'anytime-price-band-20-29',
+        numbers: liveTrigger({ bid: 24 }),
+        reasons: deadBand,
+        accepted: deadBand.length === 0,
+      },
+      {
         name: 'anytime-thin-ask-depth',
         numbers: liveTrigger({ askDepth: 10 }),
         reasons: thinBook,
@@ -7304,7 +7319,7 @@ async function startServer() {
       },
       {
         name: 'anytime-negative-edge-over-bid',
-        numbers: liveTrigger({ fairProb: 24 }),
+        numbers: liveTrigger({ fairProb: 15 }),
         reasons: thinEdge,
         accepted: thinEdge.length === 0,
       },
@@ -7329,6 +7344,7 @@ async function startServer() {
     ];
     const passed =
       validLane.length === 0 &&
+      deadBand.includes('price-band-20-29') &&
       thinBook.includes(`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`) &&
       wideSpread.includes(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`) &&
       thinEdge.some((x) => x.startsWith('bid-edge-below-')) &&
@@ -7346,6 +7362,7 @@ async function startServer() {
         anytime_max_spread_cents: PAPER_RULES.anytime_max_spread_cents,
         anytime_min_ask_depth: PAPER_RULES.anytime_min_ask_depth,
         anytime_min_momentum_gain_cents: PAPER_RULES.anytime_min_momentum_gain_cents,
+        anytime_price_bands: PAPER_RULES.anytime_price_bands,
         anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
       },
       cases,

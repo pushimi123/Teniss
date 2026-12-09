@@ -608,7 +608,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dt className="text-slate-500">Value Lane</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.value_lane_enabled === false
-                  ? 'Off · replay lost −191¢ on 121 bets'
+                  ? 'Off · no profitable replay setting'
                   : `On · ask edge +${portfolio.rules.min_ask_edge_cents}¢`}
               </dd>
             </div>
@@ -617,9 +617,9 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
                   ? 'Off'
-                  : `Surge · ≤${portfolio.rules.anytime_max_spread_cents ?? 4}¢ spread · ≥${
-                      portfolio.rules.anytime_min_ask_depth ?? 50
-                    } Ask depth`}
+                  : `Surge · 10–19¢ / 30–60¢ · ≤${
+                      portfolio.rules.anytime_max_spread_cents ?? 4
+                    }¢ spread · ≥${portfolio.rules.anytime_min_ask_depth ?? 50} Ask depth`}
               </dd>
             </div>
             <div>

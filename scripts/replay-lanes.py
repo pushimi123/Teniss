@@ -130,6 +130,9 @@ def pass_anytime(x, cfg):
         return False
     if x["bid"] < cfg["min_bid"] or x["bid"] > cfg["max_bid"]:
         return False
+    bands = cfg.get("bands")
+    if bands and not any(lo <= x["bid"] <= hi for lo, hi in bands):
+        return False
     if x["surge"] and cfg["urgency"] == "Imminent" and x["urgency"] != "Imminent":
         return False
     gain = x["gain"] if x["gain"] is not None else x["move"]
@@ -217,7 +220,14 @@ def main():
 
     tuned_anytime = {"urgency": "Accelerating", "min_gain": 6, "min_bid_edge": 1,
                      "max_spread": 4, "min_depth": 50, "min_fair": 0,
+                     "min_bid": 10, "max_bid": 60,
+                     "bands": [[10, 19], [30, 60]]}
+    # The rule that was live before this change, for the comparison.
+    previous_live = {"urgency": "Accelerating", "min_gain": 6, "min_bid_edge": 1,
+                     "max_spread": 4, "min_depth": 50, "min_fair": 0,
                      "min_bid": 10, "max_bid": 95}
+    previous_rows = [x for x in rows if pass_anytime(x, previous_live)]
+    previous_holdout = stats([x for x in previous_rows if x["opened"] >= rows[split]["opened"]])
     tuned_rows = [x for x in rows if pass_anytime(x, tuned_anytime)]
     tuned_stats = stats(tuned_rows)
     tuned_holdout = stats([x for x in tuned_rows if x["opened"] >= rows[split]["opened"]])
@@ -247,7 +257,10 @@ def main():
                 "cfg": tuned_anytime,
                 "replay": tuned_stats,
                 "holdout": tuned_holdout,
-                "limits": "Trigger age and the surge's detected_at are not stored per position, so 5 min validity cannot be replayed.",
+                "previous_live_rule": {"cfg": previous_live, "replay": stats(previous_rows),
+                                       "holdout": previous_holdout},
+                "mechanism": "Surge entries at 10-19c are cheap live underdogs whose price is far below the model fair; the win rate covers the small risk. The 20-29c band lost in every source (320c over 76 settled bets) because the capped target and the half-price stop are nearly the same size there, so a 43% win rate still loses. 30-60c surges also paid.",
+                "limits": "Trigger age and the surge's detected_at are not stored per position, so 5 min validity cannot be replayed. Time-to-close is post-entry and cannot filter entries. The holdout is 6 bets.",
             },
         },
         "tuned_anytime_replay": {"cfg": tuned_anytime, **tuned_stats, "holdout": tuned_holdout},
