@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-10T14:58:32.623Z",
+  "generated_at": "2026-12-10T16:11:01.274Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "7203784",
-    "built_at": "2026-12-10T14:58:05.856Z",
-    "code_hash": "7a26a96e481a",
-    "local_code_hash": "7a26a96e481a",
+    "commit": "eb45bad",
+    "built_at": "2026-12-10T16:10:32.247Z",
+    "code_hash": "0c8b6615ff52",
+    "local_code_hash": "0c8b6615ff52",
     "runtime_files": [
       "server.ts",
       "worker/entry.ts",
@@ -25,13 +25,13 @@
   "settlement_gate": {
     "source": "stored result on each closed fill; the bundled result map fills rows that settled before the field existed",
     "new_gate": {
-      "fills": 39,
-      "settled": 33,
-      "wins": 23,
-      "losses": 10,
-      "win_rate_pct": 69.7,
-      "price_implied_pct": 53.4,
-      "hold_pnl_cents": 475
+      "fills": 41,
+      "settled": 35,
+      "wins": 24,
+      "losses": 11,
+      "win_rate_pct": 68.6,
+      "price_implied_pct": 54.3,
+      "hold_pnl_cents": 437
     },
     "old_gate": {
       "fills": 39,
@@ -43,35 +43,74 @@
       "hold_pnl_cents": -291
     },
     "all_fills": {
-      "fills": 252,
-      "settled": 243,
-      "wins": 70,
-      "losses": 173,
-      "win_rate_pct": 28.8,
-      "price_implied_pct": 27.9,
-      "hold_pnl_cents": -392
+      "fills": 254,
+      "settled": 245,
+      "wins": 71,
+      "losses": 174,
+      "win_rate_pct": 29,
+      "price_implied_pct": 28.3,
+      "hold_pnl_cents": -430
     },
     "note": "Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result."
   },
-  "closed_rows_with_result": 243,
-  "closed_rows": 252,
+  "closed_rows_with_result": 245,
+  "closed_rows": 254,
   "bands_source": "shared/arb-exit-bands.json, bundled by worker/build.mjs",
   "live_account": {
-    "cash_cents": 801,
-    "open_cost_cents": 291,
-    "open_positions": 5,
-    "deploy_room_cents": 691,
+    "cash_cents": 492,
+    "open_cost_cents": 562,
+    "open_positions": 8,
+    "deploy_room_cents": 386,
     "open_holds": [
       {
-        "event_ticker": "KXITFWMATCH-26DEC10ZANBAR",
-        "player_name": "Aurora Zantedeschi",
+        "event_ticker": "KXITFMATCH-26DEC10FIGJOH",
+        "player_name": "Garrett Johns",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 52,
+        "current_bid_cents": 63,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 108,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10FULSTR",
+        "player_name": "Valeriya Strakhova",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 51,
+        "current_bid_cents": 48,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 106,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC10DELGSC",
+        "player_name": "Jeremy Gschwendtner",
         "lane": "value",
         "status": "open",
-        "entry_price_cents": 60,
-        "current_bid_cents": 59,
+        "entry_price_cents": 61,
+        "current_bid_cents": 64,
         "stop_price_cents": null,
         "contracts": 1,
-        "open_cost_cents": 60,
+        "open_cost_cents": 61,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC10GUAFER",
+        "player_name": "Diego Fernandez Flores",
+        "lane": "value",
+        "status": "open",
+        "entry_price_cents": 56,
+        "current_bid_cents": 76,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 56,
         "payout_if_win_cents": 100,
         "holds_to_settlement": null
       },
@@ -81,7 +120,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 72,
-        "current_bid_cents": 70,
+        "current_bid_cents": 71,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 72,
@@ -120,7 +159,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 47,
-        "current_bid_cents": 46,
+        "current_bid_cents": 45,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 49,
@@ -136,7 +175,67 @@
   },
   "verdicts": [
     {
-      "label": "open_1_Aurora Zantedeschi",
+      "label": "open_1_Garrett Johns",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 50,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 52,
+        "edge_cents": 8.8
+      }
+    },
+    {
+      "label": "open_2_Valeriya Strakhova",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 50,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 51,
+        "edge_cents": 14.9
+      }
+    },
+    {
+      "label": "open_3_Jeremy Gschwendtner",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -161,12 +260,42 @@
       "arb_min_edge_ok": false,
       "passed": true,
       "hold_state": {
-        "entry_price_cents": 60,
-        "edge_cents": 6
+        "entry_price_cents": 61,
+        "edge_cents": 6.1
       }
     },
     {
-      "label": "open_2_Archie Stewart",
+      "label": "open_4_Diego Fernandez Flores",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 50,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": false,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 56,
+        "edge_cents": 7.1
+      }
+    },
+    {
+      "label": "open_5_Archie Stewart",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -196,7 +325,7 @@
       }
     },
     {
-      "label": "open_3_Anais Gabriel",
+      "label": "open_6_Anais Gabriel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -226,7 +355,7 @@
       }
     },
     {
-      "label": "open_4_Chen Dong / Lachlan Vickery",
+      "label": "open_7_Chen Dong / Lachlan Vickery",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -261,7 +390,7 @@
       }
     },
     {
-      "label": "open_5_Kayo Nishimura",
+      "label": "open_8_Kayo Nishimura",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,

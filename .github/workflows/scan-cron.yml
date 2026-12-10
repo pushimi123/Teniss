@@ -23,7 +23,8 @@ jobs:
       - name: Run the board scan and entry pass
         run: |
           set -euo pipefail
-          body=$(curl -sS --max-time 120 -w '\n%{http_code}' \
+          body=$(curl -sS --max-time 120 --retry 3 --retry-all-errors --retry-delay 5 \
+            -w '\n%{http_code}' \
             -H 'x-court-tape-trigger: github-actions' \
             https://court-tape-teafu1.freebuff.site/paper/scan)
           code=${body##*$'\n'}
