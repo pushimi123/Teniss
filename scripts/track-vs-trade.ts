@@ -58,7 +58,15 @@ for (const r of records) {
   }
 }
 
-const joined = [];
+type Joined = {
+  pos: Pos;
+  picked: boolean;
+  wonAtSettlement: boolean;
+  tradeWin: boolean;
+  stop: boolean;
+  pnl: number;
+};
+const joined: Joined[] = [];
 for (const p of book.closed_positions) {
   const rec = latestByEvent.get(p.event_ticker);
   if (!rec || !rec.actual_winner) continue;

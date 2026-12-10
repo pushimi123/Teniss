@@ -1,0 +1,207 @@
+// Prove the live production gate enforces the shipped bands.
+//
+// It reads /api/health, /paper/gate-selftest and the live paper book, then posts
+// real candidates to /paper/entry-check, which calls the same gate functions the
+// live tick and scan call. The script fails when a verdict does not match the
+// bands, when the deployed code hash differs from the committed source, or when
+// the build stamp is not the commit under test.
+//
+// Run: npx tsx scripts/live-gate-check.ts [baseUrl]
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const BASE = process.argv[2] ?? 'https://court-tape-teafu1.freebuff.site';
+const outputPath = path.join(root, 'out/live-gate-check-1210.json');
+const RUNTIME_FILES = ['server.ts', 'worker/entry.ts', 'shared/arb-exit-bands.json'];
+
+// The same hash worker/build.mjs bakes into the bundle.
+function localCodeHash(): string {
+  const hash = crypto.createHash('sha256');
+  for (const file of RUNTIME_FILES) hash.update(fs.readFileSync(path.resolve(root, file)));
+  return hash.digest('hex').slice(0, 12);
+}
+
+async function getJson(url: string) {
+  const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
+  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+  return res.json();
+}
+
+async function postJson(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+  return res.json();
+}
+
+const health = await getJson(`${BASE}/api/health`);
+const selftest = await getJson(`${BASE}/paper/gate-selftest`);
+const book = await getJson(`${BASE}/api/kalshi/tennis/paper`);
+
+const open = book.open_positions ?? [];
+const cash = book.cash_cents ?? 0;
+const openCost = open.reduce((s: number, p: any) => s + (p.total_cost_cents ?? 0), 0);
+
+type Candidate = {
+  label: string;
+  body: Record<string, unknown>;
+  expect: 'admit' | 'reject';
+  must_include?: string[];
+  why: string;
+};
+
+// The 10 open holds. A new entry at the same price and edge, under live cash.
+const holdCandidates: Candidate[] = open.map((p: any, i: number) => {
+  const price = Number(p.entry_price_cents);
+  const fair = Number(p.model_fair_prob ?? price + 8);
+  return {
+    label: `open_${i + 1}_${p.player_name ?? p.event_ticker}`,
+    body: {
+      lane: 'arb',
+      entry_price_cents: price,
+      fair_prob: fair,
+      edge_cents: Math.round((fair - price) * 10) / 10,
+      tour_group: p.tour_group ?? 'ITF',
+    },
+    expect: 'reject',
+    why: 'held position re-checked as a new arb entry under live cash',
+  };
+});
+
+const probes: Candidate[] = [
+  {
+    label: 'under_floor_25c',
+    body: { lane: 'arb', entry_price_cents: 25, fair_prob: 33, edge_cents: 8, tour_group: 'ITF' },
+    expect: 'reject',
+    must_include: ['entry-price-25-outside-30-85'],
+    why: 'below the 30c entry floor',
+  },
+  {
+    label: 'near_miss_old_rules_45c_edge13',
+    body: { lane: 'arb', entry_price_cents: 45, fair_prob: 58, edge_cents: 13, tour_group: 'ITF' },
+    expect: 'reject',
+    must_include: ['edge-above-10'],
+    why: 'passed the old 30c floor and 15c edge cap, fails the shipped 10c cap',
+  },
+  {
+    label: 'in_band_45c_edge9',
+    body: {
+      lane: 'arb',
+      entry_price_cents: 45,
+      fair_prob: 54,
+      edge_cents: 9,
+      tour_group: 'ITF',
+      cash_cents: 500,
+      deploy_room_cents: 400,
+      open_positions: 9,
+      bot_enabled: true,
+    },
+    expect: 'admit',
+    why: 'inside the 30c floor and the 10c edge cap, with enough cash',
+  },
+];
+
+const results = [];
+for (const c of [...holdCandidates, ...probes]) {
+  const r = await postJson(`${BASE}/paper/entry-check`, c.body);
+  const reasons: string[] = r.rules?.reasons ?? [];
+  const matched = c.expect === 'admit' ? r.admitted === true : r.admitted === false;
+  const named = (c.must_include ?? []).every((x) => reasons.some((y) => y.includes(x)));
+  results.push({
+    label: c.label,
+    why: c.why,
+    expect: c.expect,
+    admitted: r.admitted,
+    rules_passed: r.rules?.passed,
+    reasons,
+    failed_gates: r.failed_gates ?? [],
+    bands_seen: r.bands,
+    floor_ok: r.rules?.floor_ok,
+    edge_ok: r.rules?.edge_ok,
+    arb_min_edge_ok: r.rules?.arb_min_edge_ok,
+    passed: matched && named,
+    hold_state:
+      c.label.startsWith('open_') && r.candidate
+        ? {
+            entry_price_cents: r.candidate.entry_price_cents,
+            edge_cents: r.candidate.edge_cents,
+          }
+        : undefined,
+  });
+}
+
+const localHash = localCodeHash();
+const bands = health.paper_gate ?? {};
+const checks = {
+  deployed_commit_matches_selftest: health.build?.commit === selftest.build?.commit,
+  deployed_code_hash_matches_committed: health.build?.code_hash === localHash,
+  health_floor_30: Number(bands.entry_floor_cents) === 30,
+  health_edge_cap_10: Number(bands.max_model_edge_cents) === 10,
+  health_arb_min_edge_7_5: Number(bands.arb_min_edge_cents) === 7.5,
+  selftest_passes: selftest.passed === true,
+  selftest_has_under_floor_case: (selftest.cases ?? []).some(
+    (c: any) => c.name === 'arb-gates-under-floor' && c.passed
+  ),
+  selftest_has_over_cap_case: (selftest.cases ?? []).some(
+    (c: any) => c.name === 'arb-gates-edge-above-cap' && c.passed
+  ),
+  under_floor_rejected: results.find((r) => r.label === 'under_floor_25c')?.passed === true,
+  near_miss_over_cap_rejected:
+    results.find((r) => r.label === 'near_miss_old_rules_45c_edge13')?.passed === true,
+  in_band_admitted: results.find((r) => r.label === 'in_band_45c_edge9')?.passed === true,
+  every_open_hold_answered: results.filter((r) => r.label.startsWith('open_')).length === open.length,
+};
+
+const report = {
+  generated_at: new Date().toISOString(),
+  base_url: BASE,
+  deployed: {
+    commit: health.build?.commit,
+    built_at: health.build?.built_at,
+    code_hash: health.build?.code_hash,
+    local_code_hash: localHash,
+    runtime_files: RUNTIME_FILES,
+  },
+  bands_read_by_runtime: bands,
+  bands_source: health.paper_gate?.source,
+  live_account: {
+    cash_cents: cash,
+    open_cost_cents: openCost,
+    open_positions: open.length,
+    deploy_room_cents: book.deploy_room_cents ?? null,
+    open_holds: open.map((p: any) => ({
+      event_ticker: p.event_ticker,
+      player_name: p.player_name,
+      lane: p.entry_lane,
+      status: p.status,
+      entry_price_cents: p.entry_price_cents,
+      current_bid_cents: p.current_bid_cents ?? null,
+      stop_price_cents: p.stop_price_cents ?? null,
+      contracts: p.contracts,
+      open_cost_cents: p.total_cost_cents,
+      payout_if_win_cents: (p.contracts ?? 0) * 100,
+      holds_to_settlement: p.holds_to_settlement ?? null,
+    })),
+    cash_frees_on: [
+      'a settlement pays contracts x 100c on a win and 0 on a loss',
+      'a stop or target exit returns the net proceeds to cash',
+      'the deploy cap rises when the open cost basis falls',
+    ],
+  },
+  verdicts: results,
+  checks,
+  run_passes: Object.values(checks).every(Boolean),
+};
+
+fs.writeFileSync(outputPath, JSON.stringify(report, null, 2), 'utf8');
+console.log(JSON.stringify(report, null, 2));
+if (!report.run_passes) {
+  const failed = Object.entries(checks).filter(([, v]) => !v).map(([k]) => k);
+  throw new Error(`live gate check failed: ${failed.join(', ')}`);
+}

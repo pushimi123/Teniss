@@ -2,10 +2,32 @@
 // Run: node worker/build.mjs
 
 import { build } from 'esbuild';
+import { execSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
+
+// The live bundle reports exactly which source it was built from, so a deployed
+// instance cannot be confused with the working tree. The code hash covers the
+// files that decide the entry rules, so an evidence-only commit does not change
+// it and a rule change always does.
+const RUNTIME_FILES = ['server.ts', 'worker/entry.ts', 'shared/arb-exit-bands.json'];
+function buildStamp() {
+  let commit = 'unknown';
+  let dirty = '';
+  try {
+    commit = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim();
+    if (execSync('git status --porcelain', { cwd: root }).toString().trim()) dirty = '-dirty';
+  } catch {
+    // A source archive without git still builds; the stamp says unknown.
+  }
+  const hash = crypto.createHash('sha256');
+  for (const file of RUNTIME_FILES) hash.update(fs.readFileSync(path.resolve(root, file)));
+  return { commit: commit + dirty, codeHash: hash.digest('hex').slice(0, 12), builtAt: new Date().toISOString() };
+}
+const stamp = buildStamp();
 const shim = (name) => path.resolve(root, 'worker/shims', name);
 
 const seed = {};

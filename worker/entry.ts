@@ -251,7 +251,9 @@ export default {
           ? '/api/kalshi/tennis/paper/scan'
           : url.pathname === '/paper/gate-selftest'
             ? '/api/kalshi/tennis/paper/gate-selftest'
-            : url.pathname;
+            : url.pathname === '/paper/entry-check'
+              ? '/api/kalshi/tennis/paper/entry-check'
+              : url.pathname;
 
       if (url.pathname.startsWith('/api/') || apiPathname !== url.pathname) {
         const body =

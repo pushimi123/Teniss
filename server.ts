@@ -12,6 +12,16 @@ import {
 } from './src/utils/tennisNames';
 import arbExitRule from './shared/arb-exit-bands.json';
 
+// Injected by worker/build.mjs. They let /api/health and the entry check prove
+// which source the live bundle runs. Under tsx the typeof guard is safe and
+// they stay 'dev'.
+declare const __BUILD_COMMIT__: string | undefined;
+declare const __BUILD_TIME__: string | undefined;
+declare const __BUILD_CODE_HASH__: string | undefined;
+const BUILD_COMMIT = typeof __BUILD_COMMIT__ === 'string' ? __BUILD_COMMIT__ : 'dev';
+const BUILD_TIME = typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : 'dev';
+const BUILD_CODE_HASH = typeof __BUILD_CODE_HASH__ === 'string' ? __BUILD_CODE_HASH__ : 'dev';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -7215,7 +7225,18 @@ async function startServer() {
   app.use(express.json({ limit: '256kb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, timestamp: new Date().toISOString() });
+    res.json({
+      ok: true,
+      timestamp: new Date().toISOString(),
+      build: { commit: BUILD_COMMIT, built_at: BUILD_TIME, code_hash: BUILD_CODE_HASH },
+      paper_gate: {
+        entry_floor_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
+        max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
+        arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
+        anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
+        source: 'shared/arb-exit-bands.json, bundled by worker/build.mjs',
+      },
+    });
   });
 
   app.get('/api/kalshi/tennis/series', async (_req, res) => {
@@ -8009,6 +8030,28 @@ async function startServer() {
         must_fail_at: ['deploy'],
       },
       {
+        // Under the shared 30c entry floor. The fair is also below 40, so the
+        // case names the floor reason it must show.
+        name: 'arb-gates-under-floor',
+        ...arbGates({ entryPriceCents: 25, fairProb: 33, edgeCents: 8 }),
+        expect: 'reject',
+        must_include: ['arb-filter:', 'entry-price-25-outside-30-85'],
+        must_fail_at: ['filter'],
+      },
+      {
+        // Passes the old 15c cap and fails the shipped 10c cap.
+        name: 'arb-gates-edge-above-cap',
+        ...arbGates({ entryPriceCents: 45, fairProb: 56, edgeCents: 11 }),
+        expect: 'reject',
+        must_include: ['edge-above-10'],
+        must_fail_at: ['filter'],
+      },
+      {
+        name: 'arb-gates-edge-cap-boundary',
+        ...arbGates({ entryPriceCents: 45, fairProb: 55, edgeCents: 10 }),
+        expect: 'accept',
+      },
+      {
         name: 'arb-exit-style-per-band',
         reasons:
           paperArbExitStyleForPrice(20) === 'maker' &&
@@ -8054,6 +8097,7 @@ async function startServer() {
     const passed = cases.every((c) => c.passed);
     return res.json({
       generated_at: new Date().toISOString(),
+      build: { commit: BUILD_COMMIT, built_at: BUILD_TIME, code_hash: BUILD_CODE_HASH },
       entry_gates: PAPER_ENTRY_GATES,
       rules: {
         value_lane_enabled: PAPER_RULES.value_lane_enabled,
@@ -8083,6 +8127,100 @@ async function startServer() {
       },
       cases,
       passed,
+    });
+  });
+
+  // Read-only replay of the entry gate for a caller-supplied candidate. It calls
+  // the same functions the tick and the scan call, so it cannot admit a fill the
+  // live bot would reject, and it cannot open a position.
+  app.post('/api/kalshi/tennis/paper/entry-check', (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const num = (v: unknown, fallback: number) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+    const lane = body.lane === 'value' || body.lane === 'anytime' ? body.lane : 'arb';
+    const entryPrice = num(body.entry_price_cents, NaN);
+    const fairProb = num(body.fair_prob, NaN);
+    if (!Number.isFinite(entryPrice) || !Number.isFinite(fairProb)) {
+      res.status(400).json({ error: 'entry_price_cents and fair_prob are required numbers' });
+      return;
+    }
+    const edgeCents =
+      body.edge_cents === undefined
+        ? Math.round((fairProb - entryPrice) * 10) / 10
+        : num(body.edge_cents, 0);
+    const tourGroup = typeof body.tour_group === 'string' ? body.tour_group : 'ITF';
+    const topAngle = typeof body.top_angle === 'string' ? body.top_angle : 'Kalshi W-L Form';
+    const openCost = paperPortfolio.open_positions.reduce((sum, p) => sum + p.total_cost_cents, 0);
+    const account = {
+      cash_cents: num(body.cash_cents, paperPortfolio.cash_cents),
+      deploy_room_cents: num(
+        body.deploy_room_cents,
+        paperDeployCapCents(paperPortfolio.cash_cents, openCost) - openCost
+      ),
+      open_positions: num(body.open_positions, paperPortfolio.open_positions.length),
+      max_open_positions: PAPER_RULES.max_open_positions,
+      bot_enabled:
+        body.bot_enabled === undefined ? paperPortfolio.bot_enabled : Boolean(body.bot_enabled),
+    };
+    const filterReasons = paperEntryFilterIssues({
+      entryPriceCents: entryPrice,
+      fairProb,
+      edgeCents,
+      isBigEdge: edgeCents >= PAPER_RULES.min_ask_edge_cents,
+      isMarginal: true,
+      isSurgeOverride: lane === 'anytime',
+      isArbLane: lane === 'arb',
+      tourGroup,
+      topAngle,
+    });
+    const arbGates =
+      lane === 'arb'
+        ? paperArbGateResults({
+            entryPriceCents: entryPrice,
+            fairProb,
+            edgeCents,
+            tourGroup,
+            topAngle,
+            askSize: num(body.ask_size, 40),
+            spreadCents: num(body.spread_cents, 1),
+            botEnabled: account.bot_enabled,
+            openPositions: account.open_positions,
+            eventAlreadyTraded: Boolean(body.event_already_traded),
+            marketAlreadyWon: Boolean(body.market_already_won),
+            cashCents: account.cash_cents,
+            deployRoomCents: account.deploy_room_cents,
+          })
+        : [];
+    const failed = arbGates.filter((g) => !g.passed);
+    res.json({
+      generated_at: new Date().toISOString(),
+      build: { commit: BUILD_COMMIT, built_at: BUILD_TIME, code_hash: BUILD_CODE_HASH },
+      bands: {
+        entry_floor_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
+        max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
+        arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
+        anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
+        arb_price_range_cents: PAPER_RULES.arb_price_range_cents,
+      },
+      bands_source: 'shared/arb-exit-bands.json, bundled by worker/build.mjs',
+      candidate: {
+        lane,
+        entry_price_cents: entryPrice,
+        fair_prob: fairProb,
+        edge_cents: edgeCents,
+        tour_group: tourGroup,
+      },
+      account,
+      rules: {
+        passed: filterReasons.length === 0,
+        reasons: filterReasons,
+        floor_ok: entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS,
+        edge_ok: edgeCents <= PAPER_MAX_MODEL_EDGE_CENTS,
+        arb_min_edge_ok: edgeCents >= PAPER_ARB_MIN_EDGE_CENTS,
+      },
+      gates: arbGates,
+      failed_gates: failed.map((g) => g.name),
+      admitted: lane === 'arb' ? failed.length === 0 : filterReasons.length === 0,
+      note: 'Read-only. Calls the same gate functions as the live tick and scan; it cannot open a position.',
     });
   });
 
