@@ -2450,6 +2450,8 @@ interface PaperPosition {
   settlement_time_source?: 'kalshi' | 'backfill' | 'discovery';
   // The match result, stored when the position settles. Older rows have none.
   result?: 'yes' | 'no' | 'void' | null;
+  // Why the last settlement lookup failed. Cleared on a good reply.
+  settlement_error?: string | null;
   // Set only while a position is held past its profit target.
   hold_reason?: string | null;
   peak_bid_cents?: number | null;
@@ -4054,6 +4056,7 @@ async function paperTradingTickCore(
           pos.current_bid_cents = norm.yes_bid;
           pos.current_ask_cents = norm.yes_ask;
           pos.updated_at = nowIso;
+          pos.settlement_error = null;
 
           const isFinal =
             norm.status === 'settled' ||
@@ -4250,8 +4253,11 @@ async function paperTradingTickCore(
               continue;
             }
           }
-        } catch {
-          // Keep position open until Kalshi returns definitive settlement
+        } catch (err) {
+          // Keep the position open until Kalshi returns a result, but state why
+          // the check failed so a stuck row is visible on the book.
+          pos.settlement_error = err instanceof Error ? err.message : 'settlement check failed';
+          mutated = true;
         }
         remainingOpen.push(pos);
       }

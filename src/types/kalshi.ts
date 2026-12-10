@@ -699,6 +699,7 @@ export interface PaperPosition {
   settlement_time_source?: 'kalshi' | 'backfill' | 'discovery';
   // The match result, stored when the position settles. Older rows have none.
   result?: 'yes' | 'no' | 'void' | null;
+  settlement_error?: string | null;
   hold_reason?: string | null;
   peak_bid_cents?: number | null;
   trailing_stop_cents?: number | null;
