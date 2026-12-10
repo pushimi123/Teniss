@@ -1,0 +1,553 @@
+{
+  "generated_at": "2026-12-10T11:46:05.529Z",
+  "base_url": "https://court-tape-teafu1.freebuff.site",
+  "deployed": {
+    "commit": "8ba6010",
+    "built_at": "2026-12-10T11:45:18.094Z",
+    "code_hash": "b4e967470783",
+    "local_code_hash": "b4e967470783",
+    "runtime_files": [
+      "server.ts",
+      "worker/entry.ts",
+      "shared/arb-exit-bands.json"
+    ]
+  },
+  "bands_read_by_runtime": {
+    "entry_floor_cents": 30,
+    "max_model_edge_cents": 10,
+    "arb_min_edge_cents": 7.5,
+    "anytime_max_ask_edge_cents": 10,
+    "source": "shared/arb-exit-bands.json, bundled by worker/build.mjs"
+  },
+  "bands_source": "shared/arb-exit-bands.json, bundled by worker/build.mjs",
+  "live_account": {
+    "cash_cents": 1062,
+    "open_cost_cents": 425,
+    "open_positions": 10,
+    "deploy_room_cents": 913,
+    "open_holds": [
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10LUKGAS",
+        "player_name": "Andre Lukosiute",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 31,
+        "current_bid_cents": 4,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 33,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10BERCHO",
+        "player_name": "Seo Yun Choi",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 38,
+        "current_bid_cents": 0,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 40,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC10LIVDOM",
+        "player_name": "Ferdinand Livet Novkirichka",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 31,
+        "current_bid_cents": 15,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 33,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10SIMTSU",
+        "player_name": "Diana-Ioana Simionescu",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 49,
+        "current_bid_cents": 95,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 51,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10CATGAB",
+        "player_name": "Anais Gabriel",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 43,
+        "current_bid_cents": 42,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 45,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFMATCH-26DEC10RISMAD",
+        "player_name": "Dragos Nicolae Madaras",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 37,
+        "current_bid_cents": 0,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 39,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXATPCHALLENGERMATCH-26DEC10SAMHOO",
+        "player_name": "Kasidit Samrej",
+        "lane": "anytime-profit",
+        "status": "open",
+        "entry_price_cents": 10,
+        "current_bid_cents": 0,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 20,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC10BECMCCSENULR",
+        "player_name": "Nicola Senn / Nicolas Ulrich",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 48,
+        "current_bid_cents": 33,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 50,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFDOUBLES-26DEC09BECMILDONVIC",
+        "player_name": "Chen Dong / Lachlan Vickery",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 31,
+        "current_bid_cents": 31,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 65,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC09NISBEC",
+        "player_name": "Kayo Nishimura",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 47,
+        "current_bid_cents": 45,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 49,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      }
+    ],
+    "cash_frees_on": [
+      "a settlement pays contracts x 100c on a win and 0 on a loss",
+      "a stop or target exit returns the net proceeds to cash",
+      "the deploy cap rises when the open cost basis falls"
+    ]
+  },
+  "verdicts": [
+    {
+      "label": "open_1_Andre Lukosiute",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "edge-above-10"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": false,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 31,
+        "edge_cents": 22.3
+      }
+    },
+    {
+      "label": "open_2_Seo Yun Choi",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 38,
+        "edge_cents": 8.2
+      }
+    },
+    {
+      "label": "open_3_Ferdinand Livet Novkirichka",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "edge-above-10"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": false,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 31,
+        "edge_cents": 10.6
+      }
+    },
+    {
+      "label": "open_4_Diana-Ioana Simionescu",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "edge-above-10"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": false,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 49,
+        "edge_cents": 10.9
+      }
+    },
+    {
+      "label": "open_5_Anais Gabriel",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 43,
+        "edge_cents": 8.2
+      }
+    },
+    {
+      "label": "open_6_Dragos Nicolae Madaras",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 37,
+        "edge_cents": 9.8
+      }
+    },
+    {
+      "label": "open_7_Kasidit Samrej",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "entry-price-10-outside-30-85",
+        "edge-above-10",
+        "fair-20.8-below-40"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": false,
+      "edge_ok": false,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 10,
+        "edge_cents": 10.8
+      }
+    },
+    {
+      "label": "open_8_Nicola Senn / Nicolas Ulrich",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 48,
+        "edge_cents": 7.8
+      }
+    },
+    {
+      "label": "open_9_Chen Dong / Lachlan Vickery",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 31,
+        "edge_cents": 9.2
+      }
+    },
+    {
+      "label": "open_10_Kayo Nishimura",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "edge-above-10"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": false,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 47,
+        "edge_cents": 10.6
+      }
+    },
+    {
+      "label": "under_floor_25c",
+      "why": "below the 30c entry floor",
+      "expect": "reject",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "entry-price-25-outside-30-85",
+        "fair-33-below-40"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": false,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true
+    },
+    {
+      "label": "near_miss_old_rules_45c_edge13",
+      "why": "passed the old 30c floor and 15c edge cap, fails the shipped 10c cap",
+      "expect": "reject",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "edge-above-10"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": false,
+      "arb_min_edge_ok": true,
+      "passed": true
+    },
+    {
+      "label": "in_band_45c_edge9",
+      "why": "inside the 30c floor and the 10c edge cap, with enough cash",
+      "expect": "admit",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true
+    }
+  ],
+  "checks": {
+    "deployed_commit_matches_selftest": true,
+    "deployed_code_hash_matches_committed": true,
+    "health_floor_30": true,
+    "health_edge_cap_10": true,
+    "health_arb_min_edge_7_5": true,
+    "selftest_passes": true,
+    "selftest_has_under_floor_case": true,
+    "selftest_has_over_cap_case": true,
+    "under_floor_rejected": true,
+    "near_miss_over_cap_rejected": true,
+    "in_band_admitted": true,
+    "every_open_hold_answered": true
+  },
+  "run_passes": true
+}
