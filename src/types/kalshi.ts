@@ -765,6 +765,18 @@ export interface CrossFeedArbitrageOpportunity {
   status: 'detected' | 'executed' | 'expired';
 }
 
+// Real match results for one rule set. wins counts a stored result equal to
+// the side; hold_pnl_cents is the payout if every settled fill were held.
+export interface GateSettlementStats {
+  fills: number;
+  settled: number;
+  wins: number;
+  losses: number;
+  win_rate_pct: number;
+  price_implied_pct: number;
+  hold_pnl_cents: number;
+}
+
 export interface PaperPortfolioResponse {
   bot_enabled: boolean;
   execution_mode?: 'resting_limit_maker' | 'market_taker';
@@ -786,9 +798,18 @@ export interface PaperPortfolioResponse {
   gate_win_rate?: {
     rule: string;
     basis: string;
+    settlement_note?: string;
     all_fills: { fills: number; wins: number; losses: number; win_rate_pct: number };
     accepted_all_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
     note: string;
+    // Real match results from the closed book, not a P&L replay.
+    settlement?: {
+      source: string;
+      new_gate: GateSettlementStats;
+      old_gate: GateSettlementStats;
+      all_fills: GateSettlementStats;
+      note: string;
+    };
   };
   deposits?: Array<{ at: string; amount_cents: number; note: string }>;
   total_deposits_cents?: number;

@@ -26,6 +26,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const KALSHI_BASE_URL = 'https://api.elections.kalshi.com/trade-api/v2';
+// Match results for the closed book, refreshed by scripts/settlement-rule-scan.mjs.
+// A settled row stores its own result; this map covers rows that settled before
+// the field existed, so the site can show a real-result win rate.
+import marketResults from './fixtures/market-results-1210.json';
+const PAPER_MARKET_RESULTS = ((marketResults as { results?: Record<string, string | null> })
+  .results ?? {}) as Record<string, string | null>;
 const ESPN_WEB_URL = 'https://site.web.api.espn.com';
 const TICKER_RE = /^[A-Z0-9_-]{2,80}$/;
 
@@ -100,6 +106,9 @@ interface CacheEntry<T> {
 }
 
 const cache = new Map<string, CacheEntry<unknown>>();
+// When the open board was last fetched fresh. A book read uses this to decide
+// whether to run a full scan or to work from the cached board.
+let lastOpenBoardScanAt = 0;
 
 interface ConfidenceObservation {
   ts: number;
@@ -2592,7 +2601,10 @@ const PAPER_RULES = {
   // 191c over 121 bets and no setting with 20+ bets pays, so it is off. The
   // surge lane paid +208c over 21 bets with the price-band and depth rule
   // below, and the newest 6 of those bets made +57c.
-  value_lane_enabled: false,
+  // The new 40c gate is measured on the value lane's entries: 11 settled fills,
+  // 9 wins. The lane lost under the old gate, not under this one, so it runs
+  // with the same gate and holds a 40c+ fill to the match result.
+  value_lane_enabled: true,
   arb_lane_enabled: true,
   // The entry band and the per-band exit both come from shared/arb-exit-bands.json,
   // the same file scripts/arb-maker-vs-hold.py reads for the table. The 20c
@@ -2725,13 +2737,11 @@ function paperEntryFilterIssues(input: {
   if (!input.isBigEdge && !input.isSurgeOverride && !input.isMarginal) {
     reasons.push('no-edge-path');
   }
-  // Each lane reads its own band, so the two price gates cannot drift apart.
-  const priceBand = input.isArbLane
-    ? PAPER_RULES.arb_price_range_cents
-    : PAPER_RULES.price_range_cents;
-  // The arb floor is the shared rule file's entry floor, not the band low: the
-  // exit bands still cover 20-29c for an older position.
-  const priceFloor = input.isArbLane ? PAPER_RULES.arb_entry_floor_cents : priceBand[0];
+  // Every lane reads the same gate band and the same shared floor. The value
+  // lane's old 30-60c band would let a 30-39c fill through after the floor rose
+  // to 40c, so the band is the arb band for every lane.
+  const priceBand = PAPER_RULES.arb_price_range_cents;
+  const priceFloor = PAPER_RULES.min_entry_price_cents;
   if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
     reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
   }
@@ -3232,12 +3242,30 @@ initPaperArchiveCounts();
 
 let paperPortfolio: PersistedPaperPortfolio = loadPaperPortfolio();
 
+// A settled row stores its result. Rows that settled before that field existed
+// take it from the bundled result map, so the site can show a real-result win
+// rate without a second fetch.
+function paperBackfillMatchResults(book: PersistedPaperPortfolio) {
+  for (const p of book.closed_positions) {
+    if (p.result === 'yes' || p.result === 'no') continue;
+    const r = PAPER_MARKET_RESULTS[p.market_ticker];
+    if (r === 'yes' || r === 'no') p.result = r;
+  }
+}
+function paperMatchOutcome(p: PaperPosition): 'yes' | 'no' | null {
+  if (p.result === 'yes' || p.result === 'no') return p.result;
+  const r = PAPER_MARKET_RESULTS[p.market_ticker];
+  return r === 'yes' || r === 'no' ? r : null;
+}
+paperBackfillMatchResults(paperPortfolio);
+
 // The Worker entry holds a D1 lock around each tick, reloads the stored book
 // and then calls this hook. One copy of the book is in charge at a time, so a
 // second instance can no longer trade from a stale copy and overwrite the
 // fills the first one saved.
 (globalThis as any).__courtTapeReloadPaperBook = () => {
   paperPortfolio = loadPaperPortfolio();
+  paperBackfillMatchResults(paperPortfolio);
   lastPaperDiskSaveMs = 0;
 };
 
@@ -3352,11 +3380,13 @@ function paperPositionExitStyle(p: PaperPosition): 'settlement' | 'maker' {
   return 'settlement';
 }
 
-// The arb lane bets on the model, so it takes the settlement payout instead of
-// a capped maker exit. One rule for every exit path; a change here reaches the
-// live tick, the absent-market path and the settlement check.
+// The arb and value lanes bet on the model, so a 40c+ fill takes the settlement
+// payout instead of a capped maker exit. One rule for every exit path; a change
+// here reaches the live tick, the absent-market path and the settlement check.
 function paperPositionHoldsToSettlement(p: PaperPosition): boolean {
-  return paperPositionLane(p) === 'arb' && paperPositionExitStyle(p) === 'settlement';
+  const lane = paperPositionLane(p);
+  if (lane !== 'arb' && lane !== 'value') return false;
+  return paperPositionExitStyle(p) === 'settlement';
 }
 
 // A resting Ask Sell at fair-1c. It fills as a maker order when the Bid reaches
@@ -3510,6 +3540,40 @@ function buildPaperPortfolioResponse() {
   // No lane split here: older rows carry no stored lane tag, and the response
   // mapper infers one for display. Price and edge are stored on every row.
 
+  // Real match results, not a P&L replay. A settled row's stored result says
+  // whether the side won; hold_pnl is the payout if the fill were held.
+  const settleStats = (keep: (p: PaperPosition) => boolean) => {
+    const rows = paperPortfolio.closed_positions.filter(keep);
+    const settled = rows
+      .map((p) => ({ p, outcome: paperMatchOutcome(p) }))
+      .filter((r): r is { p: PaperPosition; outcome: 'yes' | 'no' } => r.outcome !== null);
+    const wins = settled.filter((r) => r.outcome === r.p.side).length;
+    const implied = settled.length
+      ? settled.reduce((s, r) => s + r.p.entry_price_cents, 0) / settled.length
+      : 0;
+    const hold = settled.reduce(
+      (s, r) =>
+        s +
+        (r.outcome === r.p.side
+          ? (100 - r.p.entry_price_cents) * r.p.contracts - r.p.entry_fee_cents
+          : -r.p.total_cost_cents),
+      0
+    );
+    return {
+      fills: rows.length,
+      settled: settled.length,
+      wins,
+      losses: settled.length - wins,
+      win_rate_pct: settled.length ? Math.round((1000 * wins) / settled.length) / 10 : 0,
+      price_implied_pct: Math.round(implied * 10) / 10,
+      hold_pnl_cents: hold,
+    };
+  };
+  const oldGateAccepts = (p: PaperPosition) =>
+    p.entry_price_cents >= 30 &&
+    Number(p.edge_at_entry_cents ?? 0) <= 10 &&
+    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= 8;
+
   return {
     bot_enabled: paperPortfolio.bot_enabled,
     execution_mode: 'resting_limit_maker' as const,
@@ -3534,11 +3598,19 @@ function buildPaperPortfolioResponse() {
     gate_win_rate: {
       rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}`,
       settlement_note:
-        'New arb fills at 40c and up hold to the match result, so their recorded win is the settled win.',
+        'New arb and value fills at 40c and up hold to the match result, so their recorded win is the settled win.',
       basis: 'closed positions in storage; a win is realized P&L above 0',
       all_fills: replayRows(paperPortfolio.closed_positions),
       accepted_all_lanes: replayRows(replayAccepted),
       note: 'History replayed through the current gate. It is not a promise about future fills.',
+      settlement: {
+        source:
+          'stored result on each closed fill; the bundled result map fills rows that settled before the field existed',
+        new_gate: settleStats(replayAccepts),
+        old_gate: settleStats(oldGateAccepts),
+        all_fills: settleStats(() => true),
+        note: 'Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result.',
+      },
     },
     maker_stats: {
       maker_orders_count: makerOrdersCount,
@@ -4354,9 +4426,11 @@ async function paperTradingTickCore(
           const bid = m.yes_bid;
           if (ask === null || bid === null || bid <= 0) continue;
           // The maker fill is at the bid, so apply the price band to the bid.
+          // The shared gate band, not the old 30-60c value band: a 61-85c
+          // favourite that clears the gate must reach the filter.
           const inPriceBand =
-            bid >= PAPER_RULES.price_range_cents[0] &&
-            bid <= PAPER_RULES.price_range_cents[1];
+            bid >= PAPER_RULES.min_entry_price_cents &&
+            bid <= PAPER_RULES.arb_price_range_cents[1];
           const spread = ask - bid;
           // The hard spread limit; the any-time lane may use the wider
           // momentum limit. The exact lane spread check is below.
@@ -4839,6 +4913,12 @@ async function paperTradingTickCore(
                 : c.isMomentum
                   ? 'momentum'
                   : 'value',
+              // A 40c+ value fill holds to the match result. The gate's win rate
+              // is measured with that exit, so the lane must use it too.
+              exit_style:
+                !c.anytimeProfit && !c.isMomentum && entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS
+                  ? 'settlement'
+                  : undefined,
               model_fair_prob: c.fairProb,
               kalshi_mid_at_entry: c.kalshiMid,
               edge_at_entry_cents: c.askEdge,
@@ -7134,6 +7214,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         await syncLedgerWithAnalyticsAndOpenEvents(dedupedEvents);
         await runPaperTradingTick(dedupedEvents);
         setCached('board_events_open', dedupedEvents, 9000);
+        lastOpenBoardScanAt = Date.now();
       } else {
         dedupedEvents.sort((a, b) => {
           const ta = a.last_updated_ts ? Date.parse(a.last_updated_ts) : 0;
@@ -7523,15 +7604,18 @@ async function startServer() {
   app.get('/api/kalshi/tennis/paper', async (_req, res) => {
     const cachedBoard = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
     if (cachedBoard) markPaperPositions(cachedBoard);
-    // A book read also settles finished positions. The full board tick can use
-    // up the Worker's subrequest budget before it reaches every open hold, so
-    // this pass costs one market lookup per position instead.
-    if (paperPortfolio.open_positions.length > 0) {
-      try {
-        await runPaperTradingTick([]);
-      } catch {
-        // A failed settlement pass must not block the book.
+    try {
+      if (!cachedBoard || Date.now() - lastOpenBoardScanAt > 60_000) {
+        // No fresh board: run the same full scan the Live tab runs. The page
+        // polls this route every second, so this is how a reader keeps the bot
+        // trading instead of only settling what it already holds.
+        await getBoardPayload('open', true);
+      } else {
+        // A board under a minute old drives entries and settlement together.
+        await runPaperTradingTick(cachedBoard);
       }
+    } catch {
+      // A failed scan must not block the book.
     }
     res.json(buildPaperPortfolioResponse());
   });
@@ -7974,11 +8058,22 @@ async function startServer() {
     // Run one live-surge trigger through the lane, overriding one number per case.
     const lane = (over: Record<string, unknown> = {}) =>
       paperAnytimeLaneIssues(liveTrigger(over));
-    // The disabled value lane must reject the same numbers.
+    // The value lane now runs under the same 40c gate, so these numbers pass.
     const valueControl = paperEntryFilterIssues({
       entryPriceCents: 45,
       fairProb: 55,
       edgeCents: 15,
+      isBigEdge: true,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
+    const valueBelowFloor = paperEntryFilterIssues({
+      entryPriceCents: 35,
+      fairProb: 60,
+      edgeCents: 25,
       isBigEdge: true,
       isMarginal: true,
       isSurgeOverride: false,
@@ -8092,10 +8187,19 @@ async function startServer() {
         must_include: ['no-anytime-trigger'],
       },
       {
-        name: 'value-lane-disabled-control',
+        name: 'value-lane-gate-pass',
         reasons: valueControl,
+        expect: 'accept',
+      },
+      {
+        // 35c is under the shared floor even though it is inside the old
+        // value band, and 25c of edge is over the cap.
+        name: 'value-lane-below-floor',
+        reasons: valueBelowFloor,
         expect: 'reject',
-        must_include: ['value-lane-disabled'],
+        must_include: [
+          `entry-price-35-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
+        ],
       },
       { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
       {

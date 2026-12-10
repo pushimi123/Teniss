@@ -615,7 +615,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.value_lane_enabled === false
                   ? 'Off · no profitable replay setting'
-                  : `On · ask edge +${portfolio.rules.min_ask_edge_cents}¢`}
+                  : `On · same ${portfolio.rules.arb_entry_floor_cents ?? 40}¢ gate · holds to result`}
               </dd>
             </div>
             <div>
@@ -678,7 +678,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            New gate from 10 Dec: the entry price must be at least 40¢, the model must rate the side a favourite (50% or more), and the model edge may not exceed 20¢. The 30–39¢ band is gone: it won 15 of 40 settled fills (37.5%) against a 33.6% price baseline. The 8¢ fair margin is gone too: the match results show it did not win more (67.9% with it, 72.7% without), and it removed 6 fills. The 20¢ cap replaces the 10¢ cap because the 10–20¢ edge fills at these prices won 10 of 15 settled. The new gate takes 38 closed fills against 31 for the old one, and wins 24 of 33 on the real match results (72.7%) against 15 of 30. Its later 30% half won 17 of 23 (73.9%) against a 51.6% price baseline (p = 0.037). The recorded rate of the closed set is 55.3% because most of those fills closed under the old take-profit and stop; a new fill holds to the match result, so both numbers agree. The surge lane keeps its 8¢ gap over the bid and its own 10¢ ask-edge cap. The value lane is off because the replay shows it lost money.
+            New gate from 10 Dec: the entry price must be at least 40¢, the model must rate the side a favourite (50% or more), the model edge may not exceed 20¢, and there is no extra fair margin. The 30–39¢ band is gone: it won 15 of 40 settled fills (37.5%) against a 33.6% price baseline. The 8¢ fair margin is gone too: the match results show it did not win more (67.9% with it, 72.7% without), and it removed 6 fills. The 20¢ cap replaces the 10¢ cap because the 10–20¢ edge fills at these prices won 10 of 15 settled. A 40¢+ fill on the arb or value lane holds to the match result, so its recorded win is the settled win. The surge lane keeps its 8¢ gap over the bid and its own 10¢ ask-edge cap. The value lane runs under the same gate because 9 of its 11 settled fills under the gate won.
           </p>
           {portfolio?.gate_win_rate && (
             <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -689,6 +689,23 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               {portfolio.gate_win_rate.accepted_all_lanes.losses}L). All{' '}
               {portfolio.gate_win_rate.all_fills.fills} closed fills win{' '}
               {portfolio.gate_win_rate.all_fills.win_rate_pct}%.
+            </p>
+          )}
+          {portfolio?.gate_win_rate?.settlement && (
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Real match results on the closed book: the current gate won{' '}
+              {portfolio.gate_win_rate.settlement.new_gate.wins} of{' '}
+              {portfolio.gate_win_rate.settlement.new_gate.settled} settled fills (
+              {portfolio.gate_win_rate.settlement.new_gate.win_rate_pct}%) against a{' '}
+              {portfolio.gate_win_rate.settlement.new_gate.price_implied_pct}% price baseline,
+              and paid {portfolio.gate_win_rate.settlement.new_gate.hold_pnl_cents >= 0 ? '+' : ''}
+              {portfolio.gate_win_rate.settlement.new_gate.hold_pnl_cents}¢ if every fill were held.
+              The old 30¢/8¢ gate won {portfolio.gate_win_rate.settlement.old_gate.wins} of{' '}
+              {portfolio.gate_win_rate.settlement.old_gate.settled} (
+              {portfolio.gate_win_rate.settlement.old_gate.win_rate_pct}%). Every closed fill won{' '}
+              {portfolio.gate_win_rate.settlement.all_fills.wins} of{' '}
+              {portfolio.gate_win_rate.settlement.all_fills.settled} (
+              {portfolio.gate_win_rate.settlement.all_fills.win_rate_pct}%).
             </p>
           )}
         </div>

@@ -175,6 +175,19 @@ const checks = {
   fair_below_50_rejected: results.find((r) => r.label === 'fair_below_50c')?.passed === true,
   in_band_admitted: results.find((r) => r.label === 'in_band_45c_edge9')?.passed === true,
   every_open_hold_answered: results.filter((r) => r.label.startsWith('open_')).length === open.length,
+  value_lane_on: book.rules?.value_lane_enabled === true,
+  settlement_block_present: Boolean(book.gate_win_rate?.settlement?.new_gate),
+  settlement_new_gate_sample_30: Number(book.gate_win_rate?.settlement?.new_gate?.settled ?? 0) >= 30,
+  settlement_new_gate_beats_baseline:
+    Number(book.gate_win_rate?.settlement?.new_gate?.win_rate_pct ?? 0) >
+    Number(book.gate_win_rate?.settlement?.new_gate?.price_implied_pct ?? 100),
+  settlement_old_gate_weaker:
+    Number(book.gate_win_rate?.settlement?.old_gate?.win_rate_pct ?? 100) <
+    Number(book.gate_win_rate?.settlement?.new_gate?.win_rate_pct ?? 0),
+  settlement_backfill_complete:
+    (book.closed_positions ?? []).filter((p: any) => p.result === 'yes' || p.result === 'no')
+      .length >=
+    Math.floor((book.closed_positions ?? []).length * 0.95),
 };
 
 const report = {
@@ -188,6 +201,11 @@ const report = {
     runtime_files: RUNTIME_FILES,
   },
   bands_read_by_runtime: bands,
+  settlement_gate: book.gate_win_rate?.settlement ?? null,
+  closed_rows_with_result: (book.closed_positions ?? []).filter(
+    (p: any) => p.result === 'yes' || p.result === 'no'
+  ).length,
+  closed_rows: (book.closed_positions ?? []).length,
   bands_source: health.paper_gate?.source,
   live_account: {
     cash_cents: cash,
