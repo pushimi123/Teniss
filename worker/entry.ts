@@ -361,6 +361,33 @@ export default {
         return new Response(result.body ?? null, { status: result.statusCode, headers });
       }
 
+      // A visit to the page is also a scan. The single-page app polls the book
+      // itself, but a crawler or a plain link check does not run JavaScript, so
+      // the entry page starts one background tick here. The route is the same
+      // portfolio read the app makes, so the same gate and the same lock run.
+      if (
+        request.method === 'GET' &&
+        (url.pathname === '/' || url.pathname === '/index.html') &&
+        ctx &&
+        typeof ctx.waitUntil === 'function'
+      ) {
+        ctx.waitUntil(
+          app
+            .handle({
+              method: 'GET',
+              pathname: '/api/kalshi/tennis/paper',
+              searchParams: new URLSearchParams(),
+              headers: new Headers({ 'x-court-tape-trigger': 'page-load' }),
+              body: undefined,
+            })
+            .then(() => {
+              scheduleSave(env);
+              return saveChain;
+            })
+            .catch(() => {})
+        );
+      }
+
       const asset = await env.ASSETS.fetch(request);
       if (asset.status !== 404) return asset;
       return env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
