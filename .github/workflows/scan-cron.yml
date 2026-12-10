@@ -2,14 +2,23 @@
 #
 # The site platform has no cron field, no durable alarm, and blocks a Worker
 # fetch to its own hostname (HTTP 522), so the deployed Worker cannot schedule
-# itself. This workflow is the external trigger. GitHub only runs a scheduled
-# workflow that exists on the default branch, so this file must be on main.
+# itself. This workflow is the external trigger.
+#
+# Three ways in, so a run never depends on a hand click:
+#   schedule: the five-minute cron. GitHub runs it only from the default branch.
+#   push: a push to main runs one scan, so the workflow proves itself at once.
+#   workflow_dispatch: a manual run from the Actions tab.
 name: paper-scan
 
 on:
   schedule:
     - cron: "*/5 * * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: paper-scan
@@ -23,6 +32,7 @@ jobs:
       - name: Run the board scan and entry pass
         run: |
           set -euo pipefail
+          echo "event=${{ github.event_name }} ref=${{ github.ref }}"
           body=$(curl -sS --max-time 120 --retry 3 --retry-all-errors --retry-delay 5 \
             -w '\n%{http_code}' \
             -H 'x-court-tape-trigger: github-actions' \
