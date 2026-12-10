@@ -26,10 +26,12 @@ const cachePath = path.resolve(root, 'fixtures/market-results-1210.json');
 const outputPath = path.resolve(root, 'out/margin-settlement-1210.json');
 const KALSHI = 'https://api.elections.kalshi.com/trade-api/v2/markets/';
 
-const rule = JSON.parse(fs.readFileSync(path.resolve(root, 'shared/arb-exit-bands.json'), 'utf8'));
-const FLOOR = Number(rule.entry_floor_cents);
-const MAX_EDGE = Number(rule.max_edge_cents);
-const MARGIN = Number(rule.min_entry_margin_cents);
+// This is the 10 Dec test of the 8c margin at the 30c floor. The numbers are
+// pinned here on purpose: a later live-gate change must not rewrite the
+// evidence that the margin won no more matches.
+const FLOOR = 30;
+const MAX_EDGE = 10;
+const MARGIN = 8;
 
 const book = JSON.parse(fs.readFileSync(bookPath, 'utf8'));
 const fills = [...book.closed_positions].sort(
