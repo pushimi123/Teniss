@@ -125,18 +125,24 @@ GitHub still creates a run when the repository token calls `workflow_dispatch`
 `paper-loop` concurrency group, so the chain is continuous and only one run
 trades. Each run then scans the live site four times, five minutes apart.
 
-Observed on 10 December 2026:
+Observed on 10 December 2026, every row written by a GitHub runner with no page
+open and nobody calling the endpoint:
 
-| run (created) | event | scans recorded in the book |
-| --- | --- | --- |
-| 20:53:26Z | push (starter) | 20:53:35Z, 20:58:41Z, 21:03:45Z, 21:08:49Z |
-| 20:53:32Z | workflow_dispatch (queued by the starter) | 21:09:01Z, 21:14:13Z |
+| book scan (`source=github-actions`) | run |
+| --- | --- |
+| 20:53:35Z, 20:58:41Z, 21:03:45Z, 21:08:49Z | push run, created 20:53:26Z |
+| 21:09:01Z, 21:14:13Z, 21:19:17Z | workflow_dispatch run, created 20:53:32Z |
+| 21:23:39Z, 21:29:34Z, 21:34:39Z, 21:39:42Z | push run, created 21:23:30Z |
+| 21:39:55Z onward | workflow_dispatch run, created 21:39:44Z |
 
-Every row is `source=github-actions` in the book's `scan_history`, written with
-no page open and nobody calling the endpoint. Runs show the chain re-arming:
-the starter queued the 20:53:32Z run six seconds after it began, and that run
-queued the next one at 21:08:56Z while it was still in progress. The successor is
-queued first, so a failed scan cannot break the chain.
+The chain re-arms by itself: the 21:23:30Z run ended and its dispatch step
+created the 21:39:44Z run, which started on its own and scanned at 21:39:55Z.
+The handover is 13 seconds, so the five-minute beat does not break.
+
+A first version of the loop dispatched its successor at the start of the run.
+That successor sat pending on the concurrency group and the next push cancelled
+it, so the design moved the dispatch to a final `if: always()` step. Now exactly
+one successor exists at a time, and a failed scan cannot break the chain.
 
 The deployed build served every scan. `/api/health` reports
 `min_model_fair_prob: 55` throughout, and the book's own rule text reads the 55%

@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-10T20:51:24.472Z",
+  "generated_at": "2026-12-10T21:17:49.309Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "3c46ebd",
-    "built_at": "2026-12-10T20:48:12.345Z",
+    "commit": "74343f9",
+    "built_at": "2026-12-10T21:16:22.956Z",
     "code_hash": "4eee409be8e6",
     "local_code_hash": "4eee409be8e6",
     "runtime_files": [
@@ -25,211 +25,146 @@
   "settlement_gate": {
     "source": "stored result on each closed fill; the bundled result map fills rows that settled before the field existed",
     "new_gate": {
-      "fills": 36,
+      "fills": 40,
+      "settled": 34,
+      "wins": 26,
+      "losses": 8,
+      "win_rate_pct": 76.5,
+      "price_implied_pct": 59.5,
+      "hold_pnl_cents": 514
+    },
+    "previous_floor": {
+      "fills": 35,
       "settled": 30,
       "wins": 23,
       "losses": 7,
       "win_rate_pct": 76.7,
-      "price_implied_pct": 59.4,
-      "hold_pnl_cents": 459
-    },
-    "previous_floor": {
-      "fills": 32,
-      "settled": 27,
-      "wins": 21,
-      "losses": 6,
-      "win_rate_pct": 77.8,
-      "price_implied_pct": 60.6,
-      "hold_pnl_cents": 462
+      "price_implied_pct": 60.9,
+      "hold_pnl_cents": 466
     },
     "split": {
       "method": "settled picks that clear the 40c baseline gate, sorted by opened_at and cut in half before the rule was chosen; every rule reads entry-time fields only",
       "base_floor_cents": 40,
       "tuning": {
-        "picks": 19,
-        "through": "2026-12-09T21:10:37.239Z",
+        "picks": 21,
+        "through": "2026-12-09T21:46:05.187Z",
         "baseline_40c": {
-          "fills": 19,
-          "settled": 19,
-          "wins": 14,
+          "fills": 21,
+          "settled": 21,
+          "wins": 16,
           "losses": 5,
-          "win_rate_pct": 73.7,
-          "price_implied_pct": 55.5,
-          "hold_pnl_cents": 369
+          "win_rate_pct": 76.2,
+          "price_implied_pct": 55.9,
+          "hold_pnl_cents": 446
         },
         "previous_floor": {
-          "fills": 14,
-          "settled": 14,
-          "wins": 11,
-          "losses": 3,
-          "win_rate_pct": 78.6,
-          "price_implied_pct": 60.1,
-          "hold_pnl_cents": 287
-        },
-        "adopted": {
-          "fills": 14,
-          "settled": 14,
-          "wins": 11,
-          "losses": 3,
-          "win_rate_pct": 78.6,
-          "price_implied_pct": 60.1,
-          "hold_pnl_cents": 287
-        }
-      },
-      "holdout": {
-        "picks": 20,
-        "from": "2026-12-09T21:43:05.722Z",
-        "baseline_40c": {
-          "fills": 20,
-          "settled": 20,
+          "fills": 16,
+          "settled": 16,
           "wins": 13,
-          "losses": 7,
-          "win_rate_pct": 65,
-          "price_implied_pct": 56.5,
-          "hold_pnl_cents": 78
-        },
-        "previous_floor": {
-          "fills": 13,
-          "settled": 13,
-          "wins": 10,
           "losses": 3,
-          "win_rate_pct": 76.9,
-          "price_implied_pct": 61.2,
-          "hold_pnl_cents": 175
+          "win_rate_pct": 81.3,
+          "price_implied_pct": 60,
+          "hold_pnl_cents": 364
         },
         "adopted": {
           "fills": 16,
           "settled": 16,
-          "wins": 12,
+          "wins": 13,
+          "losses": 3,
+          "win_rate_pct": 81.3,
+          "price_implied_pct": 60,
+          "hold_pnl_cents": 364
+        }
+      },
+      "holdout": {
+        "picks": 22,
+        "from": "2026-12-09T21:54:49.923Z",
+        "baseline_40c": {
+          "fills": 22,
+          "settled": 22,
+          "wins": 14,
+          "losses": 8,
+          "win_rate_pct": 63.6,
+          "price_implied_pct": 56.9,
+          "hold_pnl_cents": 56
+        },
+        "previous_floor": {
+          "fills": 14,
+          "settled": 14,
+          "wins": 10,
           "losses": 4,
-          "win_rate_pct": 75,
-          "price_implied_pct": 58.8,
-          "hold_pnl_cents": 172
+          "win_rate_pct": 71.4,
+          "price_implied_pct": 62,
+          "hold_pnl_cents": 102
+        },
+        "adopted": {
+          "fills": 18,
+          "settled": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "price_implied_pct": 59.1,
+          "hold_pnl_cents": 150
         }
       }
     },
     "old_gate": {
-      "fills": 42,
-      "settled": 40,
-      "wins": 16,
+      "fills": 43,
+      "settled": 41,
+      "wins": 17,
       "losses": 24,
-      "win_rate_pct": 40,
-      "price_implied_pct": 43.3,
-      "hold_pnl_cents": -391
+      "win_rate_pct": 41.5,
+      "price_implied_pct": 43.6,
+      "hold_pnl_cents": -352
     },
     "all_fills": {
-      "fills": 265,
-      "settled": 255,
-      "wins": 77,
-      "losses": 178,
-      "win_rate_pct": 30.2,
-      "price_implied_pct": 29.3,
-      "hold_pnl_cents": -434
+      "fills": 271,
+      "settled": 261,
+      "wins": 81,
+      "losses": 180,
+      "win_rate_pct": 31,
+      "price_implied_pct": 29.9,
+      "hold_pnl_cents": -370
     },
     "note": "Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result."
   },
   "settlement_new_gate_wilson_95": [
-    59.07,
-    88.21
+    60,
+    87.56
   ],
-  "closed_rows_with_result": 255,
-  "closed_rows": 265,
+  "closed_rows_with_result": 261,
+  "closed_rows": 271,
   "bands_source": "shared/arb-exit-bands.json, bundled by worker/build.mjs",
   "live_account": {
-    "cash_cents": 1385,
-    "open_cost_cents": 665,
-    "open_positions": 11,
-    "deploy_room_cents": 1180,
+    "cash_cents": 1623,
+    "open_cost_cents": 491,
+    "open_positions": 6,
+    "deploy_room_cents": 1411,
     "open_holds": [
+      {
+        "event_ticker": "KXITFMATCH-26DEC10TORGEO",
+        "player_name": "Juan Bautista Torres",
+        "lane": "value",
+        "status": "open",
+        "entry_price_cents": 81,
+        "current_bid_cents": 75,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 162,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
       {
         "event_ticker": "KXITFMATCH-26DEC10BRAVAN",
         "player_name": "Micah Braswell",
         "lane": "value",
         "status": "open",
         "entry_price_cents": 49,
-        "current_bid_cents": 53,
+        "current_bid_cents": 19,
         "stop_price_cents": null,
         "contracts": 2,
         "open_cost_cents": 98,
         "payout_if_win_cents": 200,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFMATCH-26DEC10OCOBRU",
-        "player_name": "Gianluca Brunkow",
-        "lane": "value",
-        "status": "open",
-        "entry_price_cents": 71,
-        "current_bid_cents": 0,
-        "stop_price_cents": null,
-        "contracts": 1,
-        "open_cost_cents": 71,
-        "payout_if_win_cents": 100,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFMATCH-26DEC10ZEICON",
-        "player_name": "James Connel",
-        "lane": "value",
-        "status": "open",
-        "entry_price_cents": 46,
-        "current_bid_cents": 99,
-        "stop_price_cents": null,
-        "contracts": 1,
-        "open_cost_cents": 46,
-        "payout_if_win_cents": 100,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFWMATCH-26DEC10BRAMAD",
-        "player_name": "Nuria Brancaccio",
-        "lane": "arb",
-        "status": "open",
-        "entry_price_cents": 62,
-        "current_bid_cents": 99,
-        "stop_price_cents": null,
-        "contracts": 1,
-        "open_cost_cents": 64,
-        "payout_if_win_cents": 100,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFWMATCH-26DEC10TEIMUS",
-        "player_name": "Aran Teixido Garcia",
-        "lane": "arb",
-        "status": "open",
-        "entry_price_cents": 59,
-        "current_bid_cents": 99,
-        "stop_price_cents": null,
-        "contracts": 1,
-        "open_cost_cents": 61,
-        "payout_if_win_cents": 100,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFWMATCH-26DEC10CHAHUX",
-        "player_name": "Hanna Chang",
-        "lane": "value",
-        "status": "open",
-        "entry_price_cents": 45,
-        "current_bid_cents": 6,
-        "stop_price_cents": null,
-        "contracts": 1,
-        "open_cost_cents": 45,
-        "payout_if_win_cents": 100,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFWMATCH-26DEC10MCAHIN",
-        "player_name": "Rasheeda McAdoo",
-        "lane": "value",
-        "status": "open",
-        "entry_price_cents": 49,
-        "current_bid_cents": 99,
-        "stop_price_cents": null,
-        "contracts": 1,
-        "open_cost_cents": 49,
-        "payout_if_win_cents": 100,
         "holds_to_settlement": null
       },
       {
@@ -251,7 +186,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 43,
-        "current_bid_cents": 37,
+        "current_bid_cents": 69,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 45,
@@ -277,7 +212,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 47,
-        "current_bid_cents": 47,
+        "current_bid_cents": 50,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 49,
@@ -293,7 +228,37 @@
   },
   "verdicts": [
     {
-      "label": "open_1_Micah Braswell",
+      "label": "open_1_Juan Bautista Torres",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 55,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": false,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 81,
+        "edge_cents": 6
+      }
+    },
+    {
+      "label": "open_2_Micah Braswell",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -323,195 +288,7 @@
       }
     },
     {
-      "label": "open_2_Gianluca Brunkow",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": true,
-      "rules_passed": true,
-      "reasons": [],
-      "failed_gates": [],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 55,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": true,
-      "arb_min_edge_ok": false,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 71,
-        "edge_cents": 6
-      }
-    },
-    {
-      "label": "open_3_James Connel",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": false,
-      "rules_passed": false,
-      "reasons": [
-        "fair-52.1-below-55"
-      ],
-      "failed_gates": [
-        "filter"
-      ],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 55,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": false,
-      "arb_min_edge_ok": false,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 46,
-        "edge_cents": 6.1
-      }
-    },
-    {
-      "label": "open_4_Nuria Brancaccio",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": true,
-      "rules_passed": true,
-      "reasons": [],
-      "failed_gates": [],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 55,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": true,
-      "arb_min_edge_ok": true,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 62,
-        "edge_cents": 7.7
-      }
-    },
-    {
-      "label": "open_5_Aran Teixido Garcia",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": true,
-      "rules_passed": true,
-      "reasons": [],
-      "failed_gates": [],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 55,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": true,
-      "arb_min_edge_ok": true,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 59,
-        "edge_cents": 8.9
-      }
-    },
-    {
-      "label": "open_6_Hanna Chang",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": false,
-      "rules_passed": false,
-      "reasons": [
-        "fair-51.1-below-55"
-      ],
-      "failed_gates": [
-        "filter"
-      ],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 55,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": false,
-      "arb_min_edge_ok": false,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 45,
-        "edge_cents": 6.1
-      }
-    },
-    {
-      "label": "open_7_Rasheeda McAdoo",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": true,
-      "rules_passed": true,
-      "reasons": [],
-      "failed_gates": [],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 55,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": true,
-      "arb_min_edge_ok": false,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 49,
-        "edge_cents": 6.5
-      }
-    },
-    {
-      "label": "open_8_Archie Stewart",
+      "label": "open_3_Archie Stewart",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -541,7 +318,7 @@
       }
     },
     {
-      "label": "open_9_Anais Gabriel",
+      "label": "open_4_Anais Gabriel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -575,7 +352,7 @@
       }
     },
     {
-      "label": "open_10_Chen Dong / Lachlan Vickery",
+      "label": "open_5_Chen Dong / Lachlan Vickery",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -610,7 +387,7 @@
       }
     },
     {
-      "label": "open_11_Kayo Nishimura",
+      "label": "open_6_Kayo Nishimura",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
