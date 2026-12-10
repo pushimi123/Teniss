@@ -175,10 +175,12 @@ async function releasePaperLock(env: any, owner: string): Promise<void> {
 }
 
 async function waitForPaperLock(env: any, owner: string): Promise<boolean> {
-  // Wait up to about three seconds for a running tick, then skip this one.
-  for (let i = 0; i < 25; i += 1) {
+  // Wait up to about twelve seconds for a running tick. Three seconds was too
+  // short around a handover: the previous instance can still be saving its
+  // book, and a tick that gives up leaves the scan with nothing to record.
+  for (let i = 0; i < 40; i += 1) {
     if (await acquirePaperLock(env, owner)) return true;
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, 300));
   }
   return false;
 }
