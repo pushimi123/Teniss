@@ -1,0 +1,1852 @@
+{
+  "generated_at": "2026-12-10T13:04:47.368Z",
+  "question": "Can any entry rule raise the real settlement win rate, out of sample?",
+  "book": "fixtures/paper-book-1210.json",
+  "cache": "fixtures/market-results-1210.json",
+  "split": {
+    "method": "fills sorted by opened_at, first 70% in-sample, last 30% out-of-sample",
+    "cut_at": "2026-12-09T14:04:17.687Z",
+    "closed_fills": 239,
+    "settled_fills": 231,
+    "unsettled_or_void": 8,
+    "unique_markets": 195
+  },
+  "gate_now": {
+    "entry_floor_cents": 30,
+    "max_edge_cents": 10,
+    "min_entry_margin_cents": 8
+  },
+  "no_filter": {
+    "all": {
+      "fills": 239,
+      "settled": 231,
+      "wins": 68,
+      "losses": 163,
+      "win_rate_pct": 29.4,
+      "price_implied_pct": 27.5,
+      "edge_vs_price_pct": 1.9,
+      "wilson_95": [
+        23.9,
+        35.6
+      ],
+      "wilson_low_above_price": false,
+      "binomial_p_vs_price": 0.508,
+      "recorded_win_rate_pct": 45.2,
+      "tp_effect_pct": 15.8,
+      "hold_pnl_cents": 72,
+      "hold_pnl_per_fill_cents": 0.31,
+      "recorded_pnl_cents": -513
+    },
+    "tune": {
+      "fills": 165,
+      "settled": 163,
+      "wins": 42,
+      "losses": 121,
+      "win_rate_pct": 25.8,
+      "price_implied_pct": 25.2,
+      "edge_vs_price_pct": 0.6,
+      "wilson_95": [
+        19.7,
+        33
+      ],
+      "wilson_low_above_price": false,
+      "binomial_p_vs_price": 0.857,
+      "recorded_win_rate_pct": 46.7,
+      "tp_effect_pct": 20.9,
+      "hold_pnl_cents": -86,
+      "hold_pnl_per_fill_cents": -0.53,
+      "recorded_pnl_cents": -106
+    },
+    "holdout": {
+      "fills": 74,
+      "settled": 68,
+      "wins": 26,
+      "losses": 42,
+      "win_rate_pct": 38.2,
+      "price_implied_pct": 33.1,
+      "edge_vs_price_pct": 5.1,
+      "wilson_95": [
+        27.6,
+        50.1
+      ],
+      "wilson_low_above_price": false,
+      "binomial_p_vs_price": 0.37,
+      "recorded_win_rate_pct": 41.9,
+      "tp_effect_pct": 3.7,
+      "hold_pnl_cents": 158,
+      "hold_pnl_per_fill_cents": 2.32,
+      "recorded_pnl_cents": -407
+    }
+  },
+  "rules": [
+    {
+      "name": "price>=30",
+      "note": "the shipped 30c floor",
+      "all": {
+        "fills": 84,
+        "settled": 78,
+        "wins": 41,
+        "losses": 37,
+        "win_rate_pct": 52.6,
+        "price_implied_pct": 42.6,
+        "edge_vs_price_pct": 9.9,
+        "wilson_95": [
+          41.6,
+          63.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.086,
+        "recorded_win_rate_pct": 54.8,
+        "tp_effect_pct": 2.2,
+        "hold_pnl_cents": 695,
+        "hold_pnl_per_fill_cents": 8.91,
+        "recorded_pnl_cents": -121
+      },
+      "tune": {
+        "fills": 40,
+        "settled": 40,
+        "wins": 19,
+        "losses": 21,
+        "win_rate_pct": 47.5,
+        "price_implied_pct": 40.6,
+        "edge_vs_price_pct": 7,
+        "wilson_95": [
+          32.9,
+          62.5
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.421,
+        "recorded_win_rate_pct": 57.5,
+        "tp_effect_pct": 10,
+        "hold_pnl_cents": 336,
+        "hold_pnl_per_fill_cents": 8.4,
+        "recorded_pnl_cents": 94
+      },
+      "holdout": {
+        "fills": 44,
+        "settled": 38,
+        "wins": 22,
+        "losses": 16,
+        "win_rate_pct": 57.9,
+        "price_implied_pct": 44.8,
+        "edge_vs_price_pct": 13.1,
+        "wilson_95": [
+          42.2,
+          72.1
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.141,
+        "recorded_win_rate_pct": 52.3,
+        "tp_effect_pct": -5.6,
+        "hold_pnl_cents": 359,
+        "hold_pnl_per_fill_cents": 9.45,
+        "recorded_pnl_cents": -215
+      },
+      "holdout_complement": {
+        "fills": 30,
+        "settled": 30,
+        "wins": 4,
+        "losses": 26,
+        "win_rate_pct": 13.3,
+        "price_implied_pct": 18.3,
+        "edge_vs_price_pct": -5,
+        "wilson_95": [
+          5.3,
+          29.7
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.639,
+        "recorded_win_rate_pct": 26.7,
+        "tp_effect_pct": 13.3,
+        "hold_pnl_cents": -201,
+        "hold_pnl_per_fill_cents": -6.7,
+        "recorded_pnl_cents": -192
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 19.7,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40",
+      "note": "skip the 30-39c band",
+      "all": {
+        "fills": 43,
+        "settled": 38,
+        "wins": 26,
+        "losses": 12,
+        "win_rate_pct": 68.4,
+        "price_implied_pct": 52.1,
+        "edge_vs_price_pct": 16.3,
+        "wilson_95": [
+          52.5,
+          80.9
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.051,
+        "recorded_win_rate_pct": 55.8,
+        "tp_effect_pct": -12.6,
+        "hold_pnl_cents": 627,
+        "hold_pnl_per_fill_cents": 16.5,
+        "recorded_pnl_cents": -105
+      },
+      "tune": {
+        "fills": 14,
+        "settled": 14,
+        "wins": 8,
+        "losses": 6,
+        "win_rate_pct": 57.1,
+        "price_implied_pct": 53.8,
+        "edge_vs_price_pct": 3.4,
+        "wilson_95": [
+          32.6,
+          78.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 64.3,
+        "tp_effect_pct": 7.1,
+        "hold_pnl_cents": 83,
+        "hold_pnl_per_fill_cents": 5.93,
+        "recorded_pnl_cents": -4
+      },
+      "holdout": {
+        "fills": 29,
+        "settled": 24,
+        "wins": 18,
+        "losses": 6,
+        "win_rate_pct": 75,
+        "price_implied_pct": 51.1,
+        "edge_vs_price_pct": 23.9,
+        "wilson_95": [
+          55.1,
+          88
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.023,
+        "recorded_win_rate_pct": 51.7,
+        "tp_effect_pct": -23.3,
+        "hold_pnl_cents": 544,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": -101
+      },
+      "holdout_complement": {
+        "fills": 45,
+        "settled": 44,
+        "wins": 8,
+        "losses": 36,
+        "win_rate_pct": 18.2,
+        "price_implied_pct": 23.3,
+        "edge_vs_price_pct": -5.2,
+        "wilson_95": [
+          9.5,
+          32
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.481,
+        "recorded_win_rate_pct": 35.6,
+        "tp_effect_pct": 17.4,
+        "hold_pnl_cents": -386,
+        "hold_pnl_per_fill_cents": -8.77,
+        "recorded_pnl_cents": -306
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 36.8,
+      "qualifies": false
+    },
+    {
+      "name": "price>=50",
+      "note": "only near-favourites",
+      "all": {
+        "fills": 25,
+        "settled": 22,
+        "wins": 19,
+        "losses": 3,
+        "win_rate_pct": 86.4,
+        "price_implied_pct": 58.4,
+        "edge_vs_price_pct": 28,
+        "wilson_95": [
+          66.7,
+          95.3
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.008,
+        "recorded_win_rate_pct": 60,
+        "tp_effect_pct": -26.4,
+        "hold_pnl_cents": 636,
+        "hold_pnl_per_fill_cents": 28.91,
+        "recorded_pnl_cents": -32
+      },
+      "tune": {
+        "fills": 10,
+        "settled": 10,
+        "wins": 8,
+        "losses": 2,
+        "win_rate_pct": 80,
+        "price_implied_pct": 58.3,
+        "edge_vs_price_pct": 21.7,
+        "wilson_95": [
+          49,
+          94.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.21,
+        "recorded_win_rate_pct": 70,
+        "tp_effect_pct": -10,
+        "hold_pnl_cents": 253,
+        "hold_pnl_per_fill_cents": 25.3,
+        "recorded_pnl_cents": 17
+      },
+      "holdout": {
+        "fills": 15,
+        "settled": 12,
+        "wins": 11,
+        "losses": 1,
+        "win_rate_pct": 91.7,
+        "price_implied_pct": 58.4,
+        "edge_vs_price_pct": 33.3,
+        "wilson_95": [
+          64.6,
+          98.5
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.019,
+        "recorded_win_rate_pct": 53.3,
+        "tp_effect_pct": -38.3,
+        "hold_pnl_cents": 383,
+        "hold_pnl_per_fill_cents": 31.92,
+        "recorded_pnl_cents": -49
+      },
+      "holdout_complement": {
+        "fills": 59,
+        "settled": 56,
+        "wins": 15,
+        "losses": 41,
+        "win_rate_pct": 26.8,
+        "price_implied_pct": 27.7,
+        "edge_vs_price_pct": -0.9,
+        "wilson_95": [
+          17,
+          39.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 39,
+        "tp_effect_pct": 12.2,
+        "hold_pnl_cents": -225,
+        "hold_pnl_per_fill_cents": -4.02,
+        "recorded_pnl_cents": -358
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 53.5,
+      "qualifies": false
+    },
+    {
+      "name": "price>=60",
+      "note": "only strong favourites",
+      "all": {
+        "fills": 9,
+        "settled": 8,
+        "wins": 6,
+        "losses": 2,
+        "win_rate_pct": 75,
+        "price_implied_pct": 65.1,
+        "edge_vs_price_pct": 9.9,
+        "wilson_95": [
+          40.9,
+          92.9
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.722,
+        "recorded_win_rate_pct": 55.6,
+        "tp_effect_pct": -19.4,
+        "hold_pnl_cents": 69,
+        "hold_pnl_per_fill_cents": 8.63,
+        "recorded_pnl_cents": -62
+      },
+      "tune": {
+        "fills": 4,
+        "settled": 4,
+        "wins": 2,
+        "losses": 2,
+        "win_rate_pct": 50,
+        "price_implied_pct": 66.3,
+        "edge_vs_price_pct": -16.2,
+        "wilson_95": [
+          15,
+          85
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.607,
+        "recorded_win_rate_pct": 75,
+        "tp_effect_pct": 25,
+        "hold_pnl_cents": -69,
+        "hold_pnl_per_fill_cents": -17.25,
+        "recorded_pnl_cents": -21
+      },
+      "holdout": {
+        "fills": 5,
+        "settled": 4,
+        "wins": 4,
+        "losses": 0,
+        "win_rate_pct": 100,
+        "price_implied_pct": 64,
+        "edge_vs_price_pct": 36,
+        "wilson_95": [
+          51,
+          100
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.304,
+        "recorded_win_rate_pct": 40,
+        "tp_effect_pct": -60,
+        "hold_pnl_cents": 138,
+        "hold_pnl_per_fill_cents": 34.5,
+        "recorded_pnl_cents": -41
+      },
+      "holdout_complement": {
+        "fills": 69,
+        "settled": 64,
+        "wins": 22,
+        "losses": 42,
+        "win_rate_pct": 34.4,
+        "price_implied_pct": 31.2,
+        "edge_vs_price_pct": 3.2,
+        "wilson_95": [
+          23.9,
+          46.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.591,
+        "recorded_win_rate_pct": 42,
+        "tp_effect_pct": 7.7,
+        "hold_pnl_cents": 20,
+        "hold_pnl_per_fill_cents": 0.31,
+        "recorded_pnl_cents": -366
+      },
+      "holdout_selection_fisher_p": 0.018,
+      "holdout_gain_vs_no_filter_pct": 61.8,
+      "qualifies": false
+    },
+    {
+      "name": "price 40-60",
+      "note": "favourite band without the expensive tail",
+      "all": {
+        "fills": 36,
+        "settled": 31,
+        "wins": 21,
+        "losses": 10,
+        "win_rate_pct": 67.7,
+        "price_implied_pct": 49,
+        "edge_vs_price_pct": 18.8,
+        "wilson_95": [
+          50.1,
+          81.4
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.047,
+        "recorded_win_rate_pct": 55.6,
+        "tp_effect_pct": -12.2,
+        "hold_pnl_cents": 596,
+        "hold_pnl_per_fill_cents": 19.23,
+        "recorded_pnl_cents": -86
+      },
+      "tune": {
+        "fills": 10,
+        "settled": 10,
+        "wins": 6,
+        "losses": 4,
+        "win_rate_pct": 60,
+        "price_implied_pct": 48.8,
+        "edge_vs_price_pct": 11.2,
+        "wilson_95": [
+          31.3,
+          83.2
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.54,
+        "recorded_win_rate_pct": 60,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 152,
+        "hold_pnl_per_fill_cents": 15.2,
+        "recorded_pnl_cents": 17
+      },
+      "holdout": {
+        "fills": 26,
+        "settled": 21,
+        "wins": 15,
+        "losses": 6,
+        "win_rate_pct": 71.4,
+        "price_implied_pct": 49,
+        "edge_vs_price_pct": 22.4,
+        "wilson_95": [
+          50,
+          86.2
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.049,
+        "recorded_win_rate_pct": 53.8,
+        "tp_effect_pct": -17.6,
+        "hold_pnl_cents": 444,
+        "hold_pnl_per_fill_cents": 21.14,
+        "recorded_pnl_cents": -103
+      },
+      "holdout_complement": {
+        "fills": 48,
+        "settled": 47,
+        "wins": 11,
+        "losses": 36,
+        "win_rate_pct": 23.4,
+        "price_implied_pct": 26,
+        "edge_vs_price_pct": -2.6,
+        "wilson_95": [
+          13.6,
+          37.2
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.868,
+        "recorded_win_rate_pct": 35.4,
+        "tp_effect_pct": 12,
+        "hold_pnl_cents": -286,
+        "hold_pnl_per_fill_cents": -6.09,
+        "recorded_pnl_cents": -304
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 33.2,
+      "qualifies": false
+    },
+    {
+      "name": "price 50-70",
+      "note": "upper favourite band",
+      "all": {
+        "fills": 24,
+        "settled": 21,
+        "wins": 19,
+        "losses": 2,
+        "win_rate_pct": 90.5,
+        "price_implied_pct": 57.8,
+        "edge_vs_price_pct": 32.7,
+        "wilson_95": [
+          71.1,
+          97.3
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.002,
+        "recorded_win_rate_pct": 58.3,
+        "tp_effect_pct": -32.1,
+        "hold_pnl_cents": 707,
+        "hold_pnl_per_fill_cents": 33.67,
+        "recorded_pnl_cents": -39
+      },
+      "tune": {
+        "fills": 9,
+        "settled": 9,
+        "wins": 8,
+        "losses": 1,
+        "win_rate_pct": 88.9,
+        "price_implied_pct": 56.9,
+        "edge_vs_price_pct": 32,
+        "wilson_95": [
+          56.5,
+          98
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.088,
+        "recorded_win_rate_pct": 66.7,
+        "tp_effect_pct": -22.2,
+        "hold_pnl_cents": 324,
+        "hold_pnl_per_fill_cents": 36,
+        "recorded_pnl_cents": 10
+      },
+      "holdout": {
+        "fills": 15,
+        "settled": 12,
+        "wins": 11,
+        "losses": 1,
+        "win_rate_pct": 91.7,
+        "price_implied_pct": 58.4,
+        "edge_vs_price_pct": 33.3,
+        "wilson_95": [
+          64.6,
+          98.5
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.019,
+        "recorded_win_rate_pct": 53.3,
+        "tp_effect_pct": -38.3,
+        "hold_pnl_cents": 383,
+        "hold_pnl_per_fill_cents": 31.92,
+        "recorded_pnl_cents": -49
+      },
+      "holdout_complement": {
+        "fills": 59,
+        "settled": 56,
+        "wins": 15,
+        "losses": 41,
+        "win_rate_pct": 26.8,
+        "price_implied_pct": 27.7,
+        "edge_vs_price_pct": -0.9,
+        "wilson_95": [
+          17,
+          39.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 39,
+        "tp_effect_pct": 12.2,
+        "hold_pnl_cents": -225,
+        "hold_pnl_per_fill_cents": -4.02,
+        "recorded_pnl_cents": -358
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 53.5,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & edge<=10",
+      "note": "floor plus the shipped edge cap",
+      "all": {
+        "fills": 25,
+        "settled": 23,
+        "wins": 16,
+        "losses": 7,
+        "win_rate_pct": 69.6,
+        "price_implied_pct": 53.3,
+        "edge_vs_price_pct": 16.2,
+        "wilson_95": [
+          49.1,
+          84.4
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.145,
+        "recorded_win_rate_pct": 64,
+        "tp_effect_pct": -5.6,
+        "hold_pnl_cents": 357,
+        "hold_pnl_per_fill_cents": 15.52,
+        "recorded_pnl_cents": 47
+      },
+      "tune": {
+        "fills": 12,
+        "settled": 12,
+        "wins": 7,
+        "losses": 5,
+        "win_rate_pct": 58.3,
+        "price_implied_pct": 54.3,
+        "edge_vs_price_pct": 4,
+        "wilson_95": [
+          32,
+          80.7
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 66.7,
+        "tp_effect_pct": 8.3,
+        "hold_pnl_cents": 44,
+        "hold_pnl_per_fill_cents": 3.67,
+        "recorded_pnl_cents": -7
+      },
+      "holdout": {
+        "fills": 13,
+        "settled": 11,
+        "wins": 9,
+        "losses": 2,
+        "win_rate_pct": 81.8,
+        "price_implied_pct": 52.3,
+        "edge_vs_price_pct": 29.5,
+        "wilson_95": [
+          52.3,
+          94.9
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.068,
+        "recorded_win_rate_pct": 61.5,
+        "tp_effect_pct": -20.3,
+        "hold_pnl_cents": 313,
+        "hold_pnl_per_fill_cents": 28.45,
+        "recorded_pnl_cents": 54
+      },
+      "holdout_complement": {
+        "fills": 61,
+        "settled": 57,
+        "wins": 17,
+        "losses": 40,
+        "win_rate_pct": 29.8,
+        "price_implied_pct": 29.4,
+        "edge_vs_price_pct": 0.4,
+        "wilson_95": [
+          19.5,
+          42.7
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 37.7,
+        "tp_effect_pct": 7.9,
+        "hold_pnl_cents": -155,
+        "hold_pnl_per_fill_cents": -2.72,
+        "recorded_pnl_cents": -461
+      },
+      "holdout_selection_fisher_p": 0.002,
+      "holdout_gain_vs_no_filter_pct": 43.6,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & edge<=7",
+      "note": "tighter edge cap on top of the 40c floor",
+      "all": {
+        "fills": 10,
+        "settled": 10,
+        "wins": 7,
+        "losses": 3,
+        "win_rate_pct": 70,
+        "price_implied_pct": 50.9,
+        "edge_vs_price_pct": 19.1,
+        "wilson_95": [
+          39.7,
+          89.2
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.345,
+        "recorded_win_rate_pct": 70,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 191,
+        "hold_pnl_per_fill_cents": 19.1,
+        "recorded_pnl_cents": 42
+      },
+      "tune": {
+        "fills": 9,
+        "settled": 9,
+        "wins": 6,
+        "losses": 3,
+        "win_rate_pct": 66.7,
+        "price_implied_pct": 50.3,
+        "edge_vs_price_pct": 16.3,
+        "wilson_95": [
+          35.4,
+          87.9
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.508,
+        "recorded_win_rate_pct": 66.7,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 147,
+        "hold_pnl_per_fill_cents": 16.33,
+        "recorded_pnl_cents": 22
+      },
+      "holdout": {
+        "fills": 1,
+        "settled": 1,
+        "wins": 1,
+        "losses": 0,
+        "win_rate_pct": 100,
+        "price_implied_pct": 56,
+        "edge_vs_price_pct": 44,
+        "wilson_95": [
+          20.7,
+          100
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 100,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 44,
+        "hold_pnl_per_fill_cents": 44,
+        "recorded_pnl_cents": 20
+      },
+      "holdout_complement": {
+        "fills": 73,
+        "settled": 67,
+        "wins": 25,
+        "losses": 42,
+        "win_rate_pct": 37.3,
+        "price_implied_pct": 32.8,
+        "edge_vs_price_pct": 4.5,
+        "wilson_95": [
+          26.7,
+          49.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.437,
+        "recorded_win_rate_pct": 41.1,
+        "tp_effect_pct": 3.8,
+        "hold_pnl_cents": 114,
+        "hold_pnl_per_fill_cents": 1.7,
+        "recorded_pnl_cents": -427
+      },
+      "holdout_selection_fisher_p": 0.382,
+      "holdout_gain_vs_no_filter_pct": 61.8,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & margin>=8",
+      "note": "the shipped margin on top of the 40c floor",
+      "all": {
+        "fills": 33,
+        "settled": 29,
+        "wins": 20,
+        "losses": 9,
+        "win_rate_pct": 69,
+        "price_implied_pct": 52.7,
+        "edge_vs_price_pct": 16.3,
+        "wilson_95": [
+          50.8,
+          82.7
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.094,
+        "recorded_win_rate_pct": 54.5,
+        "tp_effect_pct": -14.4,
+        "hold_pnl_cents": 480,
+        "hold_pnl_per_fill_cents": 16.55,
+        "recorded_pnl_cents": -74
+      },
+      "tune": {
+        "fills": 5,
+        "settled": 5,
+        "wins": 2,
+        "losses": 3,
+        "win_rate_pct": 40,
+        "price_implied_pct": 60.4,
+        "edge_vs_price_pct": -20.4,
+        "wilson_95": [
+          11.8,
+          76.9
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.391,
+        "recorded_win_rate_pct": 60,
+        "tp_effect_pct": 20,
+        "hold_pnl_cents": -64,
+        "hold_pnl_per_fill_cents": -12.8,
+        "recorded_pnl_cents": -22
+      },
+      "holdout": {
+        "fills": 28,
+        "settled": 24,
+        "wins": 18,
+        "losses": 6,
+        "win_rate_pct": 75,
+        "price_implied_pct": 51.1,
+        "edge_vs_price_pct": 23.9,
+        "wilson_95": [
+          55.1,
+          88
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.023,
+        "recorded_win_rate_pct": 53.6,
+        "tp_effect_pct": -21.4,
+        "hold_pnl_cents": 544,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": -52
+      },
+      "holdout_complement": {
+        "fills": 46,
+        "settled": 44,
+        "wins": 8,
+        "losses": 36,
+        "win_rate_pct": 18.2,
+        "price_implied_pct": 23.3,
+        "edge_vs_price_pct": -5.2,
+        "wilson_95": [
+          9.5,
+          32
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.481,
+        "recorded_win_rate_pct": 34.8,
+        "tp_effect_pct": 16.6,
+        "hold_pnl_cents": -386,
+        "hold_pnl_per_fill_cents": -8.77,
+        "recorded_pnl_cents": -355
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 36.8,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & fair>=50",
+      "note": "only picks the model rates a favourite",
+      "all": {
+        "fills": 39,
+        "settled": 34,
+        "wins": 25,
+        "losses": 9,
+        "win_rate_pct": 73.5,
+        "price_implied_pct": 53.4,
+        "edge_vs_price_pct": 20.2,
+        "wilson_95": [
+          56.9,
+          85.4
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.024,
+        "recorded_win_rate_pct": 53.8,
+        "tp_effect_pct": -19.7,
+        "hold_pnl_cents": 692,
+        "hold_pnl_per_fill_cents": 20.35,
+        "recorded_pnl_cents": -104
+      },
+      "tune": {
+        "fills": 11,
+        "settled": 11,
+        "wins": 8,
+        "losses": 3,
+        "win_rate_pct": 72.7,
+        "price_implied_pct": 57.1,
+        "edge_vs_price_pct": 15.6,
+        "wilson_95": [
+          43.4,
+          90.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.371,
+        "recorded_win_rate_pct": 63.6,
+        "tp_effect_pct": -9.1,
+        "hold_pnl_cents": 208,
+        "hold_pnl_per_fill_cents": 18.91,
+        "recorded_pnl_cents": 6
+      },
+      "holdout": {
+        "fills": 28,
+        "settled": 23,
+        "wins": 17,
+        "losses": 6,
+        "win_rate_pct": 73.9,
+        "price_implied_pct": 51.6,
+        "edge_vs_price_pct": 22.3,
+        "wilson_95": [
+          53.5,
+          87.5
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.037,
+        "recorded_win_rate_pct": 50,
+        "tp_effect_pct": -23.9,
+        "hold_pnl_cents": 484,
+        "hold_pnl_per_fill_cents": 21.04,
+        "recorded_pnl_cents": -110
+      },
+      "holdout_complement": {
+        "fills": 46,
+        "settled": 45,
+        "wins": 9,
+        "losses": 36,
+        "win_rate_pct": 20,
+        "price_implied_pct": 23.7,
+        "edge_vs_price_pct": -3.7,
+        "wilson_95": [
+          10.9,
+          33.8
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.726,
+        "recorded_win_rate_pct": 37,
+        "tp_effect_pct": 17,
+        "hold_pnl_cents": -326,
+        "hold_pnl_per_fill_cents": -7.24,
+        "recorded_pnl_cents": -297
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 35.7,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & close<=6h",
+      "note": "enter near the match, at a favourite price",
+      "all": {
+        "fills": 35,
+        "settled": 35,
+        "wins": 23,
+        "losses": 12,
+        "win_rate_pct": 65.7,
+        "price_implied_pct": 51.4,
+        "edge_vs_price_pct": 14.3,
+        "wilson_95": [
+          49.2,
+          79.2
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.094,
+        "recorded_win_rate_pct": 60,
+        "tp_effect_pct": -5.7,
+        "hold_pnl_cents": 510,
+        "hold_pnl_per_fill_cents": 14.57,
+        "recorded_pnl_cents": 91
+      },
+      "tune": {
+        "fills": 11,
+        "settled": 11,
+        "wins": 5,
+        "losses": 6,
+        "win_rate_pct": 45.5,
+        "price_implied_pct": 52,
+        "edge_vs_price_pct": -6.5,
+        "wilson_95": [
+          21.3,
+          72
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.767,
+        "recorded_win_rate_pct": 63.6,
+        "tp_effect_pct": 18.2,
+        "hold_pnl_cents": -34,
+        "hold_pnl_per_fill_cents": -3.09,
+        "recorded_pnl_cents": 11
+      },
+      "holdout": {
+        "fills": 24,
+        "settled": 24,
+        "wins": 18,
+        "losses": 6,
+        "win_rate_pct": 75,
+        "price_implied_pct": 51.1,
+        "edge_vs_price_pct": 23.9,
+        "wilson_95": [
+          55.1,
+          88
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.023,
+        "recorded_win_rate_pct": 58.3,
+        "tp_effect_pct": -16.7,
+        "hold_pnl_cents": 544,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": 80
+      },
+      "holdout_complement": {
+        "fills": 50,
+        "settled": 44,
+        "wins": 8,
+        "losses": 36,
+        "win_rate_pct": 18.2,
+        "price_implied_pct": 23.3,
+        "edge_vs_price_pct": -5.2,
+        "wilson_95": [
+          9.5,
+          32
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.481,
+        "recorded_win_rate_pct": 34,
+        "tp_effect_pct": 15.8,
+        "hold_pnl_cents": -386,
+        "hold_pnl_per_fill_cents": -8.77,
+        "recorded_pnl_cents": -487
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 36.8,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & close<=24h",
+      "note": "same, one day out",
+      "all": {
+        "fills": 38,
+        "settled": 38,
+        "wins": 26,
+        "losses": 12,
+        "win_rate_pct": 68.4,
+        "price_implied_pct": 52.1,
+        "edge_vs_price_pct": 16.3,
+        "wilson_95": [
+          52.5,
+          80.9
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.051,
+        "recorded_win_rate_pct": 60.5,
+        "tp_effect_pct": -7.9,
+        "hold_pnl_cents": 627,
+        "hold_pnl_per_fill_cents": 16.5,
+        "recorded_pnl_cents": 76
+      },
+      "tune": {
+        "fills": 14,
+        "settled": 14,
+        "wins": 8,
+        "losses": 6,
+        "win_rate_pct": 57.1,
+        "price_implied_pct": 53.8,
+        "edge_vs_price_pct": 3.4,
+        "wilson_95": [
+          32.6,
+          78.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 64.3,
+        "tp_effect_pct": 7.1,
+        "hold_pnl_cents": 83,
+        "hold_pnl_per_fill_cents": 5.93,
+        "recorded_pnl_cents": -4
+      },
+      "holdout": {
+        "fills": 24,
+        "settled": 24,
+        "wins": 18,
+        "losses": 6,
+        "win_rate_pct": 75,
+        "price_implied_pct": 51.1,
+        "edge_vs_price_pct": 23.9,
+        "wilson_95": [
+          55.1,
+          88
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.023,
+        "recorded_win_rate_pct": 58.3,
+        "tp_effect_pct": -16.7,
+        "hold_pnl_cents": 544,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": 80
+      },
+      "holdout_complement": {
+        "fills": 50,
+        "settled": 44,
+        "wins": 8,
+        "losses": 36,
+        "win_rate_pct": 18.2,
+        "price_implied_pct": 23.3,
+        "edge_vs_price_pct": -5.2,
+        "wilson_95": [
+          9.5,
+          32
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.481,
+        "recorded_win_rate_pct": 34,
+        "tp_effect_pct": 15.8,
+        "hold_pnl_cents": -386,
+        "hold_pnl_per_fill_cents": -8.77,
+        "recorded_pnl_cents": -487
+      },
+      "holdout_selection_fisher_p": 0,
+      "holdout_gain_vs_no_filter_pct": 36.8,
+      "qualifies": false
+    },
+    {
+      "name": "close<=6h",
+      "note": "enter close to the start",
+      "all": {
+        "fills": 193,
+        "settled": 193,
+        "wins": 56,
+        "losses": 137,
+        "win_rate_pct": 29,
+        "price_implied_pct": 27.9,
+        "edge_vs_price_pct": 1.1,
+        "wilson_95": [
+          23.1,
+          35.8
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.748,
+        "recorded_win_rate_pct": 46.1,
+        "tp_effect_pct": 17.1,
+        "hold_pnl_cents": -278,
+        "hold_pnl_per_fill_cents": -1.44,
+        "recorded_pnl_cents": -130
+      },
+      "tune": {
+        "fills": 125,
+        "settled": 125,
+        "wins": 30,
+        "losses": 95,
+        "win_rate_pct": 24,
+        "price_implied_pct": 25.1,
+        "edge_vs_price_pct": -1.1,
+        "wilson_95": [
+          17.4,
+          32.2
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.837,
+        "recorded_win_rate_pct": 47.2,
+        "tp_effect_pct": 23.2,
+        "hold_pnl_cents": -436,
+        "hold_pnl_per_fill_cents": -3.49,
+        "recorded_pnl_cents": 40
+      },
+      "holdout": {
+        "fills": 68,
+        "settled": 68,
+        "wins": 26,
+        "losses": 42,
+        "win_rate_pct": 38.2,
+        "price_implied_pct": 33.1,
+        "edge_vs_price_pct": 5.1,
+        "wilson_95": [
+          27.6,
+          50.1
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.37,
+        "recorded_win_rate_pct": 44.1,
+        "tp_effect_pct": 5.9,
+        "hold_pnl_cents": 158,
+        "hold_pnl_per_fill_cents": 2.32,
+        "recorded_pnl_cents": -170
+      },
+      "holdout_complement": {
+        "fills": 6,
+        "settled": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": 0,
+        "price_implied_pct": 0,
+        "edge_vs_price_pct": 0,
+        "wilson_95": [
+          0,
+          0
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 16.7,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 0,
+        "hold_pnl_per_fill_cents": 0,
+        "recorded_pnl_cents": -237
+      },
+      "holdout_selection_fisher_p": 1,
+      "holdout_gain_vs_no_filter_pct": 0,
+      "qualifies": false
+    },
+    {
+      "name": "close<=24h",
+      "note": "enter within a day of the start",
+      "all": {
+        "fills": 233,
+        "settled": 231,
+        "wins": 68,
+        "losses": 163,
+        "win_rate_pct": 29.4,
+        "price_implied_pct": 27.5,
+        "edge_vs_price_pct": 1.9,
+        "wilson_95": [
+          23.9,
+          35.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.508,
+        "recorded_win_rate_pct": 45.9,
+        "tp_effect_pct": 16.5,
+        "hold_pnl_cents": 72,
+        "hold_pnl_per_fill_cents": 0.31,
+        "recorded_pnl_cents": -276
+      },
+      "tune": {
+        "fills": 165,
+        "settled": 163,
+        "wins": 42,
+        "losses": 121,
+        "win_rate_pct": 25.8,
+        "price_implied_pct": 25.2,
+        "edge_vs_price_pct": 0.6,
+        "wilson_95": [
+          19.7,
+          33
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.857,
+        "recorded_win_rate_pct": 46.7,
+        "tp_effect_pct": 20.9,
+        "hold_pnl_cents": -86,
+        "hold_pnl_per_fill_cents": -0.53,
+        "recorded_pnl_cents": -106
+      },
+      "holdout": {
+        "fills": 68,
+        "settled": 68,
+        "wins": 26,
+        "losses": 42,
+        "win_rate_pct": 38.2,
+        "price_implied_pct": 33.1,
+        "edge_vs_price_pct": 5.1,
+        "wilson_95": [
+          27.6,
+          50.1
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.37,
+        "recorded_win_rate_pct": 44.1,
+        "tp_effect_pct": 5.9,
+        "hold_pnl_cents": 158,
+        "hold_pnl_per_fill_cents": 2.32,
+        "recorded_pnl_cents": -170
+      },
+      "holdout_complement": {
+        "fills": 6,
+        "settled": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": 0,
+        "price_implied_pct": 0,
+        "edge_vs_price_pct": 0,
+        "wilson_95": [
+          0,
+          0
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 16.7,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 0,
+        "hold_pnl_per_fill_cents": 0,
+        "recorded_pnl_cents": -237
+      },
+      "holdout_selection_fisher_p": 1,
+      "holdout_gain_vs_no_filter_pct": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=50 & edge<=10",
+      "note": "favourites with a capped model edge",
+      "all": {
+        "fills": 16,
+        "settled": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_implied_pct": 59,
+        "edge_vs_price_pct": 21,
+        "wilson_95": [
+          54.8,
+          93
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.119,
+        "recorded_win_rate_pct": 62.5,
+        "tp_effect_pct": -17.5,
+        "hold_pnl_cents": 305,
+        "hold_pnl_per_fill_cents": 20.33,
+        "recorded_pnl_cents": 27
+      },
+      "tune": {
+        "fills": 9,
+        "settled": 9,
+        "wins": 7,
+        "losses": 2,
+        "win_rate_pct": 77.8,
+        "price_implied_pct": 58.6,
+        "edge_vs_price_pct": 19.2,
+        "wilson_95": [
+          45.3,
+          93.7
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.322,
+        "recorded_win_rate_pct": 66.7,
+        "tp_effect_pct": -11.1,
+        "hold_pnl_cents": 169,
+        "hold_pnl_per_fill_cents": 18.78,
+        "recorded_pnl_cents": 3
+      },
+      "holdout": {
+        "fills": 7,
+        "settled": 6,
+        "wins": 5,
+        "losses": 1,
+        "win_rate_pct": 83.3,
+        "price_implied_pct": 59.7,
+        "edge_vs_price_pct": 23.7,
+        "wilson_95": [
+          43.6,
+          97
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.412,
+        "recorded_win_rate_pct": 57.1,
+        "tp_effect_pct": -26.2,
+        "hold_pnl_cents": 136,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": 24
+      },
+      "holdout_complement": {
+        "fills": 67,
+        "settled": 62,
+        "wins": 21,
+        "losses": 41,
+        "win_rate_pct": 33.9,
+        "price_implied_pct": 30.6,
+        "edge_vs_price_pct": 3.3,
+        "wilson_95": [
+          23.3,
+          46.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.582,
+        "recorded_win_rate_pct": 40.3,
+        "tp_effect_pct": 6.4,
+        "hold_pnl_cents": 22,
+        "hold_pnl_per_fill_cents": 0.35,
+        "recorded_pnl_cents": -431
+      },
+      "holdout_selection_fisher_p": 0.027,
+      "holdout_gain_vs_no_filter_pct": 45.1,
+      "qualifies": false
+    }
+  ],
+  "candidates": [],
+  "candidate_for_approval": {
+    "name": "price>=40",
+    "note": "skip the 30-39c band",
+    "status": "candidate for the user to approve; the live gate is unchanged",
+    "thresholds": "entry price at or above 40c, and hold the position to settlement instead of the take-profit and stop",
+    "tune": {
+      "fills": 14,
+      "settled": 14,
+      "wins": 8,
+      "losses": 6,
+      "win_rate_pct": 57.1,
+      "price_implied_pct": 53.8,
+      "edge_vs_price_pct": 3.4,
+      "wilson_95": [
+        32.6,
+        78.6
+      ],
+      "wilson_low_above_price": false,
+      "binomial_p_vs_price": 1,
+      "recorded_win_rate_pct": 64.3,
+      "tp_effect_pct": 7.1,
+      "hold_pnl_cents": 83,
+      "hold_pnl_per_fill_cents": 5.93,
+      "recorded_pnl_cents": -4
+    },
+    "holdout": {
+      "fills": 29,
+      "settled": 24,
+      "wins": 18,
+      "losses": 6,
+      "win_rate_pct": 75,
+      "price_implied_pct": 51.1,
+      "edge_vs_price_pct": 23.9,
+      "wilson_95": [
+        55.1,
+        88
+      ],
+      "wilson_low_above_price": true,
+      "binomial_p_vs_price": 0.023,
+      "recorded_win_rate_pct": 51.7,
+      "tp_effect_pct": -23.3,
+      "hold_pnl_cents": 544,
+      "hold_pnl_per_fill_cents": 22.67,
+      "recorded_pnl_cents": -101
+    },
+    "all": {
+      "fills": 43,
+      "settled": 38,
+      "wins": 26,
+      "losses": 12,
+      "win_rate_pct": 68.4,
+      "price_implied_pct": 52.1,
+      "edge_vs_price_pct": 16.3,
+      "wilson_95": [
+        52.5,
+        80.9
+      ],
+      "wilson_low_above_price": true,
+      "binomial_p_vs_price": 0.051,
+      "recorded_win_rate_pct": 55.8,
+      "tp_effect_pct": -12.6,
+      "hold_pnl_cents": 627,
+      "hold_pnl_per_fill_cents": 16.5,
+      "recorded_pnl_cents": -105
+    },
+    "caveat": "The out-of-sample half holds 24 settled fills, under the 30-fill bar, and 15 rules were scanned, so one p below 0.05 is suggestive, not proof. The current exits give the edge back: on the same out-of-sample fills the recorded exits won 51.7% and made -101c, against 75% and +544c if held."
+  },
+  "near_misses": [
+    {
+      "name": "price>=40",
+      "note": "skip the 30-39c band",
+      "blocked_by": "out-of-sample settled fills 24 < 30",
+      "holdout": {
+        "fills": 29,
+        "settled": 24,
+        "wins": 18,
+        "losses": 6,
+        "win_rate_pct": 75,
+        "price_implied_pct": 51.1,
+        "edge_vs_price_pct": 23.9,
+        "wilson_95": [
+          55.1,
+          88
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.023,
+        "recorded_win_rate_pct": 51.7,
+        "tp_effect_pct": -23.3,
+        "hold_pnl_cents": 544,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": -101
+      },
+      "tune": {
+        "fills": 14,
+        "settled": 14,
+        "wins": 8,
+        "losses": 6,
+        "win_rate_pct": 57.1,
+        "price_implied_pct": 53.8,
+        "edge_vs_price_pct": 3.4,
+        "wilson_95": [
+          32.6,
+          78.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 64.3,
+        "tp_effect_pct": 7.1,
+        "hold_pnl_cents": 83,
+        "hold_pnl_per_fill_cents": 5.93,
+        "recorded_pnl_cents": -4
+      },
+      "all": {
+        "fills": 43,
+        "settled": 38,
+        "wins": 26,
+        "losses": 12,
+        "win_rate_pct": 68.4,
+        "price_implied_pct": 52.1,
+        "edge_vs_price_pct": 16.3,
+        "wilson_95": [
+          52.5,
+          80.9
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.051,
+        "recorded_win_rate_pct": 55.8,
+        "tp_effect_pct": -12.6,
+        "hold_pnl_cents": 627,
+        "hold_pnl_per_fill_cents": 16.5,
+        "recorded_pnl_cents": -105
+      }
+    },
+    {
+      "name": "price>=50",
+      "note": "only near-favourites",
+      "blocked_by": "out-of-sample settled fills 12 < 30",
+      "holdout": {
+        "fills": 15,
+        "settled": 12,
+        "wins": 11,
+        "losses": 1,
+        "win_rate_pct": 91.7,
+        "price_implied_pct": 58.4,
+        "edge_vs_price_pct": 33.3,
+        "wilson_95": [
+          64.6,
+          98.5
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.019,
+        "recorded_win_rate_pct": 53.3,
+        "tp_effect_pct": -38.3,
+        "hold_pnl_cents": 383,
+        "hold_pnl_per_fill_cents": 31.92,
+        "recorded_pnl_cents": -49
+      },
+      "tune": {
+        "fills": 10,
+        "settled": 10,
+        "wins": 8,
+        "losses": 2,
+        "win_rate_pct": 80,
+        "price_implied_pct": 58.3,
+        "edge_vs_price_pct": 21.7,
+        "wilson_95": [
+          49,
+          94.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.21,
+        "recorded_win_rate_pct": 70,
+        "tp_effect_pct": -10,
+        "hold_pnl_cents": 253,
+        "hold_pnl_per_fill_cents": 25.3,
+        "recorded_pnl_cents": 17
+      },
+      "all": {
+        "fills": 25,
+        "settled": 22,
+        "wins": 19,
+        "losses": 3,
+        "win_rate_pct": 86.4,
+        "price_implied_pct": 58.4,
+        "edge_vs_price_pct": 28,
+        "wilson_95": [
+          66.7,
+          95.3
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.008,
+        "recorded_win_rate_pct": 60,
+        "tp_effect_pct": -26.4,
+        "hold_pnl_cents": 636,
+        "hold_pnl_per_fill_cents": 28.91,
+        "recorded_pnl_cents": -32
+      }
+    },
+    {
+      "name": "price 40-60",
+      "note": "favourite band without the expensive tail",
+      "blocked_by": "out-of-sample settled fills 21 < 30",
+      "holdout": {
+        "fills": 26,
+        "settled": 21,
+        "wins": 15,
+        "losses": 6,
+        "win_rate_pct": 71.4,
+        "price_implied_pct": 49,
+        "edge_vs_price_pct": 22.4,
+        "wilson_95": [
+          50,
+          86.2
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.049,
+        "recorded_win_rate_pct": 53.8,
+        "tp_effect_pct": -17.6,
+        "hold_pnl_cents": 444,
+        "hold_pnl_per_fill_cents": 21.14,
+        "recorded_pnl_cents": -103
+      },
+      "tune": {
+        "fills": 10,
+        "settled": 10,
+        "wins": 6,
+        "losses": 4,
+        "win_rate_pct": 60,
+        "price_implied_pct": 48.8,
+        "edge_vs_price_pct": 11.2,
+        "wilson_95": [
+          31.3,
+          83.2
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.54,
+        "recorded_win_rate_pct": 60,
+        "tp_effect_pct": 0,
+        "hold_pnl_cents": 152,
+        "hold_pnl_per_fill_cents": 15.2,
+        "recorded_pnl_cents": 17
+      },
+      "all": {
+        "fills": 36,
+        "settled": 31,
+        "wins": 21,
+        "losses": 10,
+        "win_rate_pct": 67.7,
+        "price_implied_pct": 49,
+        "edge_vs_price_pct": 18.8,
+        "wilson_95": [
+          50.1,
+          81.4
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.047,
+        "recorded_win_rate_pct": 55.6,
+        "tp_effect_pct": -12.2,
+        "hold_pnl_cents": 596,
+        "hold_pnl_per_fill_cents": 19.23,
+        "recorded_pnl_cents": -86
+      }
+    },
+    {
+      "name": "price 50-70",
+      "note": "upper favourite band",
+      "blocked_by": "out-of-sample settled fills 12 < 30",
+      "holdout": {
+        "fills": 15,
+        "settled": 12,
+        "wins": 11,
+        "losses": 1,
+        "win_rate_pct": 91.7,
+        "price_implied_pct": 58.4,
+        "edge_vs_price_pct": 33.3,
+        "wilson_95": [
+          64.6,
+          98.5
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.019,
+        "recorded_win_rate_pct": 53.3,
+        "tp_effect_pct": -38.3,
+        "hold_pnl_cents": 383,
+        "hold_pnl_per_fill_cents": 31.92,
+        "recorded_pnl_cents": -49
+      },
+      "tune": {
+        "fills": 9,
+        "settled": 9,
+        "wins": 8,
+        "losses": 1,
+        "win_rate_pct": 88.9,
+        "price_implied_pct": 56.9,
+        "edge_vs_price_pct": 32,
+        "wilson_95": [
+          56.5,
+          98
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.088,
+        "recorded_win_rate_pct": 66.7,
+        "tp_effect_pct": -22.2,
+        "hold_pnl_cents": 324,
+        "hold_pnl_per_fill_cents": 36,
+        "recorded_pnl_cents": 10
+      },
+      "all": {
+        "fills": 24,
+        "settled": 21,
+        "wins": 19,
+        "losses": 2,
+        "win_rate_pct": 90.5,
+        "price_implied_pct": 57.8,
+        "edge_vs_price_pct": 32.7,
+        "wilson_95": [
+          71.1,
+          97.3
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.002,
+        "recorded_win_rate_pct": 58.3,
+        "tp_effect_pct": -32.1,
+        "hold_pnl_cents": 707,
+        "hold_pnl_per_fill_cents": 33.67,
+        "recorded_pnl_cents": -39
+      }
+    },
+    {
+      "name": "price>=40 & fair>=50",
+      "note": "only picks the model rates a favourite",
+      "blocked_by": "out-of-sample settled fills 23 < 30",
+      "holdout": {
+        "fills": 28,
+        "settled": 23,
+        "wins": 17,
+        "losses": 6,
+        "win_rate_pct": 73.9,
+        "price_implied_pct": 51.6,
+        "edge_vs_price_pct": 22.3,
+        "wilson_95": [
+          53.5,
+          87.5
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.037,
+        "recorded_win_rate_pct": 50,
+        "tp_effect_pct": -23.9,
+        "hold_pnl_cents": 484,
+        "hold_pnl_per_fill_cents": 21.04,
+        "recorded_pnl_cents": -110
+      },
+      "tune": {
+        "fills": 11,
+        "settled": 11,
+        "wins": 8,
+        "losses": 3,
+        "win_rate_pct": 72.7,
+        "price_implied_pct": 57.1,
+        "edge_vs_price_pct": 15.6,
+        "wilson_95": [
+          43.4,
+          90.3
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 0.371,
+        "recorded_win_rate_pct": 63.6,
+        "tp_effect_pct": -9.1,
+        "hold_pnl_cents": 208,
+        "hold_pnl_per_fill_cents": 18.91,
+        "recorded_pnl_cents": 6
+      },
+      "all": {
+        "fills": 39,
+        "settled": 34,
+        "wins": 25,
+        "losses": 9,
+        "win_rate_pct": 73.5,
+        "price_implied_pct": 53.4,
+        "edge_vs_price_pct": 20.2,
+        "wilson_95": [
+          56.9,
+          85.4
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.024,
+        "recorded_win_rate_pct": 53.8,
+        "tp_effect_pct": -19.7,
+        "hold_pnl_cents": 692,
+        "hold_pnl_per_fill_cents": 20.35,
+        "recorded_pnl_cents": -104
+      }
+    },
+    {
+      "name": "price>=40 & close<=24h",
+      "note": "same, one day out",
+      "blocked_by": "out-of-sample settled fills 24 < 30",
+      "holdout": {
+        "fills": 24,
+        "settled": 24,
+        "wins": 18,
+        "losses": 6,
+        "win_rate_pct": 75,
+        "price_implied_pct": 51.1,
+        "edge_vs_price_pct": 23.9,
+        "wilson_95": [
+          55.1,
+          88
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.023,
+        "recorded_win_rate_pct": 58.3,
+        "tp_effect_pct": -16.7,
+        "hold_pnl_cents": 544,
+        "hold_pnl_per_fill_cents": 22.67,
+        "recorded_pnl_cents": 80
+      },
+      "tune": {
+        "fills": 14,
+        "settled": 14,
+        "wins": 8,
+        "losses": 6,
+        "win_rate_pct": 57.1,
+        "price_implied_pct": 53.8,
+        "edge_vs_price_pct": 3.4,
+        "wilson_95": [
+          32.6,
+          78.6
+        ],
+        "wilson_low_above_price": false,
+        "binomial_p_vs_price": 1,
+        "recorded_win_rate_pct": 64.3,
+        "tp_effect_pct": 7.1,
+        "hold_pnl_cents": 83,
+        "hold_pnl_per_fill_cents": 5.93,
+        "recorded_pnl_cents": -4
+      },
+      "all": {
+        "fills": 38,
+        "settled": 38,
+        "wins": 26,
+        "losses": 12,
+        "win_rate_pct": 68.4,
+        "price_implied_pct": 52.1,
+        "edge_vs_price_pct": 16.3,
+        "wilson_95": [
+          52.5,
+          80.9
+        ],
+        "wilson_low_above_price": true,
+        "binomial_p_vs_price": 0.051,
+        "recorded_win_rate_pct": 60.5,
+        "tp_effect_pct": -7.9,
+        "hold_pnl_cents": 627,
+        "hold_pnl_per_fill_cents": 16.5,
+        "recorded_pnl_cents": 76
+      }
+    }
+  ],
+  "margin_trap_rules": [],
+  "verdict": "No rule clears the 30-settled-fill out-of-sample bar. One candidate for approval: entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held, but the live exits are a different rule and give most of it back.",
+  "sample_note": "A rule is judged on 30 or more settled out-of-sample fills, a win rate above the mean entry price with the Wilson 95% lower bound also above it, a win rate at least 3 points above the no-filter holdout, and no worse hold-to-settlement money per fill. Fifteen rules are tested on the same book, so a lone p near 0.05 is not proof.",
+  "run_passes": true
+}

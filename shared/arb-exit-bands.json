@@ -60,6 +60,20 @@
       "verdict": "noise: the 35c holdout edge is -0.5 points, p = 1.0, and the 95% CI spans zero. The floor stays at 30c and accepts 22 more closed fills."
     }
   },
+  "settlement_scan": {
+    "script": "scripts/settlement-rule-scan.mjs",
+    "doc": "docs/settlement-rule-scan-1210.md",
+    "report": "out/settlement-rule-scan-1210.json",
+    "cache": "fixtures/market-results-1210.json",
+    "question": "Can an entry rule raise the real settlement win rate, out of sample?",
+    "sample": { "closed_fills": 239, "settled_fills": 231, "markets": 195, "split": "first 70% in-sample, last 30% out-of-sample by opened_at, cut 2026-12-09T14:04:17.687Z" },
+    "price_baseline_note": "The mean entry price is the market's own win chance. A rule that only buys favourites is not an edge; the test is the win rate above that baseline.",
+    "no_filter": { "tune": { "settled": 163, "wins": 42, "losses": 121, "win_rate_pct": 25.8, "price_implied_pct": 25.2 }, "holdout": { "settled": 68, "wins": 26, "losses": 42, "win_rate_pct": 38.2, "price_implied_pct": 33.1, "hold_pnl_cents": 158 } },
+    "bar": "out-of-sample: 30 or more settled fills, win rate above the price baseline with the Wilson 95% lower bound also above it, at least 3 points above the no-filter holdout, and no worse hold-to-settlement money per fill",
+    "qualified": [],
+    "candidate_for_approval": { "rule": "entry price 40c or more, and hold the position to settlement instead of the take-profit and stop", "status": "candidate for the user to approve; the live gate is unchanged", "all": { "settled": 38, "wins": 26, "losses": 12, "win_rate_pct": 68.4, "price_implied_pct": 52.1, "binomial_p_vs_price": 0.051, "hold_pnl_cents": 627, "recorded_pnl_cents": -105 }, "tune": { "settled": 14, "wins": 8, "losses": 6, "win_rate_pct": 57.1, "price_implied_pct": 53.8 }, "holdout": { "settled": 24, "wins": 18, "losses": 6, "win_rate_pct": 75, "price_implied_pct": 51.1, "wilson_95": [55.1, 88], "binomial_p_vs_price": 0.023, "hold_pnl_cents": 544, "hold_pnl_per_fill_cents": 22.67, "recorded_win_rate_pct": 51.7, "recorded_pnl_cents": -101 }, "caveat": "24 settled out-of-sample fills, under the 30-fill bar, and 15 rules were scanned, so one p below 0.05 is suggestive, not proof. The live take-profit and stop give the edge back: on the same holdout fills they won 51.7% and made -101c against 75% and +544c if held." },
+    "verdict": "No rule clears the 30-settled-fill out-of-sample bar. One candidate for approval: entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held, but the live exits are a different rule and give most of it back. The candidate rests on 24 fills, so it is a lead to test, not a proven edge."
+  },
   "win_rate_evidence": {
     "as_of": "2026-12-10",
     "source": "data/kalshi/tennis/paper closed book, 51 arb fills",
