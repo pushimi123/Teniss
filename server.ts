@@ -2657,6 +2657,86 @@ function paperEntryFilterIssues(input: {
   return reasons;
 }
 
+// One ordered gate list for the cross-feed arbitrage lane. The tick trades only
+// when every gate passes, and the scan walks the same list to count its funnel,
+// so the two cannot drift apart on order or on any single check.
+const PAPER_ARB_GATES = [
+  { name: 'ask', funnel_key: 'ask_ok', reason: 'arb-thin-ask' },
+  { name: 'filter', funnel_key: 'filter_ok', reason: 'arb-filter' },
+  { name: 'bot', funnel_key: 'bot_ok', reason: 'arb-bot-disabled' },
+  { name: 'position_room', funnel_key: 'position_room_ok', reason: 'arb-position-cap' },
+  { name: 'event_fresh', funnel_key: 'event_fresh_ok', reason: 'arb-event-already-traded' },
+  { name: 'market_not_won', funnel_key: 'market_not_won_ok', reason: 'arb-market-already-won' },
+  { name: 'cash', funnel_key: 'cash_ok', reason: 'arb-cash-reserve' },
+  { name: 'deploy', funnel_key: 'deploy_ok', reason: 'arb-deploy-cap' },
+] as const;
+
+export interface PaperArbGateInput {
+  entryPriceCents: number;
+  fairProb: number;
+  edgeCents: number;
+  tourGroup: string;
+  topAngle: string | null;
+  askSize: number;
+  botEnabled: boolean;
+  openPositions: number;
+  eventAlreadyTraded: boolean;
+  marketAlreadyWon: boolean;
+  cashCents: number;
+  deployRoomCents: number;
+}
+
+export interface PaperArbGateResult {
+  name: string;
+  funnel_key: string;
+  passed: boolean;
+  // Blocker name for the scan funnel; null when the gate passes.
+  reason: string | null;
+  // The first shared value-filter issue, when the filter gate fails.
+  detail: string | null;
+}
+
+// Shared arb entry gate. Both the live tick and the dry-run scan call this, so
+// a change to one check or its order reaches both paths.
+function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
+  const filterIssues = paperEntryFilterIssues({
+    entryPriceCents: input.entryPriceCents,
+    fairProb: input.fairProb,
+    edgeCents: input.edgeCents,
+    isBigEdge: input.edgeCents >= PAPER_RULES.min_ask_edge_cents,
+    isMarginal: true,
+    isSurgeOverride: false,
+    isArbLane: true,
+    tourGroup: input.tourGroup,
+    topAngle: input.topAngle,
+  });
+  const outcomes: Record<string, { passed: boolean; detail?: string | null }> = {
+    // The tick skips an unpriced or thin Ask before this point; keep the same
+    // test here so the scan cannot count an unquotable market as eligible.
+    ask: {
+      passed:
+        input.entryPriceCents > 0 && input.entryPriceCents < 98 && input.askSize >= 3,
+    },
+    filter: { passed: filterIssues.length === 0, detail: filterIssues[0] ?? null },
+    bot: { passed: input.botEnabled },
+    position_room: { passed: input.openPositions < PAPER_RULES.max_open_positions },
+    event_fresh: { passed: !input.eventAlreadyTraded },
+    market_not_won: { passed: !input.marketAlreadyWon },
+    cash: { passed: input.cashCents >= input.entryPriceCents + 1 },
+    deploy: { passed: input.deployRoomCents >= input.entryPriceCents + 1 },
+  };
+  return PAPER_ARB_GATES.map((gate) => {
+    const outcome = outcomes[gate.name];
+    return {
+      name: gate.name,
+      funnel_key: gate.funnel_key,
+      passed: outcome.passed,
+      reason: outcome.passed ? null : gate.reason,
+      detail: outcome.passed ? null : (outcome.detail ?? null),
+    };
+  });
+}
+
 // Entry gates that are not numeric filters. They come from the closed-position
 // replay. A physical profile alone (an age gap) is the weakest support level,
 // below form, W-L record and handedness; the filtered bets that had only that
@@ -4132,18 +4212,6 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               status: 'detected',
             };
 
-            // The same entry gate applies to this path. No bypass.
-            const arbFilterIssues = paperEntryFilterIssues({
-              entryPriceCents: ask,
-              fairProb: modelProb,
-              edgeCents: discrepancyCents,
-              isBigEdge: discrepancyCents >= PAPER_RULES.min_ask_edge_cents,
-              isMarginal: true,
-              isSurgeOverride: false,
-              isArbLane: true,
-              tourGroup,
-              topAngle: ap.top_angle ?? null,
-            });
             // If we have budget and space, auto-execute the arbitrage discrepancy as a guaranteed value grab
             const currentOpenCost = paperPortfolio.open_positions.reduce(
               (sum, p) => sum + p.total_cost_cents,
@@ -4159,19 +4227,26 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               currentOpenCost
             );
             const arbMaxSingle = Math.floor((currentEquity * PAPER_RULES.max_risk_per_trade_pct) / 100);
-            if (
-              arbFilterIssues.length === 0 &&
-              paperPortfolio.bot_enabled &&
-              paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions &&
-              !alreadyTradedEvents.has(eventTicker) &&
-              // Same rules as the main entry path: do not chase a market that
-              // already paid its target, and no physical-profile-only entries.
-              !paperPortfolio.closed_positions.some(
+            // The same ordered gate list the scan walks. No bypass.
+            const arbGates = paperArbGateResults({
+              entryPriceCents: ask,
+              fairProb: modelProb,
+              edgeCents: discrepancyCents,
+              tourGroup,
+              topAngle: ap.top_angle ?? null,
+              askSize: m.yes_ask_size ?? 0,
+              botEnabled: paperPortfolio.bot_enabled,
+              openPositions: paperPortfolio.open_positions.length,
+              eventAlreadyTraded: alreadyTradedEvents.has(eventTicker),
+              // Same rule as the main entry path: do not chase a market that
+              // already paid its target.
+              marketAlreadyWon: paperPortfolio.closed_positions.some(
                 (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
-              ) &&
-              paperPortfolio.cash_cents >= ask + 1 &&
-              currentOpenCost + ask + 1 <= arbMaxDeploy
-            ) {
+              ),
+              cashCents: paperPortfolio.cash_cents,
+              deployRoomCents: arbMaxDeploy - currentOpenCost,
+            });
+            if (arbGates.every((gate) => gate.passed)) {
               const maxByBudget = Math.max(1, Math.floor(arbMaxSingle / ask));
               const contracts = Math.min(2, maxByBudget, Math.floor(m.yes_ask_size));
               const entryPrice = ask;
@@ -7312,77 +7387,42 @@ async function startServer() {
           if (arbDiscrepancy >= 7.5) {
             arbEligible += 1;
             arbFunnel.eligible += 1;
-            const arbIssues = paperEntryFilterIssues({
-              entryPriceCents: ask,
-              fairProb,
-              edgeCents: arbDiscrepancy,
-              isBigEdge: arbDiscrepancy >= PAPER_RULES.min_ask_edge_cents,
-              isMarginal: true,
-              isSurgeOverride: false,
-              isArbLane: true,
-              tourGroup: ev.tour_group,
-              topAngle: ap.top_angle ?? null,
-            });
             let reached = 0;
             let failedAt: string | null = null;
             const fail = (name: string) => {
               failedAt = name;
               arbBlockerCounts[name] = (arbBlockerCounts[name] ?? 0) + 1;
             };
-            if (ask >= 98 || m.yes_ask_size < 3) {
-              fail('arb-thin-ask');
-            } else {
-              arbFunnel.ask_ok += 1;
-              reached += 1;
-              if (arbIssues.length > 0) {
-                fail(`arb-filter:${arbIssues[0]}`);
-              } else {
-                arbRulePassing += 1;
-                arbFunnel.filter_ok += 1;
-                reached += 1;
-                if (!paperPortfolio.bot_enabled) {
-                  fail('arb-bot-disabled');
-                } else {
-                  arbFunnel.bot_ok += 1;
-                  reached += 1;
-                  if (openPositions.length >= PAPER_RULES.max_open_positions) {
-                    fail('arb-position-cap');
-                  } else {
-                    arbFunnel.position_room_ok += 1;
-                    reached += 1;
-                    if (tradedEventTickers.has(ev.event_ticker)) {
-                      fail('arb-event-already-traded');
-                    } else {
-                      arbFunnel.event_fresh_ok += 1;
-                      reached += 1;
-                      if (
-                        paperPortfolio.closed_positions.some(
-                          (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
-                        )
-                      ) {
-                        fail('arb-market-already-won');
-                      } else {
-                        arbFunnel.market_not_won_ok += 1;
-                        reached += 1;
-                        if (paperPortfolio.cash_cents < ask + 1) {
-                          fail('arb-cash-reserve');
-                        } else {
-                          arbFunnel.cash_ok += 1;
-                          reached += 1;
-                          if (deployRoom < ask + 1) {
-                            fail('arb-deploy-cap');
-                          } else {
-                            arbFunnel.deploy_ok += 1;
-                            reached += 1;
-                            arbAccepted += 1;
-                            arbFunnel.accepted += 1;
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
+            // Same ordered gates the tick executes, so the funnel and the book
+            // cannot disagree about the blocker.
+            const arbGates = paperArbGateResults({
+              entryPriceCents: ask,
+              fairProb,
+              edgeCents: arbDiscrepancy,
+              tourGroup: ev.tour_group,
+              topAngle: ap.top_angle ?? null,
+              askSize: m.yes_ask_size ?? 0,
+              botEnabled: paperPortfolio.bot_enabled,
+              openPositions: openPositions.length,
+              eventAlreadyTraded: tradedEventTickers.has(ev.event_ticker),
+              marketAlreadyWon: paperPortfolio.closed_positions.some(
+                (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
+              ),
+              cashCents: paperPortfolio.cash_cents,
+              deployRoomCents: deployRoom,
+            });
+            for (const gate of arbGates) {
+              if (!gate.passed) {
+                fail(gate.detail ? `${gate.reason}:${gate.detail}` : gate.reason || gate.name);
+                break;
               }
+              (arbFunnel as Record<string, number>)[gate.funnel_key] += 1;
+              reached += 1;
+              if (gate.name === 'filter') arbRulePassing += 1;
+            }
+            if (failedAt === null) {
+              arbAccepted += 1;
+              arbFunnel.accepted += 1;
             }
             if (
               failedAt === null ||
@@ -7562,6 +7602,34 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    // The arb lane gates now live in one shared list. Prove the tick order the
+    // scan reports: a healthy entry clears every gate, and each blocker lands
+    // on its own gate instead of a later one.
+    const arbGateBase = {
+      entryPriceCents: 45,
+      fairProb: 60,
+      edgeCents: 15,
+      tourGroup: 'Challenger',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+      askSize: 40,
+      botEnabled: true,
+      openPositions: 1,
+      eventAlreadyTraded: false,
+      marketAlreadyWon: false,
+      cashCents: 700,
+      deployRoomCents: 600,
+    };
+    const arbGateClean = paperArbGateResults(arbGateBase);
+    const arbGateOutOfBand = paperArbGateResults({
+      ...arbGateBase,
+      entryPriceCents: 70,
+      fairProb: 80,
+      edgeCents: 10,
+    });
+    const arbGateTraded = paperArbGateResults({ ...arbGateBase, eventAlreadyTraded: true });
+    const arbGateNoCash = paperArbGateResults({ ...arbGateBase, cashCents: 20 });
+    const arbGateNoDeploy = paperArbGateResults({ ...arbGateBase, deployRoomCents: 30 });
+    const arbGateOrder = PAPER_ARB_GATES.map((g) => g.name);
     const cases = [
       {
         name: 'anytime-valid-surge',
@@ -7635,6 +7703,36 @@ async function startServer() {
         reasons: arbOutOfBand,
         accepted: arbOutOfBand.length === 0,
       },
+      {
+        name: 'arb-gates-all-pass',
+        numbers: { gates: arbGateOrder },
+        reasons: arbGateClean.filter((g) => !g.passed).map((g) => g.name),
+        accepted: arbGateClean.every((g) => g.passed),
+      },
+      {
+        name: 'arb-gates-outside-band',
+        numbers: { entryPriceCents: 70 },
+        reasons: arbGateOutOfBand.filter((g) => !g.passed).map((g) => g.reason),
+        accepted: arbGateOutOfBand.every((g) => g.passed),
+      },
+      {
+        name: 'arb-gates-event-already-traded',
+        numbers: { eventAlreadyTraded: true },
+        reasons: arbGateTraded.filter((g) => !g.passed).map((g) => g.name),
+        accepted: arbGateTraded.every((g) => g.passed),
+      },
+      {
+        name: 'arb-gates-cash-reserve',
+        numbers: { cashCents: 20 },
+        reasons: arbGateNoCash.filter((g) => !g.passed).map((g) => g.name),
+        accepted: arbGateNoCash.every((g) => g.passed),
+      },
+      {
+        name: 'arb-gates-deploy-cap',
+        numbers: { deployRoomCents: 30 },
+        reasons: arbGateNoDeploy.filter((g) => !g.passed).map((g) => g.name),
+        accepted: arbGateNoDeploy.every((g) => g.passed),
+      },
     ];
     const passed =
       validLane.length === 0 &&
@@ -7648,7 +7746,17 @@ async function startServer() {
       noTrigger.includes('no-anytime-trigger') &&
       valueControl.includes('value-lane-disabled') &&
       arbControl.length === 0 &&
-      arbOutOfBand.some((r) => r.startsWith('entry-price-70-outside-'));
+      arbOutOfBand.some((r) => r.startsWith('entry-price-70-outside-')) &&
+      arbGateClean.every((g) => g.passed) &&
+      arbGateOrder[0] === 'ask' &&
+      arbGateOrder[arbGateOrder.length - 1] === 'deploy' &&
+      arbGateOutOfBand.filter((g) => !g.passed).length === 1 &&
+      arbGateOutOfBand.find((g) => !g.passed)?.name === 'filter' &&
+      arbGateTraded.find((g) => !g.passed)?.name === 'event_fresh' &&
+      arbGateNoCash.filter((g) => !g.passed).length === 1 &&
+      arbGateNoCash.find((g) => !g.passed)?.reason === 'arb-cash-reserve' &&
+      arbGateNoDeploy.filter((g) => !g.passed).length === 1 &&
+      arbGateNoDeploy.find((g) => !g.passed)?.reason === 'arb-deploy-cap';
     return res.json({
       generated_at: new Date().toISOString(),
       entry_gates: PAPER_ENTRY_GATES,
@@ -7665,6 +7773,7 @@ async function startServer() {
         anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
         anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
       },
+      arb_gates: PAPER_ARB_GATES.map((g) => ({ name: g.name, funnel_key: g.funnel_key })),
       cases,
       passed,
     });

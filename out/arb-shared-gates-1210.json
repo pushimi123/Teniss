@@ -1,0 +1,130 @@
+{
+  "generated_at": "2026-12-10T06:55:00Z",
+  "change": "The tick and the scan now call one ordered arb gate list, paperArbGateResults, instead of two hand-copied sequences.",
+  "arb_gates": [
+    { "name": "ask", "funnel_key": "ask_ok", "blocker": "arb-thin-ask" },
+    { "name": "filter", "funnel_key": "filter_ok", "blocker": "arb-filter" },
+    { "name": "bot", "funnel_key": "bot_ok", "blocker": "arb-bot-disabled" },
+    { "name": "position_room", "funnel_key": "position_room_ok", "blocker": "arb-position-cap" },
+    { "name": "event_fresh", "funnel_key": "event_fresh_ok", "blocker": "arb-event-already-traded" },
+    { "name": "market_not_won", "funnel_key": "market_not_won_ok", "blocker": "arb-market-already-won" },
+    { "name": "cash", "funnel_key": "cash_ok", "blocker": "arb-cash-reserve" },
+    { "name": "deploy", "funnel_key": "deploy_ok", "blocker": "arb-deploy-cap" }
+  ],
+  "selftest": {
+    "command": "GET /api/kalshi/tennis/paper/gate-selftest",
+    "cases": 17,
+    "passed": true,
+    "new_cases": [
+      "arb-gates-all-pass",
+      "arb-gates-outside-band",
+      "arb-gates-event-already-traded",
+      "arb-gates-cash-reserve",
+      "arb-gates-deploy-cap"
+    ],
+    "checked_on": ["local tsx server", "preview", "production"]
+  },
+  "replay": {
+    "command": "python3 scripts/replay-lanes.py out/live-book7.json",
+    "book_positions": 214,
+    "book_closed_realized_pnl_cents": -304,
+    "bets": 28,
+    "wins": 20,
+    "win_rate_pct": 71.4,
+    "realized_pnl_cents": 326,
+    "roi_pct": 26.7,
+    "roi_per_bet_cents": 11.6,
+    "segments_tested": 114694,
+    "live_blockers": {
+      "accepted": 27,
+      "bets": 28,
+      "blocker_counts": { "market-already-won": 1 }
+    },
+    "note": "Same result as commit f4efeff. The replay is a Python copy of the rules, so the shared TypeScript helper does not change its numbers."
+  },
+  "live_scan": {
+    "command": "GET /api/kalshi/tennis/paper/scan",
+    "production": {
+      "url": "https://court-tape-teafu1.freebuff.site",
+      "health": 200,
+      "paper": 200,
+      "selftest": 200,
+      "scan": 200,
+      "funnel": {
+        "eligible": 7,
+        "ask_ok": 7,
+        "filter_ok": 3,
+        "bot_ok": 3,
+        "position_room_ok": 3,
+        "event_fresh_ok": 0,
+        "market_not_won_ok": 0,
+        "cash_ok": 0,
+        "deploy_ok": 0,
+        "accepted": 0
+      },
+      "blockers": {
+        "arb-event-already-traded": 3,
+        "arb-filter:non-itf-edge-below-14": 1,
+        "arb-filter:entry-price-13-outside-30-60": 2,
+        "arb-filter:entry-price-78-outside-30-60": 1
+      },
+      "closest": {
+        "event_ticker": "KXITFDOUBLES-26DEC10DANZAVHOSOGU",
+        "ask": 39,
+        "fair_prob": 56.6,
+        "gates_cleared": 4,
+        "failed_at": "arb-event-already-traded"
+      },
+      "book": { "closed": 223, "open": 5, "realized_pnl_cents": -321 }
+    },
+    "preview": {
+      "url": "https://court-tape-teafu1-preview.freebuff.site",
+      "health": 200,
+      "paper": 200,
+      "selftest": 200,
+      "scan": 200,
+      "funnel": {
+        "eligible": 5,
+        "ask_ok": 5,
+        "filter_ok": 3,
+        "bot_ok": 3,
+        "position_room_ok": 3,
+        "event_fresh_ok": 0,
+        "market_not_won_ok": 0,
+        "cash_ok": 0,
+        "deploy_ok": 0,
+        "accepted": 0
+      },
+      "blockers": {
+        "arb-event-already-traded": 3,
+        "arb-filter:non-itf-edge-below-14": 1,
+        "arb-filter:entry-price-13-outside-30-60": 1
+      },
+      "closest": {
+        "event_ticker": "KXITFDOUBLES-26DEC10DANZAVHOSOGU",
+        "ask": 39,
+        "fair_prob": 56.1,
+        "gates_cleared": 4,
+        "failed_at": "arb-event-already-traded"
+      },
+      "book": { "closed": 195, "open": 11, "realized_pnl_cents": -206 }
+    }
+  },
+  "local_scan_check": {
+    "command": "GET http://127.0.0.1:3100/api/kalshi/tennis/paper/scan",
+    "funnel": {
+      "eligible": 2,
+      "ask_ok": 2,
+      "filter_ok": 1,
+      "bot_ok": 1,
+      "position_room_ok": 1,
+      "event_fresh_ok": 1,
+      "market_not_won_ok": 1,
+      "cash_ok": 1,
+      "deploy_ok": 1,
+      "accepted": 1
+    },
+    "blockers": { "arb-filter:entry-price-13-outside-30-60": 1 },
+    "note": "The local book has not traded these events, so the shared gates reach accepted on one market."
+  }
+}
