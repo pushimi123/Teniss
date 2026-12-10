@@ -89,3 +89,23 @@ when it ends, so it does not change the paper record.
 Live, the tick was driven 15 times between 19:13Z and 19:27Z and placed nothing:
 the board held no fresh event that clears the gate. The book did place seven
 positions earlier today (17:43Z to 18:43Z) through this same path.
+
+## Bankroll and the tick trigger (10 Dec, second $10)
+
+The owner asked for another $10 on the bankroll. The live deposit route added
+1000c at 19:46:59Z, so cash went 383c to 1383c and the starting bankroll went
+2000c to 3000c. The book now records two $10 deposits (11:45Z and 19:46Z). New
+capital raises the starting bankroll too, so ROI stays honest.
+
+A further 20 ticks ran between 19:47Z and 19:59Z with cash 1383c, deploy room
+1171c and 8 free slots. They placed nothing. The scan found two candidates that
+clear every rule (`KXITFWMATCH-26DEC10TEIMUS` at 66c, fair 72.1, and
+`KXITFMATCH-26DEC09STEGOV` at 71c, fair 77.8), and both events already hold an
+open position. The gate rejected them at `event_fresh` with
+`arb-event-already-traded`. Cash, slots and spread were not the limit.
+
+The tick runs on every read of `/api/kalshi/tennis/paper`, so a page load keeps
+the bot trading. The five-minute GitHub workflow is the other trigger, and it
+runs only on `push`: the `schedule` record has never fired (`workflow_runs`
+shows four `push` runs and no `schedule` run). The site platform has no cron
+field, so an open dashboard or a push is what makes ticks happen.
