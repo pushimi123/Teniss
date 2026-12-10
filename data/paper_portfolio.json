@@ -2,8 +2,8 @@
   "version": 1,
   "bot_enabled": true,
   "starting_bankroll_cents": 2000,
-  "cash_cents": 933,
-  "realized_pnl_cents": -712,
+  "cash_cents": 861,
+  "realized_pnl_cents": -780,
   "total_fees_cents": 320,
   "deposits": [
     {
@@ -14,42 +14,42 @@
   ],
   "open_positions": [
     {
-      "id": "paper_arb_1796910973745_7pm",
-      "event_ticker": "KXITFWMATCH-26DEC10SORMAR",
-      "series_ticker": "KXITFWMATCH",
-      "market_ticker": "KXITFWMATCH-26DEC10SORMAR-MAR",
+      "id": "paper_1796912765516_qnd1k",
+      "event_ticker": "KXITFMATCH-26DEC09STEGOV",
+      "series_ticker": "KXITFMATCH",
+      "market_ticker": "KXITFMATCH-26DEC09STEGOV-STE",
       "tour_group": "ITF",
-      "title": "Soriano Santiago vs Mariani",
-      "player_name": "Matilde Mariani",
-      "opponent_name": "Marta Soriano Santiago",
+      "title": "Stewart vs Govedarica",
+      "player_name": "Archie Stewart",
+      "opponent_name": "Aleksandar Govedarica",
       "side": "yes",
-      "contracts": 2,
-      "entry_price_cents": 32,
-      "entry_fee_cents": 4,
-      "total_cost_cents": 68,
-      "order_type": "market",
-      "execution_style": "taker",
-      "maker_fee_saved_cents": 0,
-      "spread_captured_cents": 0,
-      "entry_lane": "arb",
-      "model_fair_prob": 40.5,
-      "kalshi_mid_at_entry": 31.5,
-      "edge_at_entry_cents": 8.5,
-      "target_exit_cents": 40,
-      "stop_loss_cents": 14,
+      "contracts": 1,
+      "entry_price_cents": 72,
+      "entry_fee_cents": 0,
+      "total_cost_cents": 72,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 1,
+      "entry_lane": "value",
       "exit_style": "settlement",
-      "rationale": "Cross-Feed Arbitrage: Model probability 40.5% vs 32¢ Kalshi Ask (+8.5¢ edge, 26.6% ROI) · hold to settlement, no stop before the result",
-      "current_bid_cents": 24,
-      "current_ask_cents": 26,
-      "unrealized_pnl_cents": -23,
+      "model_fair_prob": 79.4,
+      "kalshi_mid_at_entry": 72.5,
+      "edge_at_entry_cents": 6.4,
+      "target_exit_cents": 78,
+      "stop_loss_cents": 36,
+      "rationale": "Maker limit @ 72¢ Bid (0¢ fee, +1¢ spread captured, saved 2¢ taker fee) · Fair 79.4% vs 73¢ Ask (+6.4¢ net edge, 5.9% EV) · 1¢ spread · 346.71 ask depth · Kalshi W-L Form (1W-0L vs 1W-0L)",
+      "current_bid_cents": 72,
+      "current_ask_cents": 73,
+      "unrealized_pnl_cents": -2,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
-      "opened_at": "2026-12-10T13:56:13.746Z",
-      "updated_at": "2026-12-10T14:07:02.738Z",
+      "opened_at": "2026-12-10T14:26:05.517Z",
+      "updated_at": "2026-12-10T14:33:36.520Z",
       "closed_at": null,
-      "peak_bid_cents": 53
+      "peak_bid_cents": 72
     },
     {
       "id": "paper_arb_1796910317286_mxj",
@@ -77,15 +77,15 @@
       "stop_loss_cents": 28,
       "exit_style": "settlement",
       "rationale": "Cross-Feed Arbitrage: Model probability 71.2% vs 62¢ Kalshi Ask (+9.2¢ edge, 14.8% ROI) · hold to settlement, no stop before the result",
-      "current_bid_cents": 21,
-      "current_ask_cents": 22,
-      "unrealized_pnl_cents": -89,
+      "current_bid_cents": 1,
+      "current_ask_cents": 2,
+      "unrealized_pnl_cents": -127,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T13:45:17.287Z",
-      "updated_at": "2026-12-10T14:07:02.738Z",
+      "updated_at": "2026-12-10T14:33:36.520Z",
       "closed_at": null,
       "peak_bid_cents": 45
     },
@@ -122,9 +122,10 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T08:03:50.891Z",
-      "updated_at": "2026-12-10T14:07:02.738Z",
+      "updated_at": "2026-12-10T14:33:36.520Z",
       "closed_at": null,
       "peak_bid_cents": 42,
+      "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits",
       "exit_style": "settlement"
     },
     {
@@ -159,9 +160,10 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:57:28.479Z",
-      "updated_at": "2026-12-10T14:07:02.738Z",
+      "updated_at": "2026-12-10T14:33:36.520Z",
       "closed_at": null,
       "peak_bid_cents": 32,
+      "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -189,22 +191,64 @@
       "target_exit_cents": 55,
       "stop_loss_cents": 21,
       "rationale": "Cross-Feed Arbitrage: Model probability 57.6% vs 47¢ Kalshi Ask (+10.6¢ edge, 22.6% ROI)",
-      "current_bid_cents": 44,
+      "current_bid_cents": 45,
       "current_ask_cents": 46,
-      "unrealized_pnl_cents": -7,
+      "unrealized_pnl_cents": -6,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:41:01.182Z",
-      "updated_at": "2026-12-10T14:07:02.738Z",
+      "updated_at": "2026-12-10T14:33:36.520Z",
       "closed_at": null,
       "peak_bid_cents": 47,
+      "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits",
       "entry_lane": "arb",
       "exit_style": "settlement"
     }
   ],
   "closed_positions": [
+    {
+      "id": "paper_arb_1796910973745_7pm",
+      "event_ticker": "KXITFWMATCH-26DEC10SORMAR",
+      "series_ticker": "KXITFWMATCH",
+      "market_ticker": "KXITFWMATCH-26DEC10SORMAR-MAR",
+      "tour_group": "ITF",
+      "title": "Soriano Santiago vs Mariani",
+      "player_name": "Matilde Mariani",
+      "opponent_name": "Marta Soriano Santiago",
+      "side": "yes",
+      "contracts": 2,
+      "entry_price_cents": 32,
+      "entry_fee_cents": 4,
+      "total_cost_cents": 68,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "entry_lane": "arb",
+      "model_fair_prob": 40.5,
+      "kalshi_mid_at_entry": 31.5,
+      "edge_at_entry_cents": 8.5,
+      "target_exit_cents": 40,
+      "stop_loss_cents": 14,
+      "exit_style": "settlement",
+      "rationale": "Cross-Feed Arbitrage: Model probability 40.5% vs 32¢ Kalshi Ask (+8.5¢ edge, 26.6% ROI) · hold to settlement, no stop before the result",
+      "current_bid_cents": 0,
+      "current_ask_cents": 100,
+      "unrealized_pnl_cents": 0,
+      "exit_price_cents": 0,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": -68,
+      "status": "settled_loss",
+      "opened_at": "2026-12-10T13:56:13.746Z",
+      "updated_at": "2026-12-10T14:28:15.169Z",
+      "closed_at": "2026-12-10T14:27:30.983Z",
+      "peak_bid_cents": 53,
+      "settlement_error": null,
+      "settlement_time_source": "kalshi",
+      "result": "no"
+    },
     {
       "id": "paper_arb_1796887726342_rf3",
       "event_ticker": "KXITFDOUBLES-26DEC10BECMCCSENULR",
@@ -575,7 +619,8 @@
       "opened_at": "2026-12-10T13:56:13.746Z",
       "updated_at": "2026-12-10T14:00:07.284Z",
       "closed_at": "2026-12-10T14:00:07.284Z",
-      "peak_bid_cents": 40
+      "peak_bid_cents": 40,
+      "result": "no"
     },
     {
       "id": "paper_1796910973745_ag117",
@@ -651,7 +696,8 @@
       "opened_at": "2026-12-10T12:39:10.281Z",
       "updated_at": "2026-12-10T13:06:34.182Z",
       "closed_at": "2026-12-10T13:06:34.182Z",
-      "peak_bid_cents": 25
+      "peak_bid_cents": 25,
+      "result": "no"
     },
     {
       "id": "paper_1796898443411_g53kk",
@@ -690,7 +736,8 @@
       "closed_at": "2026-12-10T10:50:49.326Z",
       "peak_bid_cents": 52,
       "hold_reason": "model fair 58.8% vs 52¢ bid",
-      "trailing_stop_cents": 47
+      "trailing_stop_cents": 47,
+      "result": "no"
     },
     {
       "id": "paper_1796897587626_oquv5",
@@ -727,7 +774,8 @@
       "opened_at": "2026-12-10T10:13:07.627Z",
       "updated_at": "2026-12-10T10:21:32.351Z",
       "closed_at": "2026-12-10T10:21:32.351Z",
-      "peak_bid_cents": 47
+      "peak_bid_cents": 47,
+      "result": "no"
     },
     {
       "id": "paper_arb_1796896967466_vu0",
@@ -765,7 +813,8 @@
       "opened_at": "2026-12-10T10:02:47.467Z",
       "updated_at": "2026-12-10T10:08:53.645Z",
       "closed_at": "2026-12-10T10:08:53.645Z",
-      "peak_bid_cents": 44
+      "peak_bid_cents": 44,
+      "result": "no"
     },
     {
       "id": "paper_arb_1796897064853_ob0",
@@ -803,7 +852,8 @@
       "opened_at": "2026-12-10T10:04:24.854Z",
       "updated_at": "2026-12-10T10:07:15.180Z",
       "closed_at": "2026-12-10T10:07:15.180Z",
-      "peak_bid_cents": 41
+      "peak_bid_cents": 41,
+      "result": "no"
     },
     {
       "id": "paper_arb_1796889635143_utk",
@@ -1031,6 +1081,7 @@
       "closed_at": "2026-12-09T23:52:56.076Z",
       "peak_bid_cents": 43,
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1070,6 +1121,7 @@
       "closed_at": "2026-12-09T23:52:56.068Z",
       "peak_bid_cents": 58,
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1109,6 +1161,7 @@
       "closed_at": "2026-12-10T00:28:01.073Z",
       "peak_bid_cents": 58,
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1149,6 +1202,7 @@
       "peak_bid_cents": 65,
       "hold_reason": "model fair 67.7% vs 63¢ bid",
       "trailing_stop_cents": 59,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1187,7 +1241,8 @@
       "opened_at": "2026-12-10T07:08:28.858Z",
       "updated_at": "2026-12-10T07:34:39.120Z",
       "closed_at": "2026-12-10T07:34:39.120Z",
-      "peak_bid_cents": 36
+      "peak_bid_cents": 36,
+      "result": "no"
     },
     {
       "id": "paper_1796886532654_fnh29",
@@ -1226,7 +1281,8 @@
       "closed_at": "2026-12-10T07:13:56.496Z",
       "peak_bid_cents": 32,
       "hold_reason": null,
-      "trailing_stop_cents": null
+      "trailing_stop_cents": null,
+      "result": "yes"
     },
     {
       "id": "paper_1796884959219_qmou3",
@@ -1263,7 +1319,8 @@
       "opened_at": "2026-12-10T06:42:39.220Z",
       "updated_at": "2026-12-10T07:06:49.111Z",
       "closed_at": "2026-12-10T07:06:49.111Z",
-      "peak_bid_cents": 46
+      "peak_bid_cents": 46,
+      "result": "yes"
     },
     {
       "id": "paper_arb_1796885456379_0co",
@@ -1299,6 +1356,7 @@
       "opened_at": "2026-12-10T06:50:56.380Z",
       "updated_at": "2026-12-10T06:51:05.058Z",
       "closed_at": "2026-12-10T06:51:12.367Z",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1339,6 +1397,7 @@
       "peak_bid_cents": 45,
       "hold_reason": "model fair 52.2% vs 45¢ bid",
       "trailing_stop_cents": 45,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1377,6 +1436,7 @@
       "updated_at": "2026-12-10T06:42:00.220Z",
       "closed_at": "2026-12-10T06:42:03.670Z",
       "peak_bid_cents": 23,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1417,6 +1477,7 @@
       "peak_bid_cents": 60,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1457,6 +1518,7 @@
       "peak_bid_cents": 68,
       "hold_reason": "model fair 76.4% vs 68¢ bid",
       "trailing_stop_cents": 68,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1497,6 +1559,7 @@
       "peak_bid_cents": 55,
       "hold_reason": "model fair 64.6% vs 55¢ bid",
       "trailing_stop_cents": 53,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1576,7 +1639,8 @@
       "closed_at": "2026-12-09T20:43:26.898Z",
       "peak_bid_cents": 48,
       "hold_reason": "model fair 51.4% vs 48¢ bid",
-      "trailing_stop_cents": 43
+      "trailing_stop_cents": 43,
+      "result": "no"
     },
     {
       "id": "paper_arb_1796797469252_buh",
@@ -1615,6 +1679,7 @@
       "peak_bid_cents": 69,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -1655,7 +1720,8 @@
       "closed_at": "2026-12-09T20:28:25.612Z",
       "peak_bid_cents": 48,
       "hold_reason": "model fair 49.8% vs 44¢ bid",
-      "trailing_stop_cents": 42
+      "trailing_stop_cents": 42,
+      "result": "yes"
     },
     {
       "id": "paper_1796847174187_v5t0o",
@@ -1694,7 +1760,8 @@
       "closed_at": "2026-12-09T20:19:16.103Z",
       "peak_bid_cents": 54,
       "hold_reason": "model fair 55.6% vs 53¢ bid",
-      "trailing_stop_cents": 49
+      "trailing_stop_cents": 49,
+      "result": "yes"
     },
     {
       "id": "paper_1796846763399_nt986",
@@ -1732,7 +1799,8 @@
       "updated_at": "2026-12-09T20:18:47.010Z",
       "closed_at": "2026-12-09T20:12:01.074Z",
       "peak_bid_cents": 17,
-      "settlement_time_source": "kalshi"
+      "settlement_time_source": "kalshi",
+      "result": "no"
     },
     {
       "id": "paper_1796846478928_ukzcv",
@@ -1769,7 +1837,8 @@
       "opened_at": "2026-12-09T20:01:18.929Z",
       "updated_at": "2026-12-09T20:16:49.048Z",
       "closed_at": "2026-12-09T20:16:49.048Z",
-      "peak_bid_cents": 22
+      "peak_bid_cents": 22,
+      "result": "no"
     },
     {
       "id": "paper_1796843114900_72g9x",
@@ -1808,7 +1877,8 @@
       "closed_at": "2026-12-09T20:13:36.732Z",
       "peak_bid_cents": 74,
       "hold_reason": "model fair 79.1% vs 74¢ bid",
-      "trailing_stop_cents": 74
+      "trailing_stop_cents": 74,
+      "result": "yes"
     },
     {
       "id": "paper_1796846941867_bxtea",
@@ -1845,7 +1915,8 @@
       "opened_at": "2026-12-09T20:09:01.868Z",
       "updated_at": "2026-12-09T20:12:54.187Z",
       "closed_at": "2026-12-09T20:12:54.187Z",
-      "peak_bid_cents": 40
+      "peak_bid_cents": 40,
+      "result": "no"
     },
     {
       "id": "paper_1796845652368_enyta",
@@ -1884,7 +1955,8 @@
       "closed_at": "2026-12-09T20:12:39.754Z",
       "peak_bid_cents": 33,
       "hold_reason": "model fair 39.9% vs 33¢ bid",
-      "trailing_stop_cents": 28
+      "trailing_stop_cents": 28,
+      "result": "no"
     },
     {
       "id": "paper_1796846207869_v7uiq",
@@ -1921,7 +1993,8 @@
       "opened_at": "2026-12-09T19:56:47.870Z",
       "updated_at": "2026-12-09T20:05:17.748Z",
       "closed_at": "2026-12-09T20:05:17.748Z",
-      "peak_bid_cents": 18
+      "peak_bid_cents": 18,
+      "result": "yes"
     },
     {
       "id": "paper_1796843571193_ntiyl",
@@ -1958,7 +2031,8 @@
       "opened_at": "2026-12-09T19:12:51.194Z",
       "updated_at": "2026-12-09T20:03:55.011Z",
       "closed_at": "2026-12-09T20:03:55.011Z",
-      "peak_bid_cents": 55
+      "peak_bid_cents": 55,
+      "result": "no"
     },
     {
       "id": "paper_1796846221797_uq09c",
@@ -1995,7 +2069,8 @@
       "opened_at": "2026-12-09T19:57:01.798Z",
       "updated_at": "2026-12-09T20:01:41.492Z",
       "closed_at": "2026-12-09T20:01:41.492Z",
-      "peak_bid_cents": 15
+      "peak_bid_cents": 15,
+      "result": "no"
     },
     {
       "id": "paper_1796845652368_och4f",
@@ -2034,7 +2109,8 @@
       "closed_at": "2026-12-09T19:56:47.869Z",
       "peak_bid_cents": 86,
       "hold_reason": null,
-      "trailing_stop_cents": null
+      "trailing_stop_cents": null,
+      "result": "yes"
     },
     {
       "id": "paper_1796843516779_vkwp1",
@@ -2071,7 +2147,8 @@
       "opened_at": "2026-12-09T19:11:56.780Z",
       "updated_at": "2026-12-09T19:47:32.368Z",
       "closed_at": "2026-12-09T19:47:32.368Z",
-      "peak_bid_cents": 15
+      "peak_bid_cents": 15,
+      "result": "no"
     },
     {
       "id": "paper_1796842972416_0v9zo",
@@ -2110,7 +2187,8 @@
       "closed_at": "2026-12-09T19:13:41.870Z",
       "peak_bid_cents": 51,
       "hold_reason": "model fair 51.5% vs 47¢ bid",
-      "trailing_stop_cents": 45
+      "trailing_stop_cents": 45,
+      "result": "no"
     },
     {
       "id": "paper_1796843114900_jvb4j",
@@ -2147,7 +2225,8 @@
       "opened_at": "2026-12-09T19:05:14.901Z",
       "updated_at": "2026-12-09T19:13:41.870Z",
       "closed_at": "2026-12-09T19:13:41.870Z",
-      "peak_bid_cents": 18
+      "peak_bid_cents": 18,
+      "result": "no"
     },
     {
       "id": "paper_1796842972416_x9yg7",
@@ -2184,7 +2263,8 @@
       "opened_at": "2026-12-09T19:02:52.417Z",
       "updated_at": "2026-12-09T19:09:46.192Z",
       "closed_at": "2026-12-09T19:09:46.192Z",
-      "peak_bid_cents": 14
+      "peak_bid_cents": 14,
+      "result": "no"
     },
     {
       "id": "paper_1796818745700_8axlj",
@@ -2221,6 +2301,7 @@
       "updated_at": "2026-12-09T19:07:34.704Z",
       "closed_at": "2026-12-09T19:07:34.704Z",
       "peak_bid_cents": 55,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2260,6 +2341,7 @@
       "peak_bid_cents": 57,
       "hold_reason": "price still rising (+30¢)",
       "trailing_stop_cents": 51,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2297,7 +2379,8 @@
       "opened_at": "2026-12-09T18:41:55.590Z",
       "updated_at": "2026-12-09T19:02:52.416Z",
       "closed_at": "2026-12-09T19:02:52.416Z",
-      "peak_bid_cents": 28
+      "peak_bid_cents": 28,
+      "result": "no"
     },
     {
       "id": "paper_1796842488335_cmmqa",
@@ -2336,7 +2419,8 @@
       "closed_at": "2026-12-09T19:01:53.144Z",
       "peak_bid_cents": 36,
       "hold_reason": "model fair 42.1% vs 36¢ bid",
-      "trailing_stop_cents": 33
+      "trailing_stop_cents": 33,
+      "result": "no"
     },
     {
       "id": "paper_1796815073502_c4iei",
@@ -2375,6 +2459,7 @@
       "peak_bid_cents": 74,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2414,6 +2499,7 @@
       "peak_bid_cents": 45,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2453,6 +2539,7 @@
       "peak_bid_cents": 28,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -2492,6 +2579,7 @@
       "peak_bid_cents": 43,
       "hold_reason": "model fair 48.2% vs 41¢ bid",
       "trailing_stop_cents": 40,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -2530,6 +2618,7 @@
       "updated_at": "2026-12-09T18:43:00.527Z",
       "closed_at": "2026-12-09T18:43:00.527Z",
       "peak_bid_cents": 12,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -2568,6 +2657,7 @@
       "updated_at": "2026-12-09T18:41:55.589Z",
       "closed_at": "2026-12-09T18:41:55.589Z",
       "peak_bid_cents": 11,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -2606,6 +2696,7 @@
       "updated_at": "2026-12-09T17:55:24.199Z",
       "closed_at": "2026-12-09T17:55:24.199Z",
       "peak_bid_cents": 33,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -2644,6 +2735,7 @@
       "closed_at": "2026-12-09T17:42:56.075Z",
       "peak_bid_cents": 54,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -2682,6 +2774,7 @@
       "updated_at": "2026-12-09T17:55:01.801Z",
       "closed_at": "2026-12-09T17:42:56.077Z",
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -2719,6 +2812,7 @@
       "updated_at": "2026-12-09T17:54:48.787Z",
       "closed_at": "2026-12-09T17:54:48.787Z",
       "peak_bid_cents": 17,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -2756,6 +2850,7 @@
       "updated_at": "2026-12-09T17:53:28.071Z",
       "closed_at": "2026-12-09T17:53:28.071Z",
       "peak_bid_cents": 22,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -2795,6 +2890,7 @@
       "peak_bid_cents": 88,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2834,6 +2930,7 @@
       "peak_bid_cents": 62,
       "hold_reason": "model fair 64% vs 62¢ bid",
       "trailing_stop_cents": 56,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -2873,6 +2970,7 @@
       "peak_bid_cents": 89,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2912,6 +3010,7 @@
       "peak_bid_cents": 53,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -2951,6 +3050,7 @@
       "peak_bid_cents": 41,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -2991,6 +3091,7 @@
       "peak_bid_cents": 97,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -3066,6 +3167,7 @@
       "updated_at": "2026-12-09T16:34:17.352Z",
       "closed_at": "2026-12-09T16:34:17.352Z",
       "peak_bid_cents": 36,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -3106,6 +3208,7 @@
       "peak_bid_cents": 40,
       "hold_reason": "model fair 49.8% vs 40¢ bid",
       "trailing_stop_cents": 34,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -3146,6 +3249,7 @@
       "peak_bid_cents": 30,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3185,6 +3289,7 @@
       "peak_bid_cents": 76,
       "hold_reason": "model fair 84.4% vs 76¢ bid",
       "trailing_stop_cents": 70,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -3223,6 +3328,7 @@
       "updated_at": "2026-12-09T15:58:23.609Z",
       "closed_at": "2026-12-09T15:58:23.609Z",
       "peak_bid_cents": 23,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3260,6 +3366,7 @@
       "updated_at": "2026-12-09T15:58:23.609Z",
       "closed_at": "2026-12-09T15:58:23.609Z",
       "peak_bid_cents": 30,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3298,6 +3405,7 @@
       "closed_at": "2026-12-09T14:06:36.066Z",
       "peak_bid_cents": 30,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3374,6 +3482,7 @@
       "closed_at": "2026-12-09T14:17:46.063Z",
       "peak_bid_cents": 16,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3414,6 +3523,7 @@
       "hold_reason": "model fair 76% vs 69¢ bid",
       "trailing_stop_cents": 63,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3452,6 +3562,7 @@
       "closed_at": "2026-12-09T13:48:06.062Z",
       "peak_bid_cents": 31,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3491,6 +3602,7 @@
       "peak_bid_cents": 87,
       "hold_reason": "model fair 86.4% vs 82¢ bid",
       "trailing_stop_cents": 81,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -3532,6 +3644,7 @@
       "hold_reason": "model fair 35.2% vs 27¢ bid",
       "trailing_stop_cents": 21,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3570,6 +3683,7 @@
       "closed_at": "2026-12-09T13:52:56.064Z",
       "peak_bid_cents": 28,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3610,6 +3724,7 @@
       "hold_reason": "model fair 25.4% vs 21¢ bid",
       "trailing_stop_cents": 15,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3648,6 +3763,7 @@
       "closed_at": "2026-12-09T13:53:01.014Z",
       "peak_bid_cents": 31,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3688,6 +3804,7 @@
       "hold_reason": "model fair 67.1% vs 64¢ bid",
       "trailing_stop_cents": 58,
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -3726,6 +3843,7 @@
       "closed_at": "2026-12-09T14:07:51.061Z",
       "peak_bid_cents": 16,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3763,6 +3881,7 @@
       "updated_at": "2026-12-09T15:52:42.451Z",
       "closed_at": "2026-12-09T15:52:42.451Z",
       "peak_bid_cents": 18,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3801,6 +3920,7 @@
       "closed_at": "2026-12-09T14:26:41.071Z",
       "peak_bid_cents": 25,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3840,6 +3960,7 @@
       "peak_bid_cents": 70,
       "hold_reason": "model fair 80.4% vs 70¢ bid",
       "trailing_stop_cents": 64,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -3879,6 +4000,7 @@
       "peak_bid_cents": 37,
       "hold_reason": "model fair 44.5% vs 36¢ bid",
       "trailing_stop_cents": 31,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -3917,6 +4039,7 @@
       "closed_at": "2026-12-09T15:03:11.066Z",
       "peak_bid_cents": 26,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3955,6 +4078,7 @@
       "closed_at": "2026-12-09T14:47:51.016Z",
       "peak_bid_cents": 13,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -3992,6 +4116,7 @@
       "updated_at": "2026-12-09T15:17:11.273Z",
       "closed_at": "2026-12-09T15:17:11.273Z",
       "peak_bid_cents": 19,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4029,6 +4154,7 @@
       "updated_at": "2026-12-09T15:15:06.558Z",
       "closed_at": "2026-12-09T15:15:06.558Z",
       "peak_bid_cents": 25,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4066,6 +4192,7 @@
       "updated_at": "2026-12-09T15:13:33.474Z",
       "closed_at": "2026-12-09T15:13:33.474Z",
       "peak_bid_cents": 15,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4106,6 +4233,7 @@
       "peak_bid_cents": 72,
       "hold_reason": "model fair 79.5% vs 72¢ bid",
       "trailing_stop_cents": 66,
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4144,6 +4272,7 @@
       "updated_at": "2026-12-09T14:52:38.481Z",
       "closed_at": "2026-12-09T14:52:38.481Z",
       "peak_bid_cents": 45,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4183,6 +4312,7 @@
       "peak_bid_cents": 71,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -4220,6 +4350,7 @@
       "updated_at": "2026-12-09T14:52:38.481Z",
       "closed_at": "2026-12-09T14:52:38.481Z",
       "peak_bid_cents": 16,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4259,6 +4390,7 @@
       "peak_bid_cents": 55,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4298,6 +4430,7 @@
       "peak_bid_cents": 26,
       "hold_reason": "model fair 34% vs 26¢ bid",
       "trailing_stop_cents": 20,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4336,6 +4469,7 @@
       "updated_at": "2026-12-09T14:12:16.099Z",
       "closed_at": "2026-12-09T14:12:16.099Z",
       "peak_bid_cents": 26,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4375,6 +4509,7 @@
       "peak_bid_cents": 76,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -4412,6 +4547,7 @@
       "updated_at": "2026-12-09T14:09:08.936Z",
       "closed_at": "2026-12-09T14:09:08.936Z",
       "peak_bid_cents": 32,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4449,6 +4585,7 @@
       "updated_at": "2026-12-09T14:05:32.404Z",
       "closed_at": "2026-12-09T14:05:32.404Z",
       "peak_bid_cents": 6,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4487,6 +4624,7 @@
       "updated_at": "2026-12-09T14:04:17.686Z",
       "closed_at": "2026-12-09T14:04:17.686Z",
       "peak_bid_cents": 25,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4524,6 +4662,7 @@
       "updated_at": "2026-12-09T14:04:17.686Z",
       "closed_at": "2026-12-09T14:04:17.686Z",
       "peak_bid_cents": 22,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4563,6 +4702,7 @@
       "peak_bid_cents": 35,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4602,6 +4742,7 @@
       "peak_bid_cents": 37,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4641,6 +4782,7 @@
       "peak_bid_cents": 59,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4679,6 +4821,7 @@
       "updated_at": "2026-12-09T14:04:17.686Z",
       "closed_at": "2026-12-09T14:04:17.686Z",
       "peak_bid_cents": 55,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -4718,6 +4861,7 @@
       "peak_bid_cents": 38,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -4757,6 +4901,7 @@
       "peak_bid_cents": 29,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4796,6 +4941,7 @@
       "peak_bid_cents": 58,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -4833,6 +4979,7 @@
       "updated_at": "2026-12-09T13:18:52.926Z",
       "closed_at": "2026-12-09T13:18:52.926Z",
       "peak_bid_cents": 33,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -4871,6 +5018,7 @@
       "closed_at": "2026-12-09T13:02:01.070Z",
       "peak_bid_cents": 17,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -4910,6 +5058,7 @@
       "peak_bid_cents": 33,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4950,6 +5099,7 @@
       "peak_bid_cents": 47,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -4988,6 +5138,7 @@
       "updated_at": "2026-12-09T13:10:34.299Z",
       "closed_at": "2026-12-09T13:10:34.299Z",
       "peak_bid_cents": 18,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5027,6 +5178,7 @@
       "peak_bid_cents": 34,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -5065,6 +5217,7 @@
       "closed_at": "2026-12-09T11:27:56.064Z",
       "peak_bid_cents": 13,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -5105,6 +5258,7 @@
       "peak_bid_cents": 54,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5143,6 +5297,7 @@
       "closed_at": "2026-12-09T11:42:11.066Z",
       "peak_bid_cents": 17,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5181,6 +5336,7 @@
       "closed_at": "2026-12-09T12:23:21.016Z",
       "peak_bid_cents": 29,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5219,6 +5375,7 @@
       "closed_at": "2026-12-09T12:38:11.016Z",
       "peak_bid_cents": 12,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5256,6 +5413,7 @@
       "updated_at": "2026-12-09T12:45:53.911Z",
       "closed_at": "2026-12-09T12:45:53.911Z",
       "peak_bid_cents": 31,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -5296,6 +5454,7 @@
       "peak_bid_cents": 50,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -5335,6 +5494,7 @@
       "peak_bid_cents": 22,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5374,6 +5534,7 @@
       "peak_bid_cents": 44,
       "hold_reason": "model fair 49.1% vs 44¢ bid",
       "trailing_stop_cents": 38,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5413,6 +5574,7 @@
       "peak_bid_cents": 26,
       "hold_reason": "model fair 31.6% vs 26¢ bid",
       "trailing_stop_cents": 20,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -5452,6 +5614,7 @@
       "peak_bid_cents": 41,
       "hold_reason": "model fair 45.4% vs 41¢ bid",
       "trailing_stop_cents": 35,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5489,6 +5652,7 @@
       "updated_at": "2026-12-09T12:22:43.776Z",
       "closed_at": "2026-12-09T12:22:43.776Z",
       "peak_bid_cents": 14,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5528,6 +5692,7 @@
       "peak_bid_cents": 47,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5565,6 +5730,7 @@
       "updated_at": "2026-12-09T12:19:05.700Z",
       "closed_at": "2026-12-09T12:19:05.700Z",
       "peak_bid_cents": 33,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5604,6 +5770,7 @@
       "peak_bid_cents": 50,
       "hold_reason": "model fair 53.7% vs 49¢ bid",
       "trailing_stop_cents": 44,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5643,6 +5810,7 @@
       "peak_bid_cents": 55,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -5682,6 +5850,7 @@
       "peak_bid_cents": 54,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5721,6 +5890,7 @@
       "peak_bid_cents": 44,
       "hold_reason": "model fair 48.4% vs 42¢ bid",
       "trailing_stop_cents": 38,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5758,6 +5928,7 @@
       "updated_at": "2026-12-09T12:04:26.400Z",
       "closed_at": "2026-12-09T12:04:26.400Z",
       "peak_bid_cents": 16,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5795,6 +5966,7 @@
       "updated_at": "2026-12-09T12:01:42.888Z",
       "closed_at": "2026-12-09T12:01:42.888Z",
       "peak_bid_cents": 17,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -5834,6 +6006,7 @@
       "peak_bid_cents": 47,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5873,6 +6046,7 @@
       "peak_bid_cents": 24,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5910,6 +6084,7 @@
       "updated_at": "2026-12-09T12:01:04.445Z",
       "closed_at": "2026-12-09T12:01:04.445Z",
       "peak_bid_cents": 17,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5947,6 +6122,7 @@
       "updated_at": "2026-12-09T11:56:47.274Z",
       "closed_at": "2026-12-09T11:56:47.274Z",
       "peak_bid_cents": 27,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -5986,6 +6162,7 @@
       "peak_bid_cents": 69,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -6025,6 +6202,7 @@
       "peak_bid_cents": 67,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6062,6 +6240,7 @@
       "updated_at": "2026-12-09T11:25:43.332Z",
       "closed_at": "2026-12-09T11:25:43.332Z",
       "peak_bid_cents": 10,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -6101,6 +6280,7 @@
       "closed_at": "2026-12-09T11:22:11.012Z",
       "peak_bid_cents": 22,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6139,6 +6319,7 @@
       "closed_at": "2026-12-09T11:11:56.064Z",
       "peak_bid_cents": 29,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6176,6 +6357,7 @@
       "updated_at": "2026-12-09T11:22:25.476Z",
       "closed_at": "2026-12-09T11:22:25.476Z",
       "peak_bid_cents": 24,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6213,6 +6395,7 @@
       "updated_at": "2026-12-09T11:22:25.476Z",
       "closed_at": "2026-12-09T11:22:25.476Z",
       "peak_bid_cents": 23,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -6252,6 +6435,7 @@
       "closed_at": "2026-12-09T10:37:56.013Z",
       "peak_bid_cents": 20,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6290,6 +6474,7 @@
       "closed_at": "2026-12-09T10:13:26.020Z",
       "peak_bid_cents": 23,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6327,6 +6512,7 @@
       "updated_at": "2026-12-09T11:21:34.730Z",
       "closed_at": "2026-12-09T11:21:34.730Z",
       "peak_bid_cents": 21,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6366,6 +6552,7 @@
       "peak_bid_cents": 22,
       "hold_reason": "model fair 30.4% vs 22¢ bid",
       "trailing_stop_cents": 16,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -6406,6 +6593,7 @@
       "peak_bid_cents": 47,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6443,6 +6631,7 @@
       "updated_at": "2026-12-09T11:17:53.502Z",
       "closed_at": "2026-12-09T11:17:53.502Z",
       "peak_bid_cents": 20,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -6481,6 +6670,7 @@
       "updated_at": "2026-12-09T11:17:53.502Z",
       "closed_at": "2026-12-09T11:17:53.502Z",
       "peak_bid_cents": 26,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6518,6 +6708,7 @@
       "updated_at": "2026-12-09T11:17:53.502Z",
       "closed_at": "2026-12-09T11:17:53.502Z",
       "peak_bid_cents": 23,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6557,6 +6748,7 @@
       "peak_bid_cents": 71,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -6596,6 +6788,7 @@
       "peak_bid_cents": 67,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6635,6 +6828,7 @@
       "peak_bid_cents": 90,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -6672,6 +6866,7 @@
       "updated_at": "2026-12-09T10:07:54.836Z",
       "closed_at": "2026-12-09T10:07:54.836Z",
       "peak_bid_cents": 9,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6711,6 +6906,7 @@
       "peak_bid_cents": 61,
       "hold_reason": "model fair 68% vs 60¢ bid",
       "trailing_stop_cents": 55,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6748,6 +6944,7 @@
       "updated_at": "2026-12-09T10:07:14.997Z",
       "closed_at": "2026-12-09T10:07:14.997Z",
       "peak_bid_cents": 20,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -6787,6 +6984,7 @@
       "peak_bid_cents": 25,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6826,6 +7024,7 @@
       "peak_bid_cents": 20,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -6865,6 +7064,7 @@
       "closed_at": "2026-12-09T09:58:31.061Z",
       "peak_bid_cents": 13,
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6904,6 +7104,7 @@
       "peak_bid_cents": 38,
       "hold_reason": "model fair 41.5% vs 34¢ bid",
       "trailing_stop_cents": 32,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6941,6 +7142,7 @@
       "updated_at": "2026-12-09T09:57:39.092Z",
       "closed_at": "2026-12-09T09:57:39.092Z",
       "peak_bid_cents": 11,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -6980,6 +7182,7 @@
       "peak_bid_cents": 21,
       "hold_reason": null,
       "trailing_stop_cents": null,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7019,6 +7222,7 @@
       "peak_bid_cents": 34,
       "hold_reason": "model fair 37.2% vs 32¢ bid",
       "trailing_stop_cents": 28,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7058,6 +7262,7 @@
       "peak_bid_cents": 48,
       "hold_reason": "model fair 50.1% vs 48¢ bid",
       "trailing_stop_cents": 42,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7095,6 +7300,7 @@
       "updated_at": "2026-12-09T09:57:00.674Z",
       "closed_at": "2026-12-09T09:57:00.674Z",
       "peak_bid_cents": 36,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7134,6 +7340,7 @@
       "peak_bid_cents": 30,
       "hold_reason": "model fair 33.7% vs 27¢ bid",
       "trailing_stop_cents": 24,
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7171,6 +7378,7 @@
       "updated_at": "2026-12-09T09:28:24.722Z",
       "closed_at": "2026-12-09T09:28:24.722Z",
       "peak_bid_cents": 11,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7208,6 +7416,7 @@
       "updated_at": "2026-12-09T09:27:44.400Z",
       "closed_at": "2026-12-09T09:27:44.400Z",
       "peak_bid_cents": 12,
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7244,6 +7453,7 @@
       "opened_at": "2026-12-09T09:18:55.111Z",
       "updated_at": "2026-12-09T09:20:46.799Z",
       "closed_at": "2026-12-09T09:20:46.799Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7280,6 +7490,7 @@
       "opened_at": "2026-12-09T09:10:05.077Z",
       "updated_at": "2026-12-09T09:17:22.316Z",
       "closed_at": "2026-12-09T09:17:22.316Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7316,6 +7527,7 @@
       "opened_at": "2026-12-09T07:04:26.812Z",
       "updated_at": "2026-12-09T09:16:02.107Z",
       "closed_at": "2026-12-09T09:16:02.107Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7352,6 +7564,7 @@
       "opened_at": "2026-12-08T23:16:57.765Z",
       "updated_at": "2026-12-09T09:15:42.474Z",
       "closed_at": "2026-12-09T09:15:42.474Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7388,6 +7601,7 @@
       "opened_at": "2026-12-09T09:10:05.077Z",
       "updated_at": "2026-12-09T09:12:21.584Z",
       "closed_at": "2026-12-09T09:12:21.584Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7424,6 +7638,7 @@
       "opened_at": "2026-12-08T21:32:55.287Z",
       "updated_at": "2026-12-09T09:10:42.382Z",
       "closed_at": "2026-12-09T09:10:42.382Z",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -7461,6 +7676,7 @@
       "opened_at": "2026-12-09T09:00:22.171Z",
       "updated_at": "2026-12-09T09:10:05.076Z",
       "closed_at": "2026-12-09T09:10:05.076Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7497,6 +7713,7 @@
       "opened_at": "2026-12-09T08:55:30.810Z",
       "updated_at": "2026-12-09T09:09:29.567Z",
       "closed_at": "2026-12-09T09:09:29.567Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7533,6 +7750,7 @@
       "opened_at": "2026-12-09T08:59:44.216Z",
       "updated_at": "2026-12-09T09:01:22.027Z",
       "closed_at": "2026-12-09T09:01:22.027Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7569,6 +7787,7 @@
       "opened_at": "2026-12-09T08:54:39.295Z",
       "updated_at": "2026-12-09T09:01:02.213Z",
       "closed_at": "2026-12-09T09:01:02.213Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7605,6 +7824,7 @@
       "opened_at": "2026-12-09T08:37:01.259Z",
       "updated_at": "2026-12-09T09:00:22.170Z",
       "closed_at": "2026-12-09T09:00:22.170Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7641,6 +7861,7 @@
       "opened_at": "2026-12-09T08:49:25.959Z",
       "updated_at": "2026-12-09T08:59:44.215Z",
       "closed_at": "2026-12-09T08:59:44.215Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7677,6 +7898,7 @@
       "opened_at": "2026-12-09T08:55:30.810Z",
       "updated_at": "2026-12-09T08:57:50.171Z",
       "closed_at": "2026-12-09T08:57:50.171Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7713,6 +7935,7 @@
       "opened_at": "2026-12-09T08:52:58.776Z",
       "updated_at": "2026-12-09T08:56:28.883Z",
       "closed_at": "2026-12-09T08:56:28.883Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7749,6 +7972,7 @@
       "opened_at": "2026-12-09T08:51:46.553Z",
       "updated_at": "2026-12-09T08:55:30.809Z",
       "closed_at": "2026-12-09T08:55:30.809Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7785,6 +8009,7 @@
       "opened_at": "2026-12-09T08:52:35.720Z",
       "updated_at": "2026-12-09T08:54:13.776Z",
       "closed_at": "2026-12-09T08:54:13.776Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7821,6 +8046,7 @@
       "opened_at": "2026-12-09T08:42:43.519Z",
       "updated_at": "2026-12-09T08:52:58.775Z",
       "closed_at": "2026-12-09T08:52:58.775Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7857,6 +8083,7 @@
       "opened_at": "2026-12-08T21:19:07.771Z",
       "updated_at": "2026-12-09T08:51:46.552Z",
       "closed_at": "2026-12-09T08:51:46.552Z",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -7894,6 +8121,7 @@
       "opened_at": "2026-12-08T22:12:45.190Z",
       "updated_at": "2026-12-09T08:51:46.552Z",
       "closed_at": "2026-12-09T08:51:46.552Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -7930,6 +8158,7 @@
       "opened_at": "2026-12-09T08:18:10.685Z",
       "updated_at": "2026-12-09T08:50:29.721Z",
       "closed_at": "2026-12-09T08:50:29.721Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -7966,6 +8195,7 @@
       "opened_at": "2026-12-09T08:42:43.519Z",
       "updated_at": "2026-12-09T08:49:25.958Z",
       "closed_at": "2026-12-09T08:49:25.958Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8002,6 +8232,7 @@
       "opened_at": "2026-12-08T21:44:00.735Z",
       "updated_at": "2026-12-09T08:42:43.518Z",
       "closed_at": "2026-12-09T08:42:43.518Z",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -8039,6 +8270,7 @@
       "opened_at": "2026-12-09T08:20:15.470Z",
       "updated_at": "2026-12-09T08:41:27.839Z",
       "closed_at": "2026-12-09T08:41:27.839Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8075,6 +8307,7 @@
       "opened_at": "2026-12-09T08:37:01.259Z",
       "updated_at": "2026-12-09T08:39:46.177Z",
       "closed_at": "2026-12-09T08:39:46.177Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8111,6 +8344,7 @@
       "opened_at": "2026-12-08T21:47:45.034Z",
       "updated_at": "2026-12-09T08:20:15.469Z",
       "closed_at": "2026-12-09T08:20:15.469Z",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -8148,6 +8382,7 @@
       "opened_at": "2026-12-08T23:17:10.766Z",
       "updated_at": "2026-12-09T08:18:10.684Z",
       "closed_at": "2026-12-09T08:18:10.684Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8184,6 +8419,7 @@
       "opened_at": "2026-12-09T07:38:44.925Z",
       "updated_at": "2026-12-09T07:46:31.362Z",
       "closed_at": "2026-12-09T07:46:31.362Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -8220,6 +8456,7 @@
       "opened_at": "2026-12-09T06:37:27.629Z",
       "updated_at": "2026-12-09T07:38:44.924Z",
       "closed_at": "2026-12-09T07:38:44.924Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8256,6 +8493,7 @@
       "opened_at": "2026-12-08T21:18:11.178Z",
       "updated_at": "2026-12-09T07:30:45.522Z",
       "closed_at": "2026-12-09T07:30:45.522Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8292,6 +8530,7 @@
       "opened_at": "2026-12-09T06:59:31.024Z",
       "updated_at": "2026-12-09T07:27:24.783Z",
       "closed_at": "2026-12-09T07:27:24.783Z",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -8329,6 +8568,7 @@
       "opened_at": "2026-12-09T06:37:27.629Z",
       "updated_at": "2026-12-09T07:26:44.955Z",
       "closed_at": "2026-12-09T07:26:44.955Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8365,6 +8605,7 @@
       "opened_at": "2026-12-09T07:02:23.093Z",
       "updated_at": "2026-12-09T07:03:41.466Z",
       "closed_at": "2026-12-09T07:03:41.466Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8401,6 +8642,7 @@
       "opened_at": "2026-12-08T23:18:18.736Z",
       "updated_at": "2026-12-09T07:02:23.092Z",
       "closed_at": "2026-12-09T07:02:23.092Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -8437,6 +8679,7 @@
       "opened_at": "2026-12-09T06:24:29.022Z",
       "updated_at": "2026-12-09T07:00:01.540Z",
       "closed_at": "2026-12-09T07:00:01.540Z",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -8474,6 +8717,7 @@
       "opened_at": "2026-12-09T06:24:29.022Z",
       "updated_at": "2026-12-09T06:59:31.023Z",
       "closed_at": "2026-12-09T06:59:31.023Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8510,6 +8754,7 @@
       "opened_at": "2026-12-09T06:39:47.049Z",
       "updated_at": "2026-12-09T06:59:31.023Z",
       "closed_at": "2026-12-09T06:59:31.023Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8546,6 +8791,7 @@
       "opened_at": "2026-12-09T06:43:37.070Z",
       "updated_at": "2026-12-09T06:59:31.023Z",
       "closed_at": "2026-12-09T06:59:31.023Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8582,6 +8828,7 @@
       "opened_at": "2026-12-09T06:43:37.070Z",
       "updated_at": "2026-12-09T06:45:36.452Z",
       "closed_at": "2026-12-09T06:45:36.452Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8618,6 +8865,7 @@
       "opened_at": "2026-12-08T21:18:11.178Z",
       "updated_at": "2026-12-09T06:43:37.069Z",
       "closed_at": "2026-12-09T06:43:37.069Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8654,6 +8902,7 @@
       "opened_at": "2026-12-09T06:37:27.629Z",
       "updated_at": "2026-12-09T06:39:47.048Z",
       "closed_at": "2026-12-09T06:39:47.048Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8690,6 +8939,7 @@
       "opened_at": "2026-12-09T06:38:27.875Z",
       "updated_at": "2026-12-09T06:39:47.048Z",
       "closed_at": "2026-12-09T06:39:47.048Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8726,6 +8976,7 @@
       "opened_at": "2026-12-09T06:24:29.022Z",
       "updated_at": "2026-12-09T06:37:27.628Z",
       "closed_at": "2026-12-09T06:37:27.628Z",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -8763,6 +9014,7 @@
       "opened_at": "2026-12-09T06:24:29.022Z",
       "updated_at": "2026-12-09T06:25:08.564Z",
       "closed_at": "2026-12-09T06:25:08.564Z",
+      "result": "yes",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -8801,6 +9053,7 @@
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T04:56:41.011Z",
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8838,6 +9091,7 @@
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T05:03:56.141Z",
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -8875,6 +9129,7 @@
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T04:13:46.377Z",
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -8911,6 +9166,7 @@
       "opened_at": "2026-12-08T23:17:10.766Z",
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T06:24:29.021Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -8948,6 +9204,7 @@
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T06:06:51.016Z",
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -8984,6 +9241,7 @@
       "opened_at": "2026-12-08T23:17:30.578Z",
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T06:24:29.021Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -9021,6 +9279,7 @@
       "updated_at": "2026-12-09T06:24:29.021Z",
       "closed_at": "2026-12-09T02:23:31.076Z",
       "settlement_time_source": "kalshi",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -9057,6 +9316,7 @@
       "opened_at": "2026-12-08T22:10:33.906Z",
       "updated_at": "2026-12-08T23:19:37.212Z",
       "closed_at": "2026-12-08T23:19:37.212Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -9093,6 +9353,7 @@
       "opened_at": "2026-12-08T23:14:29.148Z",
       "updated_at": "2026-12-08T23:18:18.735Z",
       "closed_at": "2026-12-08T23:18:18.735Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9129,6 +9390,7 @@
       "opened_at": "2026-12-08T23:16:19.271Z",
       "updated_at": "2026-12-08T23:18:08.298Z",
       "closed_at": "2026-12-08T23:18:08.298Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9165,6 +9427,7 @@
       "opened_at": "2026-12-08T21:48:05.062Z",
       "updated_at": "2026-12-08T22:20:08.786Z",
       "closed_at": "2026-12-08T22:20:08.786Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9201,6 +9464,7 @@
       "opened_at": "2026-12-08T21:53:18.764Z",
       "updated_at": "2026-12-08T22:03:17.591Z",
       "closed_at": "2026-12-08T22:03:17.591Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9237,6 +9501,7 @@
       "opened_at": "2026-12-08T21:35:36.234Z",
       "updated_at": "2026-12-08T21:48:59.569Z",
       "closed_at": "2026-12-08T21:48:59.569Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9273,6 +9538,7 @@
       "opened_at": "2026-12-08T21:46:36.496Z",
       "updated_at": "2026-12-08T21:48:59.569Z",
       "closed_at": "2026-12-08T21:48:59.569Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9309,6 +9575,7 @@
       "opened_at": "2026-12-08T21:30:38.220Z",
       "updated_at": "2026-12-08T21:48:14.499Z",
       "closed_at": "2026-12-08T21:48:14.499Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9345,6 +9612,7 @@
       "opened_at": "2026-12-08T21:42:46.152Z",
       "updated_at": "2026-12-08T21:44:23.680Z",
       "closed_at": "2026-12-08T21:44:23.680Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9381,6 +9649,7 @@
       "opened_at": "2026-12-08T21:26:26.208Z",
       "updated_at": "2026-12-08T21:28:35.773Z",
       "closed_at": "2026-12-08T21:28:35.773Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9417,6 +9686,7 @@
       "opened_at": "2026-12-08T21:18:16.937Z",
       "updated_at": "2026-12-08T21:22:25.141Z",
       "closed_at": "2026-12-08T21:22:25.141Z",
+      "result": "no",
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -9454,6 +9724,7 @@
       "opened_at": "2026-12-08T21:20:15.813Z",
       "updated_at": "2026-12-08T21:21:18.114Z",
       "closed_at": "2026-12-08T21:21:18.114Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -9490,6 +9761,7 @@
       "opened_at": "2026-12-08T21:18:11.178Z",
       "updated_at": "2026-12-08T21:19:26.131Z",
       "closed_at": "2026-12-08T21:19:26.131Z",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9523,6 +9795,7 @@
       "updated_at": "2026-12-08T21:18:11.178Z",
       "closed_at": "2026-12-08T19:07:54.017Z",
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9556,6 +9829,7 @@
       "updated_at": "2026-12-08T21:18:11.178Z",
       "closed_at": "2026-12-08T10:13:39.017Z",
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9589,6 +9863,7 @@
       "updated_at": "2026-12-08T21:18:11.178Z",
       "closed_at": "2026-12-08T11:23:34.011Z",
       "settlement_time_source": "kalshi",
+      "result": "no",
       "entry_lane": "value"
     },
     {
@@ -9621,6 +9896,7 @@
       "opened_at": "2026-12-08T09:48:50.636Z",
       "updated_at": "2026-12-08T09:51:25.542Z",
       "closed_at": "2026-12-08T09:51:25.542Z",
+      "result": "yes",
       "entry_lane": "value"
     },
     {
@@ -9653,10 +9929,55 @@
       "opened_at": "2026-12-08T09:09:50.614Z",
       "updated_at": "2026-12-08T09:46:12.021Z",
       "closed_at": "2026-12-08T09:46:12.021Z",
+      "result": "no",
       "entry_lane": "value"
     }
   ],
   "trade_history": [
+    {
+      "id": "trade_paper_arb_1796910973745_7pm_exit_1796912895169",
+      "position_id": "paper_arb_1796910973745_7pm",
+      "ts": "2026-12-10T14:27:30.983Z",
+      "action": "SETTLED_LOSS",
+      "side": "yes",
+      "contracts": 2,
+      "price_cents": 0,
+      "fee_cents": 0,
+      "net_cash_impact_cents": 0,
+      "player_name": "Matilde Mariani",
+      "opponent_name": "Marta Soriano Santiago",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFWMATCH-26DEC10SORMAR-MAR",
+      "event_ticker": "KXITFWMATCH-26DEC10SORMAR",
+      "series_ticker": "KXITFWMATCH",
+      "realized_pnl_cents": -68,
+      "roi_pct": -100,
+      "note": "Settled 0¢ LOSS (-68¢)"
+    },
+    {
+      "id": "trade_paper_1796912765516_qnd1k_entry",
+      "position_id": "paper_1796912765516_qnd1k",
+      "ts": "2026-12-10T14:26:05.517Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 1,
+      "price_cents": 72,
+      "fee_cents": 0,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 2,
+      "spread_captured_cents": 1,
+      "net_cash_impact_cents": -72,
+      "player_name": "Archie Stewart",
+      "opponent_name": "Aleksandar Govedarica",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFMATCH-26DEC09STEGOV-STE",
+      "event_ticker": "KXITFMATCH-26DEC09STEGOV",
+      "series_ticker": "KXITFMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Resting limit BUY 1x Archie Stewart @ 72¢ Bid (0% Maker Fee · +1¢ spread capture)"
+    },
     {
       "id": "trade_paper_1796910973745_1jumu_exit_1796911207284",
       "position_id": "paper_1796910973745_1jumu",
@@ -30644,14 +30965,357 @@
       "cash_cents": 933,
       "unrealized_cents": -132,
       "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:08:02.475Z",
+      "equity_cents": 1162,
+      "cash_cents": 933,
+      "unrealized_cents": -126,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:09:08.415Z",
+      "equity_cents": 1158,
+      "cash_cents": 933,
+      "unrealized_cents": -130,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:09:15.205Z",
+      "equity_cents": 1156,
+      "cash_cents": 933,
+      "unrealized_cents": -132,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:09:19.625Z",
+      "equity_cents": 1158,
+      "cash_cents": 933,
+      "unrealized_cents": -130,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:09:30.238Z",
+      "equity_cents": 1155,
+      "cash_cents": 933,
+      "unrealized_cents": -133,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:09:46.013Z",
+      "equity_cents": 1149,
+      "cash_cents": 933,
+      "unrealized_cents": -139,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:09:57.840Z",
+      "equity_cents": 1141,
+      "cash_cents": 933,
+      "unrealized_cents": -147,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:10:01.239Z",
+      "equity_cents": 1143,
+      "cash_cents": 933,
+      "unrealized_cents": -145,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:10:12.729Z",
+      "equity_cents": 1139,
+      "cash_cents": 933,
+      "unrealized_cents": -149,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:10:34.213Z",
+      "equity_cents": 1128,
+      "cash_cents": 933,
+      "unrealized_cents": -160,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:10:35.843Z",
+      "equity_cents": 1139,
+      "cash_cents": 933,
+      "unrealized_cents": -149,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:10:39.705Z",
+      "equity_cents": 1128,
+      "cash_cents": 933,
+      "unrealized_cents": -160,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:04.604Z",
+      "equity_cents": 1124,
+      "cash_cents": 933,
+      "unrealized_cents": -164,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:07.338Z",
+      "equity_cents": 1124,
+      "cash_cents": 933,
+      "unrealized_cents": -164,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:18.177Z",
+      "equity_cents": 1122,
+      "cash_cents": 933,
+      "unrealized_cents": -166,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:20.396Z",
+      "equity_cents": 1124,
+      "cash_cents": 933,
+      "unrealized_cents": -164,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:22.524Z",
+      "equity_cents": 1122,
+      "cash_cents": 933,
+      "unrealized_cents": -166,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:38.860Z",
+      "equity_cents": 1126,
+      "cash_cents": 933,
+      "unrealized_cents": -162,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:11:41.337Z",
+      "equity_cents": 1122,
+      "cash_cents": 933,
+      "unrealized_cents": -166,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:12:27.971Z",
+      "equity_cents": 1118,
+      "cash_cents": 933,
+      "unrealized_cents": -170,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:12:38.797Z",
+      "equity_cents": 1124,
+      "cash_cents": 933,
+      "unrealized_cents": -164,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:12:47.497Z",
+      "equity_cents": 1118,
+      "cash_cents": 933,
+      "unrealized_cents": -170,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:12:48.418Z",
+      "equity_cents": 1116,
+      "cash_cents": 933,
+      "unrealized_cents": -172,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:12:52.251Z",
+      "equity_cents": 1126,
+      "cash_cents": 933,
+      "unrealized_cents": -162,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:23:00.244Z",
+      "equity_cents": 1130,
+      "cash_cents": 933,
+      "unrealized_cents": -158,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:26:05.516Z",
+      "equity_cents": 1125,
+      "cash_cents": 703,
+      "unrealized_cents": -163,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:26:05.893Z",
+      "equity_cents": 1125,
+      "cash_cents": 703,
+      "unrealized_cents": -163,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:27:44.610Z",
+      "equity_cents": 1104,
+      "cash_cents": 703,
+      "unrealized_cents": -184,
+      "realized_pnl_cents": -712
+    },
+    {
+      "ts": "2026-12-10T14:28:15.169Z",
+      "equity_cents": 1095,
+      "cash_cents": 703,
+      "unrealized_cents": -125,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:28:40.478Z",
+      "equity_cents": 1098,
+      "cash_cents": 703,
+      "unrealized_cents": -122,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:28:53.550Z",
+      "equity_cents": 1098,
+      "cash_cents": 703,
+      "unrealized_cents": -122,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:28:55.960Z",
+      "equity_cents": 1093,
+      "cash_cents": 703,
+      "unrealized_cents": -127,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:28:56.510Z",
+      "equity_cents": 1098,
+      "cash_cents": 703,
+      "unrealized_cents": -122,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:28:57.147Z",
+      "equity_cents": 1093,
+      "cash_cents": 703,
+      "unrealized_cents": -127,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:29:37.088Z",
+      "equity_cents": 1085,
+      "cash_cents": 703,
+      "unrealized_cents": -135,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:29:52.103Z",
+      "equity_cents": 1085,
+      "cash_cents": 703,
+      "unrealized_cents": -135,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:29:55.241Z",
+      "equity_cents": 1091,
+      "cash_cents": 861,
+      "unrealized_cents": -129,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:16.477Z",
+      "equity_cents": 1097,
+      "cash_cents": 861,
+      "unrealized_cents": -123,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:16.980Z",
+      "equity_cents": 1091,
+      "cash_cents": 861,
+      "unrealized_cents": -129,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:21.129Z",
+      "equity_cents": 1097,
+      "cash_cents": 861,
+      "unrealized_cents": -123,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:24.256Z",
+      "equity_cents": 1091,
+      "cash_cents": 861,
+      "unrealized_cents": -129,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:27.946Z",
+      "equity_cents": 1097,
+      "cash_cents": 861,
+      "unrealized_cents": -123,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:37.873Z",
+      "equity_cents": 1087,
+      "cash_cents": 861,
+      "unrealized_cents": -133,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:30:56.729Z",
+      "equity_cents": 1085,
+      "cash_cents": 861,
+      "unrealized_cents": -135,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:31:03.100Z",
+      "equity_cents": 1085,
+      "cash_cents": 861,
+      "unrealized_cents": -135,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:31:09.115Z",
+      "equity_cents": 1074,
+      "cash_cents": 861,
+      "unrealized_cents": -146,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:31:12.594Z",
+      "equity_cents": 1074,
+      "cash_cents": 861,
+      "unrealized_cents": -146,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:32:39.083Z",
+      "equity_cents": 1076,
+      "cash_cents": 861,
+      "unrealized_cents": -144,
+      "realized_pnl_cents": -780
+    },
+    {
+      "ts": "2026-12-10T14:33:36.520Z",
+      "equity_cents": 1072,
+      "cash_cents": 861,
+      "unrealized_cents": -148,
+      "realized_pnl_cents": -780
     }
   ],
   "archive_stats": {
-    "archived_positions": 260,
+    "archived_positions": 261,
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-10T14:07:02.738Z",
-  "last_action_summary": "LOST Sofia Camila Rojas 2x (-$0.76) | LOST Andre Lukosiute 1x (-$0.33) | LOST Seo Yun Choi 1x (-$0.40) | LOST Ferdinand Livet Novkirichka 1x (-$0.33) | WON Diana-Ioana Simionescu 1x @ 100¢ (+$0.49) | LOST Dragos Nicolae Madaras 1x (-$0.39) | LOST Kasidit Samrej 2x (-$0.20) | WON Nicola Senn / Nicolas Ulrich 1x @ 100¢ (+$0.50)",
-  "updated_at": "2026-12-10T14:07:03.312Z"
+  "last_tick_at": "2026-12-10T14:33:36.520Z",
+  "last_action_summary": "LOST Matilde Mariani 2x (-$0.68)",
+  "updated_at": "2026-12-10T14:33:36.830Z"
 }

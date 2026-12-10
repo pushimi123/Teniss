@@ -1,0 +1,1 @@
+{"ok":true,"timestamp":"2026-12-10T13:44:52.183Z","build":{"commit":"65ca3a6","built_at":"2026-12-10T13:05:16.721Z","code_hash":"b5c82a09238c"},"paper_gate":{"entry_floor_cents":30,"max_model_edge_cents":10,"min_entry_margin_cents":8,"arb_min_edge_cents":7.5,"anytime_max_ask_edge_cents":10,"source":"shared/arb-exit-bands.json, bundled by worker/build.mjs"}}

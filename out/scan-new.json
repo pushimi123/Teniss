@@ -1,0 +1,274 @@
+{
+  "split": {
+    "method": "fills sorted by opened_at, first 70% in-sample, last 30% out-of-sample",
+    "cut_at": "2026-12-09T14:04:17.687Z",
+    "closed_fills": 239,
+    "settled_fills": 231,
+    "unsettled_or_void": 8,
+    "unique_markets": 195
+  },
+  "no_filter": {
+    "tune": {
+      "fills": 165,
+      "settled": 163,
+      "wins": 42,
+      "losses": 121,
+      "win_rate_pct": 25.8,
+      "price_implied_pct": 25.2,
+      "edge_vs_price_pct": 0.6,
+      "wilson_95": [
+        19.7,
+        33
+      ],
+      "wilson_low_above_price": false,
+      "binomial_p_vs_price": 0.857,
+      "recorded_win_rate_pct": 46.7,
+      "tp_effect_pct": 20.9,
+      "hold_pnl_cents": -86,
+      "hold_pnl_per_fill_cents": -0.53,
+      "recorded_pnl_cents": -106
+    },
+    "holdout": {
+      "fills": 74,
+      "settled": 68,
+      "wins": 26,
+      "losses": 42,
+      "win_rate_pct": 38.2,
+      "price_implied_pct": 33.1,
+      "edge_vs_price_pct": 5.1,
+      "wilson_95": [
+        27.6,
+        50.1
+      ],
+      "wilson_low_above_price": false,
+      "binomial_p_vs_price": 0.37,
+      "recorded_win_rate_pct": 41.9,
+      "tp_effect_pct": 3.7,
+      "hold_pnl_cents": 158,
+      "hold_pnl_per_fill_cents": 2.32,
+      "recorded_pnl_cents": -407
+    }
+  },
+  "rules": [
+    {
+      "name": "price>=30",
+      "holdout_settled": 38,
+      "holdout_win_rate_pct": 57.9,
+      "price_baseline_pct": 44.8,
+      "edge_pct": 13.1,
+      "wilson": [
+        42.2,
+        72.1
+      ],
+      "vs_no_filter_pct": 19.7,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40",
+      "holdout_settled": 24,
+      "holdout_win_rate_pct": 75,
+      "price_baseline_pct": 51.1,
+      "edge_pct": 23.9,
+      "wilson": [
+        55.1,
+        88
+      ],
+      "vs_no_filter_pct": 36.8,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=50",
+      "holdout_settled": 12,
+      "holdout_win_rate_pct": 91.7,
+      "price_baseline_pct": 58.4,
+      "edge_pct": 33.3,
+      "wilson": [
+        64.6,
+        98.5
+      ],
+      "vs_no_filter_pct": 53.5,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=60",
+      "holdout_settled": 4,
+      "holdout_win_rate_pct": 100,
+      "price_baseline_pct": 64,
+      "edge_pct": 36,
+      "wilson": [
+        51,
+        100
+      ],
+      "vs_no_filter_pct": 61.8,
+      "selection_p": 0.018,
+      "qualifies": false
+    },
+    {
+      "name": "price 40-60",
+      "holdout_settled": 21,
+      "holdout_win_rate_pct": 71.4,
+      "price_baseline_pct": 49,
+      "edge_pct": 22.4,
+      "wilson": [
+        50,
+        86.2
+      ],
+      "vs_no_filter_pct": 33.2,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price 50-70",
+      "holdout_settled": 12,
+      "holdout_win_rate_pct": 91.7,
+      "price_baseline_pct": 58.4,
+      "edge_pct": 33.3,
+      "wilson": [
+        64.6,
+        98.5
+      ],
+      "vs_no_filter_pct": 53.5,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & edge<=10",
+      "holdout_settled": 11,
+      "holdout_win_rate_pct": 81.8,
+      "price_baseline_pct": 52.3,
+      "edge_pct": 29.5,
+      "wilson": [
+        52.3,
+        94.9
+      ],
+      "vs_no_filter_pct": 43.6,
+      "selection_p": 0.002,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & edge<=7",
+      "holdout_settled": 1,
+      "holdout_win_rate_pct": 100,
+      "price_baseline_pct": 56,
+      "edge_pct": 44,
+      "wilson": [
+        20.7,
+        100
+      ],
+      "vs_no_filter_pct": 61.8,
+      "selection_p": 0.382,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & margin>=8",
+      "holdout_settled": 24,
+      "holdout_win_rate_pct": 75,
+      "price_baseline_pct": 51.1,
+      "edge_pct": 23.9,
+      "wilson": [
+        55.1,
+        88
+      ],
+      "vs_no_filter_pct": 36.8,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & fair>=50",
+      "holdout_settled": 23,
+      "holdout_win_rate_pct": 73.9,
+      "price_baseline_pct": 51.6,
+      "edge_pct": 22.3,
+      "wilson": [
+        53.5,
+        87.5
+      ],
+      "vs_no_filter_pct": 35.7,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & close<=6h",
+      "holdout_settled": 24,
+      "holdout_win_rate_pct": 75,
+      "price_baseline_pct": 51.1,
+      "edge_pct": 23.9,
+      "wilson": [
+        55.1,
+        88
+      ],
+      "vs_no_filter_pct": 36.8,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "price>=40 & close<=24h",
+      "holdout_settled": 24,
+      "holdout_win_rate_pct": 75,
+      "price_baseline_pct": 51.1,
+      "edge_pct": 23.9,
+      "wilson": [
+        55.1,
+        88
+      ],
+      "vs_no_filter_pct": 36.8,
+      "selection_p": 0,
+      "qualifies": false
+    },
+    {
+      "name": "close<=6h",
+      "holdout_settled": 68,
+      "holdout_win_rate_pct": 38.2,
+      "price_baseline_pct": 33.1,
+      "edge_pct": 5.1,
+      "wilson": [
+        27.6,
+        50.1
+      ],
+      "vs_no_filter_pct": 0,
+      "selection_p": 1,
+      "qualifies": false
+    },
+    {
+      "name": "close<=24h",
+      "holdout_settled": 68,
+      "holdout_win_rate_pct": 38.2,
+      "price_baseline_pct": 33.1,
+      "edge_pct": 5.1,
+      "wilson": [
+        27.6,
+        50.1
+      ],
+      "vs_no_filter_pct": 0,
+      "selection_p": 1,
+      "qualifies": false
+    },
+    {
+      "name": "price>=50 & edge<=10",
+      "holdout_settled": 6,
+      "holdout_win_rate_pct": 83.3,
+      "price_baseline_pct": 59.7,
+      "edge_pct": 23.7,
+      "wilson": [
+        43.6,
+        97
+      ],
+      "vs_no_filter_pct": 45.1,
+      "selection_p": 0.027,
+      "qualifies": false
+    }
+  ],
+  "candidates": [],
+  "near_misses": [
+    "price>=40",
+    "price>=50",
+    "price 40-60",
+    "price 50-70",
+    "price>=40 & fair>=50",
+    "price>=40 & close<=24h"
+  ],
+  "verdict": "No rule clears the 30-settled-fill out-of-sample bar on its own. The rule shipped on 10 Dec is entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held. Its count is under the 30-fill bar, so new fills must confirm it."
+}

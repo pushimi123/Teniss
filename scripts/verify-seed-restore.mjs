@@ -25,13 +25,20 @@ const FLOOR = Number(rule.entry_floor_cents);
 const MAX_EDGE = Number(rule.max_edge_cents);
 const MARGIN = Number(rule.min_entry_margin_cents);
 const MIN_FAIR = Number(rule.min_model_fair_prob ?? 0);
-const accepted = live.closed_positions.filter(
-  (p) =>
+// The gate also keeps a lane edge floor: 5c for ITF and the arb eligibility
+// floor for every other tour.
+const MIN_EDGE = Number(rule.arb_min_edge_cents ?? 7.5);
+const accepted = live.closed_positions.filter((p) => {
+  const edge = Number(p.edge_at_entry_cents ?? 0);
+  const edgeFloor = p.tour_group === 'ITF' ? 5 : MIN_EDGE;
+  return (
     p.entry_price_cents >= FLOOR &&
     Number(p.model_fair_prob ?? 0) >= MIN_FAIR &&
-    Number(p.edge_at_entry_cents ?? 0) <= MAX_EDGE &&
+    edge <= MAX_EDGE &&
+    edge >= edgeFloor &&
     Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= MARGIN
-);
+  );
+});
 const acceptedWins = accepted.filter((p) => (p.realized_pnl_cents ?? 0) > 0).length;
 const expectedGate = {
   fills: accepted.length,
@@ -104,7 +111,7 @@ const env = {
 };
 
 const response = await worker.fetch(
-  new Request('http://cold-start.local/api/kalshi/tennis/paper'),
+  new Request('http://cold-start.local/api/kalshi/tennis/paper?no_scan=1'),
   env,
   { waitUntil() {} }
 );

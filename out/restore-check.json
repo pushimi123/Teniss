@@ -1,0 +1,44 @@
+{
+  "live_book": "out/live-book-latest.json",
+  "seed_source": "data/paper_portfolio.json, baked into worker/seed.json",
+  "gate_rule_file": {
+    "entry_floor_cents": 40,
+    "min_model_fair_prob": 50,
+    "max_edge_cents": 20,
+    "min_entry_margin_cents": 0
+  },
+  "live_reply_gate": {
+    "fills": 41,
+    "wins": 24,
+    "losses": 17,
+    "win_rate_pct": 58.5
+  },
+  "restored": {
+    "status": 200,
+    "open_positions": 5,
+    "cash_cents": 933,
+    "starting_bankroll_cents": 2000,
+    "closed_positions": 250,
+    "deposits": 1,
+    "gate_fills": 41,
+    "gate_wins": 24,
+    "gate_losses": 17,
+    "gate_win_rate_pct": 58.5,
+    "gate_rule": "entry price at or above 40c, model fair at or above 50%, and model edge at or below 20c on every lane"
+  },
+  "expected": {
+    "status": 200,
+    "open_positions": 5,
+    "cash_cents": 933,
+    "starting_bankroll_cents": 2000,
+    "closed_positions": 250,
+    "deposits": 1,
+    "gate_fills": 41,
+    "gate_wins": 24,
+    "gate_losses": 17,
+    "gate_win_rate_pct": 58.5
+  },
+  "open_ids_missing": [],
+  "mismatches": [],
+  "passed": true
+}

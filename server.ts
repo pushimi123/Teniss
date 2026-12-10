@@ -7652,16 +7652,18 @@ async function startServer() {
     }
   });
 
-  app.get('/api/kalshi/tennis/paper', async (_req, res) => {
+  app.get('/api/kalshi/tennis/paper', async (req, res) => {
     const cachedBoard = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
     if (cachedBoard) markPaperPositions(cachedBoard);
+    // The restore check reads the book without trading it.
+    const noScan = String((req.query as any)?.no_scan ?? '') === '1';
     try {
-      if (!cachedBoard || Date.now() - lastOpenBoardScanAt > 60_000) {
+      if (!noScan && (!cachedBoard || Date.now() - lastOpenBoardScanAt > 60_000)) {
         // No fresh board: run the same full scan the Live tab runs. The page
         // polls this route every second, so this is how a reader keeps the bot
         // trading instead of only settling what it already holds.
         await getBoardPayload('open', true);
-      } else {
+      } else if (!noScan && cachedBoard) {
         // A board under a minute old drives entries and settlement together.
         await runPaperTradingTick(cachedBoard);
       }
