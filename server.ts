@@ -2521,6 +2521,9 @@ interface PersistedPaperPortfolio {
   cash_cents: number;
   realized_pnl_cents: number;
   total_fees_cents: number;
+  // Manual top-ups. Each amount is new capital, so it also raises the starting
+  // bankroll and never counts as profit.
+  deposits?: Array<{ at: string; amount_cents: number; note: string }>;
   arbitrage_stats?: {
     total_detected: number;
     total_executed: number;
@@ -3474,6 +3477,11 @@ function buildPaperPortfolioResponse() {
     net_pnl_cents: netPnl,
     roi_pct: roiPct,
     total_fees_cents: paperPortfolio.total_fees_cents,
+    deposits: paperPortfolio.deposits ?? [],
+    total_deposits_cents: (paperPortfolio.deposits ?? []).reduce(
+      (sum, d) => sum + d.amount_cents,
+      0
+    ),
     maker_stats: {
       maker_orders_count: makerOrdersCount,
       taker_orders_count: takerOrdersCount,
@@ -8128,6 +8136,30 @@ async function startServer() {
       cases,
       passed,
     });
+  });
+
+  // Manual bankroll top-up. The amount is new capital, so the starting
+  // bankroll rises by the same amount and ROI stays honest. The tick takes the
+  // same lock as toggle and reset, so a deposit cannot race an entry.
+  app.post('/api/kalshi/tennis/paper/deposit', (req, res) => {
+    const amount = Math.round(Number(req.body?.amount_cents));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+      res.status(400).json({ error: 'amount_cents must be a whole number from 1 to 100000' });
+      return;
+    }
+    paperPortfolio.cash_cents += amount;
+    paperPortfolio.starting_bankroll_cents += amount;
+    paperPortfolio.deposits = [
+      ...(paperPortfolio.deposits ?? []),
+      {
+        at: new Date().toISOString(),
+        amount_cents: amount,
+        note: String(req.body?.note ?? 'Manual top-up'),
+      },
+    ];
+    paperPortfolio.last_action_summary = `Bankroll topped up $${(amount / 100).toFixed(2)} (new capital, not profit).`;
+    savePaperPortfolio(true);
+    return res.json(buildPaperPortfolioResponse());
   });
 
   // Read-only replay of the entry gate for a caller-supplied candidate. It calls

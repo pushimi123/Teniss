@@ -253,7 +253,9 @@ export default {
             ? '/api/kalshi/tennis/paper/gate-selftest'
             : url.pathname === '/paper/entry-check'
               ? '/api/kalshi/tennis/paper/entry-check'
-              : url.pathname;
+              : url.pathname === '/paper/deposit'
+                ? '/api/kalshi/tennis/paper/deposit'
+                : url.pathname;
 
       if (url.pathname.startsWith('/api/') || apiPathname !== url.pathname) {
         const body =
@@ -275,6 +277,7 @@ export default {
         const isPaperBookWrite =
           request.method === 'POST' &&
           (apiPathname === '/api/kalshi/tennis/paper/toggle' ||
+            apiPathname === '/api/kalshi/tennis/paper/deposit' ||
             apiPathname === '/api/kalshi/tennis/paper/reset');
         let result: any;
         if (isPaperBookWrite) {
