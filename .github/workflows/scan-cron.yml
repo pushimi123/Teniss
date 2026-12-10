@@ -24,6 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           body=$(curl -sS --max-time 120 -w '\n%{http_code}' \
+            -H 'x-court-tape-trigger: github-actions' \
             https://court-tape-teafu1.freebuff.site/paper/scan)
           code=${body##*$'\n'}
           json=${body%$'\n'*}

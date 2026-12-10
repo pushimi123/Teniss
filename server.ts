@@ -8069,9 +8069,12 @@ async function startServer() {
 
       // Newest scan first, capped, so the deployed worker carries its own
       // record of when it ran and how many markets it evaluated.
+      // The external five-minute workflow names itself, so its rows are not
+      // confused with a reader's scan. Any other request records 'request'.
+      const trigger = String(req.get('x-court-tape-trigger') ?? '');
       const scanRecord = {
         at: new Date().toISOString(),
-        source: 'request',
+        source: trigger === 'github-actions' ? 'github-actions' : 'request',
         events: events.length,
         markets: evaluatedMarkets,
         gate_passing: rulePassing.length,
