@@ -2,9 +2,9 @@
   "version": 1,
   "bot_enabled": true,
   "starting_bankroll_cents": 2000,
-  "cash_cents": 1062,
+  "cash_cents": 986,
   "realized_pnl_cents": -513,
-  "total_fees_cents": 305,
+  "total_fees_cents": 309,
   "deposits": [
     {
       "at": "2026-12-10T11:45:54.164Z",
@@ -13,6 +13,44 @@
     }
   ],
   "open_positions": [
+    {
+      "id": "paper_arb_1796904782327_oni",
+      "event_ticker": "KXITFWMATCH-26DEC10LANROJ",
+      "series_ticker": "KXITFWMATCH",
+      "market_ticker": "KXITFWMATCH-26DEC10LANROJ-ROJ",
+      "tour_group": "ITF",
+      "title": "Langlais vs Rojas",
+      "player_name": "Sofia Camila Rojas",
+      "opponent_name": "Cindy Langlais",
+      "side": "yes",
+      "contracts": 2,
+      "entry_price_cents": 36,
+      "entry_fee_cents": 4,
+      "total_cost_cents": 76,
+      "order_type": "market",
+      "execution_style": "taker",
+      "maker_fee_saved_cents": 0,
+      "spread_captured_cents": 0,
+      "entry_lane": "arb",
+      "model_fair_prob": 45.8,
+      "kalshi_mid_at_entry": 34.5,
+      "edge_at_entry_cents": 9.8,
+      "target_exit_cents": 45,
+      "stop_loss_cents": 16,
+      "exit_style": "settlement",
+      "rationale": "Cross-Feed Arbitrage: Model probability 45.8% vs 36¢ Kalshi Ask (+9.8¢ edge, 27.2% ROI) · hold to settlement, no stop before the result",
+      "current_bid_cents": 45,
+      "current_ask_cents": 46,
+      "unrealized_pnl_cents": 10,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-10T12:13:02.328Z",
+      "updated_at": "2026-12-10T12:14:55.133Z",
+      "closed_at": null,
+      "peak_bid_cents": 45
+    },
     {
       "id": "paper_arb_1796900115552_9sd",
       "event_ticker": "KXITFWMATCH-26DEC10LUKGAS",
@@ -198,7 +236,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T08:03:50.891Z",
-      "updated_at": "2026-12-10T11:46:30.580Z",
+      "updated_at": "2026-12-10T12:14:55.133Z",
       "closed_at": null,
       "peak_bid_cents": 42,
       "exit_style": "settlement"
@@ -303,17 +341,17 @@
       "target_exit_cents": 54,
       "stop_loss_cents": 22,
       "rationale": "Cross-Feed Arbitrage: Model probability 55.8% vs 48¢ Kalshi Ask (+7.8¢ edge, 16.3% ROI)",
-      "current_bid_cents": 25,
-      "current_ask_cents": 70,
-      "unrealized_pnl_cents": -27,
+      "current_bid_cents": 83,
+      "current_ask_cents": 84,
+      "unrealized_pnl_cents": 32,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T07:28:46.343Z",
-      "updated_at": "2026-12-10T11:46:30.580Z",
+      "updated_at": "2026-12-10T12:14:55.133Z",
       "closed_at": null,
-      "peak_bid_cents": 50,
+      "peak_bid_cents": 84,
       "exit_style": "settlement"
     },
     {
@@ -348,7 +386,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:57:28.479Z",
-      "updated_at": "2026-12-10T11:46:30.580Z",
+      "updated_at": "2026-12-10T12:14:55.133Z",
       "closed_at": null,
       "peak_bid_cents": 32,
       "entry_lane": "arb",
@@ -378,15 +416,15 @@
       "target_exit_cents": 55,
       "stop_loss_cents": 21,
       "rationale": "Cross-Feed Arbitrage: Model probability 57.6% vs 47¢ Kalshi Ask (+10.6¢ edge, 22.6% ROI)",
-      "current_bid_cents": 45,
-      "current_ask_cents": 46,
-      "unrealized_pnl_cents": -6,
+      "current_bid_cents": 47,
+      "current_ask_cents": 48,
+      "unrealized_pnl_cents": -4,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:41:01.182Z",
-      "updated_at": "2026-12-10T11:46:30.580Z",
+      "updated_at": "2026-12-10T12:14:55.133Z",
       "closed_at": null,
       "peak_bid_cents": 47,
       "entry_lane": "arb",
@@ -9398,6 +9436,28 @@
     }
   ],
   "trade_history": [
+    {
+      "id": "trade_paper_arb_1796904782327_oni_entry",
+      "position_id": "paper_arb_1796904782327_oni",
+      "ts": "2026-12-10T12:13:02.328Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 2,
+      "price_cents": 36,
+      "fee_cents": 4,
+      "order_type": "market",
+      "execution_style": "taker",
+      "net_cash_impact_cents": -76,
+      "player_name": "Sofia Camila Rojas",
+      "opponent_name": "Cindy Langlais",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFWMATCH-26DEC10LANROJ-ROJ",
+      "event_ticker": "KXITFWMATCH-26DEC10LANROJ",
+      "series_ticker": "KXITFWMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Cross-Feed Arb BUY 2x Sofia Camila Rojas @ 36¢ (+9.8¢ model consensus edge)"
+    },
     {
       "id": "trade_paper_arb_1796900115552_9sd_entry",
       "position_id": "paper_arb_1796900115552_9sd",
@@ -29485,6 +29545,195 @@
       "cash_cents": 1062,
       "unrealized_cents": -50,
       "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T11:53:55.953Z",
+      "equity_cents": 1439,
+      "cash_cents": 1062,
+      "unrealized_cents": -48,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T11:54:09.613Z",
+      "equity_cents": 1476,
+      "cash_cents": 1062,
+      "unrealized_cents": -11,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T11:54:34.631Z",
+      "equity_cents": 1479,
+      "cash_cents": 1062,
+      "unrealized_cents": -8,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T11:55:37.884Z",
+      "equity_cents": 1478,
+      "cash_cents": 1062,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:00:19.808Z",
+      "equity_cents": 1477,
+      "cash_cents": 1062,
+      "unrealized_cents": -10,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:00:34.553Z",
+      "equity_cents": 1475,
+      "cash_cents": 1062,
+      "unrealized_cents": -12,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:01:38.961Z",
+      "equity_cents": 1474,
+      "cash_cents": 1062,
+      "unrealized_cents": -13,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:02:05.301Z",
+      "equity_cents": 1472,
+      "cash_cents": 1062,
+      "unrealized_cents": -15,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:02:28.336Z",
+      "equity_cents": 1475,
+      "cash_cents": 1062,
+      "unrealized_cents": -12,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:03:06.228Z",
+      "equity_cents": 1470,
+      "cash_cents": 1062,
+      "unrealized_cents": -17,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:03:32.203Z",
+      "equity_cents": 1463,
+      "cash_cents": 1062,
+      "unrealized_cents": -24,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:03:57.571Z",
+      "equity_cents": 1454,
+      "cash_cents": 1062,
+      "unrealized_cents": -33,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:04:26.040Z",
+      "equity_cents": 1463,
+      "cash_cents": 1062,
+      "unrealized_cents": -24,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:04:45.408Z",
+      "equity_cents": 1468,
+      "cash_cents": 1062,
+      "unrealized_cents": -19,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:05:01.277Z",
+      "equity_cents": 1463,
+      "cash_cents": 1062,
+      "unrealized_cents": -24,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:05:28.816Z",
+      "equity_cents": 1476,
+      "cash_cents": 1062,
+      "unrealized_cents": -11,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:05:57.139Z",
+      "equity_cents": 1474,
+      "cash_cents": 1062,
+      "unrealized_cents": -13,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:12:12.663Z",
+      "equity_cents": 1473,
+      "cash_cents": 1062,
+      "unrealized_cents": -14,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:12:25.359Z",
+      "equity_cents": 1499,
+      "cash_cents": 1062,
+      "unrealized_cents": 12,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:12:49.888Z",
+      "equity_cents": 1496,
+      "cash_cents": 1062,
+      "unrealized_cents": 9,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:13:02.327Z",
+      "equity_cents": 1482,
+      "cash_cents": 986,
+      "unrealized_cents": -5,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:13:15.372Z",
+      "equity_cents": 1482,
+      "cash_cents": 986,
+      "unrealized_cents": -5,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:13:27.769Z",
+      "equity_cents": 1492,
+      "cash_cents": 986,
+      "unrealized_cents": 5,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:13:52.703Z",
+      "equity_cents": 1490,
+      "cash_cents": 986,
+      "unrealized_cents": 3,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:14:17.987Z",
+      "equity_cents": 1500,
+      "cash_cents": 986,
+      "unrealized_cents": 13,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:14:30.348Z",
+      "equity_cents": 1502,
+      "cash_cents": 986,
+      "unrealized_cents": 15,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:14:42.766Z",
+      "equity_cents": 1508,
+      "cash_cents": 986,
+      "unrealized_cents": 21,
+      "realized_pnl_cents": -513
     }
   ],
   "archive_stats": {
@@ -29492,7 +29741,7 @@
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-10T11:46:30.580Z",
-  "last_action_summary": "Bankroll topped up $10.00 (new capital, not profit).",
-  "updated_at": "2026-12-10T11:50:34.763Z"
+  "last_tick_at": "2026-12-10T12:14:55.133Z",
+  "last_action_summary": "ARB EXECUTE 2x Sofia Camila Rojas @ 36¢ (+9.8¢ discrepancy)",
+  "updated_at": "2026-12-10T12:18:51.750Z"
 }
