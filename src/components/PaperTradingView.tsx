@@ -67,6 +67,8 @@ function actionMeta(action: PaperTradeAction): { label: string; badgeCls: string
       return { label: 'STOP-LOSS', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'TRAILING_STOP':
       return { label: 'TRAILING STOP', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    case 'TIMEOUT_EXIT':
+      return { label: 'MAKER TIMEOUT', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'SETTLED_WIN':
       return { label: 'SETTLED WIN', badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
     case 'SETTLED_LOSS':
@@ -90,6 +92,8 @@ function statusMeta(status: PaperPositionStatus): { label: string; cls: string }
       return { label: 'Stop-Loss', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'exited_trail':
       return { label: 'Trailing Stop', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+    case 'exited_timeout':
+      return { label: 'Maker Timeout', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
     case 'void_refund':
       return { label: 'Void Refund', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
     default:

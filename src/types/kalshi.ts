@@ -656,6 +656,7 @@ export type PaperPositionStatus =
   | 'exited_tp'
   | 'exited_sl'
   | 'exited_trail'
+  | 'exited_timeout'
   | 'void_refund';
 
 export interface PaperPosition {
@@ -678,6 +679,7 @@ export interface PaperPosition {
   spread_captured_cents?: number;
   // Which entry lane opened the position. Missing means the value lane.
   entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb';
+  exit_style?: 'settlement' | 'maker';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
   edge_at_entry_cents: number;
@@ -712,6 +714,7 @@ export type PaperTradeAction =
   | 'BUY'
   | 'TAKE_PROFIT'
   | 'STOP_LOSS'
+  | 'TIMEOUT_EXIT'
   | 'TRAILING_STOP'
   | 'SETTLED_WIN'
   | 'SETTLED_LOSS'

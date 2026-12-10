@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-10T08:04:05.903Z",
+  "source": "recorded-quote fixture through runPaperTradingTick",
+  "entry": {
+    "market_ticker": "KXITFMATCH-26DEC10VAVMIL-MIL",
+    "entry_price_cents": 49,
+    "entry_fee_cents": 2,
+    "total_cost_cents": 51,
+    "target_exit_cents": 56,
+    "stop_loss_cents": 22,
+    "exit_style": "maker",
+    "note": "entry fields copied from the observed live arb fill paper_arb_1796887281773_qps"
+  },
+  "quotes": {
+    "fill_market": {
+      "bid": 56,
+      "ask": 57
+    },
+    "timeout_market": {
+      "bid": 47,
+      "ask": 48
+    }
+  },
+  "closed": [
+    {
+      "id": "paper_arb_fixture_timeout",
+      "status": "exited_timeout",
+      "exit_style": "maker",
+      "target_exit_cents": 56,
+      "exit_price_cents": 47,
+      "exit_fee_cents": 2,
+      "realized_pnl_cents": -6,
+      "closed_at": "2026-12-10T08:04:05.902Z",
+      "order_type": "market"
+    },
+    {
+      "id": "paper_arb_fixture_fill",
+      "status": "exited_tp",
+      "exit_style": "maker",
+      "target_exit_cents": 56,
+      "exit_price_cents": 56,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": 5,
+      "closed_at": "2026-12-10T08:04:05.902Z",
+      "order_type": "market"
+    }
+  ],
+  "trades": [
+    {
+      "position_id": "paper_arb_fixture_timeout",
+      "action": "TIMEOUT_EXIT",
+      "price_cents": 47,
+      "fee_cents": 2,
+      "net_cash_impact_cents": 45,
+      "realized_pnl_cents": -6,
+      "note": "Arb maker timeout exit @ 47¢ (resting Ask Sell at 56¢ did not fill in 20 min, sold at Bid, 2¢ fee)"
+    },
+    {
+      "position_id": "paper_arb_fixture_fill",
+      "action": "TAKE_PROFIT",
+      "price_cents": 56,
+      "fee_cents": 0,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "net_cash_impact_cents": 56,
+      "realized_pnl_cents": 5,
+      "note": "Arb maker exit @ 56¢ (resting Ask Sell at fair-1 56¢, 0% fee, saved 2¢)"
+    },
+    {
+      "position_id": "paper_arb_fixture_fill",
+      "action": "BUY",
+      "price_cents": 49,
+      "fee_cents": 2,
+      "net_cash_impact_cents": -51,
+      "realized_pnl_cents": null,
+      "note": "Cross-Feed Arbitrage: Model probability 56.6% vs 49¢ Kalshi Ask (+7.6¢ edge, 15.5% ROI) · maker exit at fair-1 (56¢)"
+    },
+    {
+      "position_id": "paper_arb_fixture_timeout",
+      "action": "BUY",
+      "price_cents": 49,
+      "fee_cents": 2,
+      "net_cash_impact_cents": -51,
+      "realized_pnl_cents": null,
+      "note": "Cross-Feed Arbitrage: Model probability 56.6% vs 49¢ Kalshi Ask (+7.6¢ edge, 15.5% ROI) · maker exit at fair-1 (56¢)"
+    }
+  ],
+  "cash_cents": 999,
+  "realized_pnl_cents": -1
+}

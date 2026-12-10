@@ -2395,6 +2395,7 @@ type PaperPositionStatus =
   | 'exited_tp'
   | 'exited_sl'
   | 'exited_trail'
+  | 'exited_timeout'
   | 'void_refund';
 
 interface PaperPosition {
@@ -2417,6 +2418,8 @@ interface PaperPosition {
   spread_captured_cents?: number;
   // Which entry lane opened the position. Missing means the value lane.
   entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb';
+  // Arb exit chosen at entry: settlement, or a resting sell at fair-1c.
+  exit_style?: 'settlement' | 'maker';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
   edge_at_entry_cents: number;
@@ -2452,6 +2455,7 @@ type PaperTradeAction =
   | 'BUY'
   | 'TAKE_PROFIT'
   | 'STOP_LOSS'
+  | 'TIMEOUT_EXIT'
   | 'TRAILING_STOP'
   | 'SETTLED_WIN'
   | 'SETTLED_LOSS'
@@ -2559,6 +2563,13 @@ const PAPER_RULES = {
   // the 30-60c slice the take-profit cap made +28c over 15 bets; the same bets
   // held to settlement make +224c over 14. The stop below still protects it.
   arb_hold_to_settlement: true,
+  // The requested maker exit: a resting Ask Sell at fair-1c, with a timeout
+  // that sells at the Bid. It is implemented per position (exit_style) and
+  // exercised by scripts/arb-maker-execution.ts. On 1-minute recorded candles
+  // it paid less than settlement in every band the lane takes, so a live entry
+  // still records exit_style 'settlement'. This timeout keeps a resting order
+  // from stranding a position when the maker exit is selected.
+  arb_maker_exit_timeout_ms: 20 * 60 * 1000,
   anytime_enabled: true,
   // The live near-certain-win trigger has zero recorded bets. The replay cannot
   // price it, so it stays off until the record can show it pays.
@@ -2914,7 +2925,9 @@ function reconstructTradeHistory(
         ? 'TAKE_PROFIT'
         : pos.status === 'exited_sl'
           ? 'STOP_LOSS'
-          : pos.status === 'settled_win'
+          : pos.status === 'exited_timeout'
+            ? 'TIMEOUT_EXIT'
+            : pos.status === 'settled_win'
             ? 'SETTLED_WIN'
             : pos.status === 'settled_loss'
               ? 'SETTLED_LOSS'
@@ -3243,11 +3256,24 @@ function paperPositionLane(
   return 'value';
 }
 
+// The exit a position was opened with. Old arb records carry no field, so they
+// keep the settlement exit they were managed with.
+function paperPositionExitStyle(p: PaperPosition): 'settlement' | 'maker' {
+  if (p.exit_style) return p.exit_style;
+  return 'settlement';
+}
+
 // The arb lane bets on the model, so it takes the settlement payout instead of
 // a capped maker exit. One rule for every exit path; a change here reaches the
 // live tick, the absent-market path and the settlement check.
 function paperPositionHoldsToSettlement(p: PaperPosition): boolean {
-  return PAPER_RULES.arb_hold_to_settlement && paperPositionLane(p) === 'arb';
+  return paperPositionLane(p) === 'arb' && paperPositionExitStyle(p) === 'settlement';
+}
+
+// A resting Ask Sell at fair-1c. It fills as a maker order when the Bid reaches
+// the target; the timeout below sells at the Bid if it never fills.
+function paperPositionMakerExit(p: PaperPosition): boolean {
+  return paperPositionLane(p) === 'arb' && paperPositionExitStyle(p) === 'maker';
 }
 
 // Per-lane record, so each lane is measured on its own instead of hiding
@@ -3466,7 +3492,7 @@ function paperHoldReason(
   return null;
 }
 
-async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalizeEvent>>) {
+export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalizeEvent>>) {
   if (paperTickRunning) return;
   paperTickRunning = true;
   const nowIso = new Date().toISOString();
@@ -3509,6 +3535,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           // reaches target). The arb lane holds to settlement, so it has no
           // profit cap and no trailing exit above its stop.
           const holdsToSettlement = paperPositionHoldsToSettlement(pos);
+          const makerArb = paperPositionMakerExit(pos);
           const tpHit =
             !holdsToSettlement &&
             (m.yes_bid >= pos.target_exit_cents ||
@@ -3525,7 +3552,8 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             pos.peak_bid_cents = peakBid;
             mutated = true;
           }
-          const holdReason = paperHoldReason(pos, liveEntry.event, m);
+          const holdReason =
+            holdsToSettlement || makerArb ? null : paperHoldReason(pos, liveEntry.event, m);
           const trailStopLevel = Math.max(1, peakBid - PAPER_RULES.trailing_stop_cents);
           // Hold past the target only when the bid has paid the target. When
           // only last_price reached it, the resting target order would have
@@ -3538,6 +3566,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           const trailExitLevel = Math.max(pos.target_exit_cents, trailStopLevel);
           if (
             !holdsToSettlement &&
+            !makerArb &&
             pos.hold_reason &&
             m.yes_bid <= trailExitLevel &&
             m.yes_bid >= 2 &&
@@ -3589,6 +3618,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
 
           const canHoldPastTarget =
             tpHit &&
+            !makerArb &&
             tpMakerProceeds > pos.total_cost_cents &&
             !!holdReason &&
             targetPaidByBid;
@@ -3640,7 +3670,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                 pos.total_cost_cents > 0
                   ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
                   : null,
-              note: `Maker Take-Profit exit @ ${tpExitPrice}¢ (0% fee, saved ${tpFeeSaved}¢ · +${pos.realized_pnl_cents}¢ profit)`,
+              note: makerArb
+                ? `Arb maker exit @ ${tpExitPrice}¢ (resting Ask Sell at fair-1 ${pos.target_exit_cents}¢, 0% fee, saved ${tpFeeSaved}¢)`
+                : `Maker Take-Profit exit @ ${tpExitPrice}¢ (0% fee, saved ${tpFeeSaved}¢ · +${pos.realized_pnl_cents}¢ profit)`,
             };
             paperPortfolio.trade_history.unshift(exitTrade);
             actions.push(
@@ -3697,6 +3729,57 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             mutated = true;
             continue;
           }
+
+          // Arb maker timeout: the resting Ask Sell did not fill. Sell at the
+          // Bid so the position cannot rest forever. The stop above is checked
+          // first, so it wins when both trigger on the same tick.
+          if (
+            makerArb &&
+            Date.now() - Date.parse(pos.opened_at) >= PAPER_RULES.arb_maker_exit_timeout_ms &&
+            m.yes_bid >= 2 &&
+            (liveSpread === null || liveSpread <= 12)
+          ) {
+            const timeoutNet = Math.max(0, pos.contracts * m.yes_bid - exitFee);
+            pos.status = 'exited_timeout';
+            pos.exit_price_cents = m.yes_bid;
+            pos.exit_fee_cents = exitFee;
+            pos.realized_pnl_cents = timeoutNet - pos.total_cost_cents;
+            pos.closed_at = nowIso;
+            paperPortfolio.cash_cents += timeoutNet;
+            paperPortfolio.realized_pnl_cents += pos.realized_pnl_cents;
+            paperPortfolio.total_fees_cents += exitFee;
+            paperPortfolio.closed_positions.unshift(pos);
+            appendPaperArchive('position', pos);
+            const timeoutTrade: PaperTradeExecution = {
+              id: `trade_${pos.id}_exit_${Date.now()}`,
+              position_id: pos.id,
+              ts: nowIso,
+              action: 'TIMEOUT_EXIT',
+              side: 'yes',
+              contracts: pos.contracts,
+              price_cents: m.yes_bid,
+              fee_cents: exitFee,
+              net_cash_impact_cents: timeoutNet,
+              player_name: pos.player_name,
+              opponent_name: pos.opponent_name,
+              tour_group: pos.tour_group,
+              market_ticker: pos.market_ticker,
+              event_ticker: pos.event_ticker,
+              series_ticker: pos.series_ticker,
+              realized_pnl_cents: pos.realized_pnl_cents,
+              roi_pct:
+                pos.total_cost_cents > 0
+                  ? Math.round((pos.realized_pnl_cents / pos.total_cost_cents) * 1000) / 10
+                  : null,
+              note: `Arb maker timeout exit @ ${m.yes_bid}¢ (resting Ask Sell at ${pos.target_exit_cents}¢ did not fill in ${Math.round(PAPER_RULES.arb_maker_exit_timeout_ms / 60000)} min, sold at Bid, ${exitFee}¢ fee)`,
+            };
+            paperPortfolio.trade_history.unshift(timeoutTrade);
+            actions.push(
+              `MAKER TIMEOUT ${pos.player_name} ${pos.contracts}x @ ${m.yes_bid}¢ (${pos.realized_pnl_cents >= 0 ? '+' : ''}$${(pos.realized_pnl_cents / 100).toFixed(2)})`
+            );
+            mutated = true;
+            continue;
+          }
         }
 
         remainingOpen.push(pos);
@@ -3710,7 +3793,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           storedBid >= pos.target_exit_cents;
         const storedSl = storedBid > 0 && storedBid <= pos.stop_loss_cents;
         if (storedTp || storedSl) {
-          const exitFee = calcKalshiTakerFeeCents(pos.contracts, storedBid);
+          const exitFee = paperPositionMakerExit(pos)
+            ? 0
+            : calcKalshiTakerFeeCents(pos.contracts, storedBid);
           const netLiquidation = pos.contracts * storedBid - exitFee;
           pos.status = storedTp ? 'exited_tp' : 'exited_sl';
           pos.exit_price_cents = storedBid;
@@ -4360,6 +4445,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                   edge_at_entry_cents: discrepancyCents,
                   target_exit_cents: targetExit,
                   stop_loss_cents: stopLoss,
+                  exit_style: 'settlement',
                   rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · hold to settlement (stop ${stopLoss}¢)`,
                   current_bid_cents: m.yes_bid,
                   current_ask_cents: ask,
@@ -7669,6 +7755,17 @@ async function startServer() {
     }> = [
       { name: 'anytime-valid-surge', reasons: lane(), expect: 'accept' },
       {
+        name: 'anytime-surge-63-accepted',
+        reasons: lane({ bid: 63, fairProb: 71, askEdgeCents: 8 }),
+        expect: 'accept',
+      },
+      {
+        name: 'anytime-surge-66-rejected',
+        reasons: lane({ bid: 66, fairProb: 74, askEdgeCents: 8 }),
+        expect: 'reject',
+        must_include: ['price-outside-bands'],
+      },
+      {
         name: 'anytime-price-band-20-29',
         reasons: lane({ bid: 24 }),
         expect: 'reject',
@@ -9080,6 +9177,8 @@ async function startServer() {
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, '0.0.0.0', () => {
     console.log(`CourtTape server listening on http://0.0.0.0:${port}`);
+    // A fixture run drives the tick itself and must not fetch the live board.
+    if (process.env.PAPER_FIXTURE === '1') return;
 
     // Background 10-second self-learning & auto-prediction loop
     const runBackgroundTick = async () => {
