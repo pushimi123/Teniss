@@ -2452,7 +2452,6 @@ interface PaperPosition {
   result?: 'yes' | 'no' | 'void' | null;
   // Why the last settlement lookup failed. Cleared on a good reply.
   settlement_error?: string | null;
-  settlement_stage?: string | null;
   // Set only while a position is held past its profit target.
   hold_reason?: string | null;
   peak_bid_cents?: number | null;
@@ -3979,8 +3978,6 @@ async function paperTradingTickCore(
       } else {
         // Absent from the open board. If the last recorded bid already hit the
         // position's own stop or target, close it now instead of waiting forever.
-        pos.settlement_stage = 'board-absent';
-        mutated = true;
         const storedBid = pos.current_bid_cents ?? 0;
         // Only a market that is truly off the board may close on its last
         // stored bid. A board market with no quote must go to the result check.
@@ -4059,9 +4056,10 @@ async function paperTradingTickCore(
           pos.current_bid_cents = norm.yes_bid;
           pos.current_ask_cents = norm.yes_ask;
           pos.updated_at = nowIso;
-          pos.settlement_error = null;
-          pos.settlement_stage = `checked ${norm.status}/${norm.result}`;
-          mutated = true;
+          if (pos.settlement_error) {
+            pos.settlement_error = null;
+            mutated = true;
+          }
 
           const isFinal =
             norm.status === 'settled' ||
@@ -4261,9 +4259,11 @@ async function paperTradingTickCore(
         } catch (err) {
           // Keep the position open until Kalshi returns a result, but state why
           // the check failed so a stuck row is visible on the book.
-          pos.settlement_error = err instanceof Error ? err.message : 'settlement check failed';
-          pos.settlement_stage = `error ${pos.settlement_error}`;
-          mutated = true;
+          const message = err instanceof Error ? err.message : 'settlement check failed';
+          if (pos.settlement_error !== message) {
+            pos.settlement_error = message;
+            mutated = true;
+          }
         }
         remainingOpen.push(pos);
       }
@@ -7520,9 +7520,19 @@ async function startServer() {
     }
   });
 
-  app.get('/api/kalshi/tennis/paper', (_req, res) => {
+  app.get('/api/kalshi/tennis/paper', async (_req, res) => {
     const cachedBoard = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
     if (cachedBoard) markPaperPositions(cachedBoard);
+    // A book read also settles finished positions. The full board tick can use
+    // up the Worker's subrequest budget before it reaches every open hold, so
+    // this pass costs one market lookup per position instead.
+    if (paperPortfolio.open_positions.length > 0) {
+      try {
+        await runPaperTradingTick([]);
+      } catch {
+        // A failed settlement pass must not block the book.
+      }
+    }
     res.json(buildPaperPortfolioResponse());
   });
 
