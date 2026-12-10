@@ -10,6 +10,10 @@ name: paper-tick
 on:
   schedule:
     - cron: "*/5 * * * *"
+  # A push runs the same job once, so the file's steps are proven even while
+  # GitHub's schedule queue for this workflow is still empty.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
