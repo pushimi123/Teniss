@@ -2657,20 +2657,6 @@ function paperEntryFilterIssues(input: {
   return reasons;
 }
 
-// One ordered gate list for the cross-feed arbitrage lane. The tick trades only
-// when every gate passes, and the scan walks the same list to count its funnel,
-// so the two cannot drift apart on order or on any single check.
-const PAPER_ARB_GATES = [
-  { name: 'ask', funnel_key: 'ask_ok', reason: 'arb-thin-ask' },
-  { name: 'filter', funnel_key: 'filter_ok', reason: 'arb-filter' },
-  { name: 'bot', funnel_key: 'bot_ok', reason: 'arb-bot-disabled' },
-  { name: 'position_room', funnel_key: 'position_room_ok', reason: 'arb-position-cap' },
-  { name: 'event_fresh', funnel_key: 'event_fresh_ok', reason: 'arb-event-already-traded' },
-  { name: 'market_not_won', funnel_key: 'market_not_won_ok', reason: 'arb-market-already-won' },
-  { name: 'cash', funnel_key: 'cash_ok', reason: 'arb-cash-reserve' },
-  { name: 'deploy', funnel_key: 'deploy_ok', reason: 'arb-deploy-cap' },
-] as const;
-
 export interface PaperArbGateInput {
   entryPriceCents: number;
   fairProb: number;
@@ -2726,31 +2712,48 @@ function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
     tourGroup: input.tourGroup,
     topAngle: input.topAngle,
   });
-  const outcomes: Record<string, { passed: boolean; detail?: string | null }> = {
-    // The tick skips an unpriced or thin Ask before this point; keep the same
-    // test here so the scan cannot count an unquotable market as eligible.
-    ask: {
-      passed:
-        input.entryPriceCents > 0 && input.entryPriceCents < 98 && input.askSize >= 3,
-    },
-    filter: { passed: filterIssues.length === 0, detail: filterIssues[0] ?? null },
-    bot: { passed: input.botEnabled },
-    position_room: { passed: input.openPositions < PAPER_RULES.max_open_positions },
-    event_fresh: { passed: !input.eventAlreadyTraded },
-    market_not_won: { passed: !input.marketAlreadyWon },
-    cash: { passed: input.cashCents >= input.entryPriceCents + 1 },
-    deploy: { passed: input.deployRoomCents >= input.entryPriceCents + 1 },
-  };
-  return PAPER_ARB_GATES.map((gate) => {
-    const outcome = outcomes[gate.name];
-    return {
-      name: gate.name,
-      funnel_key: gate.funnel_key,
-      passed: outcome.passed,
-      reason: outcome.passed ? null : gate.reason,
-      detail: outcome.passed ? null : (outcome.detail ?? null),
-    };
+  const gate = (
+    name: string,
+    funnelKey: string,
+    blocker: string,
+    passed: boolean,
+    detail: string | null = null
+  ): PaperArbGateResult => ({
+    name,
+    funnel_key: funnelKey,
+    passed,
+    reason: passed ? null : blocker,
+    detail: passed ? null : detail,
   });
+  // The array order is the gate order. The scan stops its funnel at the first
+  // failure, so a gate must not move without moving its line here.
+  return [
+    // The tick skips an unpriced or thin Ask before this point; the same test
+    // keeps the scan from counting an unquotable market as eligible.
+    gate(
+      'ask',
+      'ask_ok',
+      'arb-thin-ask',
+      input.entryPriceCents > 0 && input.entryPriceCents < 98 && input.askSize >= 3
+    ),
+    gate('filter', 'filter_ok', 'arb-filter', filterIssues.length === 0, filterIssues[0] ?? null),
+    gate('bot', 'bot_ok', 'arb-bot-disabled', input.botEnabled),
+    gate(
+      'position_room',
+      'position_room_ok',
+      'arb-position-cap',
+      input.openPositions < PAPER_RULES.max_open_positions
+    ),
+    gate('event_fresh', 'event_fresh_ok', 'arb-event-already-traded', !input.eventAlreadyTraded),
+    gate('market_not_won', 'market_not_won_ok', 'arb-market-already-won', !input.marketAlreadyWon),
+    gate('cash', 'cash_ok', 'arb-cash-reserve', input.cashCents >= input.entryPriceCents + 1),
+    gate(
+      'deploy',
+      'deploy_ok',
+      'arb-deploy-cap',
+      input.deployRoomCents >= input.entryPriceCents + 1
+    ),
+  ];
 }
 
 // Entry gates that are not numeric filters. They come from the closed-position
@@ -7236,9 +7239,6 @@ async function startServer() {
       const coverageBands: Record<string, { markets: number; gate_qualifying: number }> = {};
       let evaluatedEvents = 0;
       let evaluatedMarkets = 0;
-      let arbEligible = 0;
-      let arbRulePassing = 0;
-      let arbAccepted = 0;
       // The arb funnel follows the live arb path in order. It lets the scan
       // show which gate starves the lane instead of applying the main path's
       // volume, spread and bid-size blockers, which the arb path never checks.
@@ -7395,14 +7395,7 @@ async function startServer() {
           // live arb path in order, so the funnel shows the real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
           if (paperArbIsEligible(arbDiscrepancy)) {
-            arbEligible += 1;
             arbFunnel.eligible += 1;
-            let reached = 0;
-            let failedAt: string | null = null;
-            const fail = (name: string) => {
-              failedAt = name;
-              arbBlockerCounts[name] = (arbBlockerCounts[name] ?? 0) + 1;
-            };
             // Same ordered gates the tick executes, so the funnel and the book
             // cannot disagree about the blocker.
             const arbGates = paperArbGateResults({
@@ -7419,25 +7412,28 @@ async function startServer() {
               cashCents: paperPortfolio.cash_cents,
               deployRoomCents: deployRoom,
             });
-            for (const gate of arbGates) {
-              if (!gate.passed) {
-                fail(gate.detail ? `${gate.reason}:${gate.detail}` : gate.reason || gate.name);
-                break;
-              }
+            const failedIndex = arbGates.findIndex((gate) => !gate.passed);
+            const cleared = failedIndex === -1 ? arbGates.length : failedIndex;
+            for (const gate of arbGates.slice(0, cleared)) {
               (arbFunnel as Record<string, number>)[gate.funnel_key] += 1;
-              reached += 1;
-              if (gate.name === 'filter') arbRulePassing += 1;
             }
-            if (failedAt === null) {
-              arbAccepted += 1;
+            const failedGate = failedIndex === -1 ? null : arbGates[failedIndex];
+            const failedAt = failedGate
+              ? failedGate.detail
+                ? `${failedGate.reason}:${failedGate.detail}`
+                : String(failedGate.reason)
+              : null;
+            if (failedAt) {
+              arbBlockerCounts[failedAt] = (arbBlockerCounts[failedAt] ?? 0) + 1;
+            } else {
               arbFunnel.accepted += 1;
             }
             if (
-              failedAt === null ||
-              reached > arbClosestReached ||
-              (reached === arbClosestReached && arbDiscrepancy > arbClosestEdge)
+              failedGate === null ||
+              cleared > arbClosestReached ||
+              (cleared === arbClosestReached && arbDiscrepancy > arbClosestEdge)
             ) {
-              arbClosestReached = reached;
+              arbClosestReached = cleared;
               arbClosestEdge = arbDiscrepancy;
               arbClosest = {
                 event_ticker: ev.event_ticker,
@@ -7453,7 +7449,7 @@ async function startServer() {
                 volume: Math.round(eventVolume),
                 ask_size: m.yes_ask_size ?? 0,
                 bid_size: m.yes_bid_size ?? 0,
-                gates_cleared: reached,
+                gates_cleared: cleared,
                 failed_at: failedAt,
               };
             }
@@ -7512,9 +7508,9 @@ async function startServer() {
           bands: coverageBands,
           lane_reason_counts: laneReasonCounts,
           arb: {
-            eligible: arbEligible,
-            rule_passing: arbRulePassing,
-            accepted: arbAccepted,
+            eligible: arbFunnel.eligible,
+            rule_passing: arbFunnel.filter_ok,
+            accepted: arbFunnel.accepted,
             funnel: arbFunnel,
             blockers: arbBlockerCounts,
             closest: arbClosest,
@@ -7544,9 +7540,9 @@ async function startServer() {
     }
   });
 
-  // Read-only check that the shared entry filter rejects an eligible but
-  // age-gap-only candidate and still passes an eligible supported one. It runs
-  // the same function every entry path calls, on the deployed build.
+  // Read-only check of the shared entry rules. Every case runs the same
+  // function the tick calls, on the deployed build. `expect` says what the rule
+  // must do and `must_include` names the reason it must give.
   app.get('/api/kalshi/tennis/paper/gate-selftest', (_req, res) => {
     const liveTrigger = (over: Record<string, unknown> = {}) => ({
       bid: 16,
@@ -7562,19 +7558,9 @@ async function startServer() {
       tourGroup: 'Challenger',
       ...over,
     });
-    const validLane = paperAnytimeLaneIssues(liveTrigger());
-    const thinBook = paperAnytimeLaneIssues(liveTrigger({ askDepth: 10 }));
-    const wideSpread = paperAnytimeLaneIssues(liveTrigger({ spread: 6 }));
-    const thinEdge = paperAnytimeLaneIssues(liveTrigger({ fairProb: 15 }));
-    const deadBand = paperAnytimeLaneIssues(liveTrigger({ bid: 24 }));
-    const itfCheapBand = paperAnytimeLaneIssues(liveTrigger({ tourGroup: 'ITF' }));
-    const hugeAskEdge = paperAnytimeLaneIssues(
-      liveTrigger({ bid: 32, fairProb: 40, askEdgeCents: 16 })
-    );
-    const stale = paperAnytimeLaneIssues(
-      liveTrigger({ surgeDetectedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() })
-    );
-    const noTrigger = paperAnytimeLaneIssues(liveTrigger({ surgeActive: false }));
+    // Run one live-surge trigger through the lane, overriding one number per case.
+    const lane = (over: Record<string, unknown> = {}) =>
+      paperAnytimeLaneIssues(liveTrigger(over));
     // The disabled value lane must reject the same numbers.
     const valueControl = paperEntryFilterIssues({
       entryPriceCents: 45,
@@ -7587,33 +7573,8 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
-    // The arb lane must pass in its 30-60c band and stay out everywhere else.
-    const arbControl = paperEntryFilterIssues({
-      entryPriceCents: 45,
-      fairProb: 55,
-      edgeCents: 10,
-      isBigEdge: true,
-      isMarginal: true,
-      isSurgeOverride: false,
-      isArbLane: true,
-      tourGroup: 'ITF',
-      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
-    });
-    const arbOutOfBand = paperEntryFilterIssues({
-      entryPriceCents: 70,
-      fairProb: 80,
-      edgeCents: 10,
-      isBigEdge: true,
-      isMarginal: true,
-      isSurgeOverride: false,
-      isArbLane: true,
-      tourGroup: 'ITF',
-      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
-    });
-    // The arb lane gates now live in one shared list. Prove the tick order the
-    // scan reports: a healthy entry clears every gate, and each blocker lands
-    // on its own gate instead of a later one.
-    const arbGateBase = {
+    // The arb gate list: one healthy entry, then one broken number per gate.
+    const arbBase: PaperArbGateInput = {
       entryPriceCents: 45,
       fairProb: 60,
       edgeCents: 15,
@@ -7627,154 +7588,127 @@ async function startServer() {
       cashCents: 700,
       deployRoomCents: 600,
     };
-    const arbGateClean = paperArbGateResults(arbGateBase);
-    const arbGateOutOfBand = paperArbGateResults({
-      ...arbGateBase,
-      entryPriceCents: 70,
-      fairProb: 80,
-      edgeCents: 10,
-    });
-    const arbGateTraded = paperArbGateResults({ ...arbGateBase, eventAlreadyTraded: true });
-    const arbGateNoCash = paperArbGateResults({ ...arbGateBase, cashCents: 20 });
-    const arbGateNoDeploy = paperArbGateResults({ ...arbGateBase, deployRoomCents: 30 });
-    const arbGateOrder = PAPER_ARB_GATES.map((g) => g.name);
-    const arbAtEligible = paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS);
-    const arbBelowEligible = paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS - 0.1);
-    const cases = [
-      {
-        name: 'anytime-valid-surge',
-        numbers: liveTrigger(),
-        reasons: validLane,
-        accepted: validLane.length === 0,
-      },
+    const arbGates = (over: Partial<PaperArbGateInput> = {}) => {
+      const failed = paperArbGateResults({ ...arbBase, ...over }).filter((g) => !g.passed);
+      return {
+        reasons: failed.map((g) => (g.detail ? `${g.reason}:${g.detail}` : String(g.reason))),
+        failed_gates: failed.map((g) => g.name),
+      };
+    };
+    const rawCases: Array<{
+      name: string;
+      reasons: string[];
+      failed_gates?: string[];
+      expect: 'accept' | 'reject';
+      must_include?: string[];
+      must_fail_at?: string[];
+    }> = [
+      { name: 'anytime-valid-surge', reasons: lane(), expect: 'accept' },
       {
         name: 'anytime-price-band-20-29',
-        numbers: liveTrigger({ bid: 24 }),
-        reasons: deadBand,
-        accepted: deadBand.length === 0,
+        reasons: lane({ bid: 24 }),
+        expect: 'reject',
+        must_include: ['price-band-20-29'],
       },
       {
         name: 'anytime-itf-cheap-band',
-        numbers: liveTrigger({ tourGroup: 'ITF' }),
-        reasons: itfCheapBand,
-        accepted: itfCheapBand.length === 0,
+        reasons: lane({ tourGroup: 'ITF' }),
+        expect: 'reject',
+        must_include: ['itf-cheap-band-blocked'],
       },
       {
         name: 'anytime-ask-edge-above-15',
-        numbers: liveTrigger({ bid: 32, fairProb: 40, askEdgeCents: 16 }),
-        reasons: hugeAskEdge,
-        accepted: hugeAskEdge.length === 0,
+        reasons: lane({ bid: 32, fairProb: 40, askEdgeCents: 16 }),
+        expect: 'reject',
+        must_include: ['ask-edge-above-'],
       },
       {
         name: 'anytime-thin-ask-depth',
-        numbers: liveTrigger({ askDepth: 10 }),
-        reasons: thinBook,
-        accepted: thinBook.length === 0,
+        reasons: lane({ askDepth: 10 }),
+        expect: 'reject',
+        must_include: [`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`],
       },
       {
         name: 'anytime-wide-spread',
-        numbers: liveTrigger({ spread: 6 }),
-        reasons: wideSpread,
-        accepted: wideSpread.length === 0,
+        reasons: lane({ spread: 6 }),
+        expect: 'reject',
+        must_include: [`spread-above-${PAPER_RULES.anytime_max_spread_cents}`],
       },
       {
         name: 'anytime-negative-edge-over-bid',
-        numbers: liveTrigger({ fairProb: 15 }),
-        reasons: thinEdge,
-        accepted: thinEdge.length === 0,
+        reasons: lane({ fairProb: 15 }),
+        expect: 'reject',
+        must_include: ['bid-edge-below-'],
       },
       {
         name: 'anytime-stale-surge',
-        numbers: liveTrigger(),
-        reasons: stale,
-        accepted: stale.length === 0,
+        reasons: lane({ surgeDetectedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() }),
+        expect: 'reject',
+        must_include: ['trigger-stale'],
       },
       {
         name: 'anytime-no-trigger',
-        numbers: liveTrigger({ surgeActive: false }),
-        reasons: noTrigger,
-        accepted: noTrigger.length === 0,
+        reasons: lane({ surgeActive: false }),
+        expect: 'reject',
+        must_include: ['no-anytime-trigger'],
       },
       {
         name: 'value-lane-disabled-control',
-        numbers: { entryPriceCents: 45, fairProb: 55, edgeCents: 15 },
         reasons: valueControl,
-        accepted: valueControl.length === 0,
+        expect: 'reject',
+        must_include: ['value-lane-disabled'],
       },
-      {
-        name: 'arb-lane-30-60-enabled',
-        numbers: { entryPriceCents: 45, fairProb: 55, edgeCents: 10, isArbLane: true },
-        reasons: arbControl,
-        accepted: arbControl.length === 0,
-      },
-      {
-        name: 'arb-lane-outside-band',
-        numbers: { entryPriceCents: 70, fairProb: 80, edgeCents: 10, isArbLane: true },
-        reasons: arbOutOfBand,
-        accepted: arbOutOfBand.length === 0,
-      },
-      {
-        name: 'arb-gates-all-pass',
-        numbers: { gates: arbGateOrder },
-        reasons: arbGateClean.filter((g) => !g.passed).map((g) => g.name),
-        accepted: arbGateClean.every((g) => g.passed),
-      },
+      { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
       {
         name: 'arb-gates-outside-band',
-        numbers: { entryPriceCents: 70 },
-        reasons: arbGateOutOfBand.filter((g) => !g.passed).map((g) => g.reason),
-        accepted: arbGateOutOfBand.every((g) => g.passed),
+        ...arbGates({ entryPriceCents: 70, fairProb: 80, edgeCents: 10 }),
+        expect: 'reject',
+        must_include: ['arb-filter:', 'entry-price-70-outside-'],
+        must_fail_at: ['filter'],
       },
       {
         name: 'arb-gates-event-already-traded',
-        numbers: { eventAlreadyTraded: true },
-        reasons: arbGateTraded.filter((g) => !g.passed).map((g) => g.name),
-        accepted: arbGateTraded.every((g) => g.passed),
+        ...arbGates({ eventAlreadyTraded: true }),
+        expect: 'reject',
+        must_include: ['arb-event-already-traded'],
+        must_fail_at: ['event_fresh'],
       },
       {
         name: 'arb-gates-cash-reserve',
-        numbers: { cashCents: 20 },
-        reasons: arbGateNoCash.filter((g) => !g.passed).map((g) => g.name),
-        accepted: arbGateNoCash.every((g) => g.passed),
+        ...arbGates({ cashCents: 20 }),
+        expect: 'reject',
+        must_include: ['arb-cash-reserve'],
+        must_fail_at: ['cash'],
       },
       {
         name: 'arb-gates-deploy-cap',
-        numbers: { deployRoomCents: 30 },
-        reasons: arbGateNoDeploy.filter((g) => !g.passed).map((g) => g.name),
-        accepted: arbGateNoDeploy.every((g) => g.passed),
+        ...arbGates({ deployRoomCents: 30 }),
+        expect: 'reject',
+        must_include: ['arb-deploy-cap'],
+        must_fail_at: ['deploy'],
       },
       {
         name: 'arb-eligibility-threshold',
-        numbers: { min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
-        reasons: arbAtEligible && !arbBelowEligible ? [] : ['arb-eligibility-wrong'],
-        accepted: arbAtEligible && !arbBelowEligible,
+        reasons:
+          paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS) &&
+          !paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS - 0.1)
+            ? []
+            : ['arb-eligibility-wrong'],
+        expect: 'accept',
       },
     ];
-    const passed =
-      validLane.length === 0 &&
-      deadBand.includes('price-band-20-29') &&
-      itfCheapBand.includes('itf-cheap-band-blocked') &&
-      hugeAskEdge.some((x) => x.startsWith('ask-edge-above-')) &&
-      thinBook.includes(`ask-depth-below-${PAPER_RULES.anytime_min_ask_depth}`) &&
-      wideSpread.includes(`spread-above-${PAPER_RULES.anytime_max_spread_cents}`) &&
-      thinEdge.some((x) => x.startsWith('bid-edge-below-')) &&
-      stale.includes('trigger-stale') &&
-      noTrigger.includes('no-anytime-trigger') &&
-      valueControl.includes('value-lane-disabled') &&
-      arbControl.length === 0 &&
-      arbOutOfBand.some((r) => r.startsWith('entry-price-70-outside-')) &&
-      arbGateClean.every((g) => g.passed) &&
-      arbGateOrder[0] === 'ask' &&
-      arbGateOrder[arbGateOrder.length - 1] === 'deploy' &&
-      arbGateOutOfBand.filter((g) => !g.passed).length === 1 &&
-      arbGateOutOfBand.find((g) => !g.passed)?.name === 'filter' &&
-      arbGateTraded.find((g) => !g.passed)?.name === 'event_fresh' &&
-      arbGateNoCash.filter((g) => !g.passed).length === 1 &&
-      arbGateNoCash.find((g) => !g.passed)?.reason === 'arb-cash-reserve' &&
-      arbGateNoDeploy.filter((g) => !g.passed).length === 1 &&
-      arbGateNoDeploy.find((g) => !g.passed)?.reason === 'arb-deploy-cap' &&
-      arbAtEligible &&
-      !arbBelowEligible;
+    // One rule per case: an accept case must pass with no reason, a reject case
+    // must name its rule and fail at the gate that owns it.
+    const cases = rawCases.map((c) => {
+      const matched = c.expect === 'accept' ? c.reasons.length === 0 : c.reasons.length > 0;
+      const named = (c.must_include ?? []).every((needle) =>
+        c.reasons.some((reason) => reason.includes(needle))
+      );
+      const atGate =
+        c.must_fail_at === undefined || (c.failed_gates ?? []).join() === c.must_fail_at.join();
+      return { ...c, accepted: c.reasons.length === 0, passed: matched && named && atGate };
+    });
+    const passed = cases.every((c) => c.passed);
     return res.json({
       generated_at: new Date().toISOString(),
       entry_gates: PAPER_ENTRY_GATES,
@@ -7791,7 +7725,10 @@ async function startServer() {
         anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
         anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
       },
-      arb_gates: PAPER_ARB_GATES.map((g) => ({ name: g.name, funnel_key: g.funnel_key })),
+      arb_gates: paperArbGateResults(arbBase).map((g) => ({
+        name: g.name,
+        funnel_key: g.funnel_key,
+      })),
       arb_rules: { min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
       cases,
       passed,
