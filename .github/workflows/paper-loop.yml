@@ -2,13 +2,19 @@
 #
 # GitHub's `schedule:` trigger has produced no runs for this repository at all,
 # so this workflow does not depend on it. Each run:
-#   1. queues the next run of itself with the repository token (workflow_dispatch
-#      is the one event GitHub still creates when the token makes the call);
-#   2. scans the live site every five minutes until the job ends.
-# The queued run waits on the concurrency group, so the chain is continuous and
-# no two runs trade at once. Disable the workflow to stop the chain.
+#   1. scans the live site four times, five minutes apart;
+#   2. in a final `if: always()` step, queues the next run of itself with the
+#      repository token. workflow_dispatch is the one event GitHub still creates
+#      when the token makes the call.
 #
-# workflow_dispatch needs `actions: write` on the job token.
+# The dispatch sits at the end on purpose. GitHub keeps one running and one
+# pending run per concurrency group, and a second run entering the group cancels
+# the pending one, so dispatching at the start let a queued successor be
+# cancelled by the next push. One successor, queued as the run ends, is enough:
+# the next run starts immediately and scans again on the same five minute beat.
+#
+# `if: always()` keeps the chain alive when a scan step fails. Disable the
+# workflow to stop the chain.
 name: paper-loop
 
 on:
@@ -30,23 +36,8 @@ concurrency:
 jobs:
   loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
-      - name: Queue the next run of this workflow
-        run: |
-          set -euo pipefail
-          code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' \
-            -X POST \
-            -H "Authorization: Bearer ${{ github.token }}" \
-            -H 'Accept: application/vnd.github+json' \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/paper-loop.yml/dispatches" \
-            -d '{"ref":"main"}')
-          echo "dispatch HTTP $code at $(date -u +%FT%TZ)"
-          cat /tmp/dispatch.json || true
-          echo
-          test "$code" = "204"
-
       - name: Scan the live book every five minutes
         run: |
           set -euo pipefail
@@ -75,3 +66,19 @@ jobs:
             '
             if [ "$i" -lt 4 ]; then sleep 300; fi
           done
+
+      - name: Queue the next run of this workflow
+        if: always()
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /tmp/dispatch.json -w '%{http_code}' \
+            -X POST \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/paper-loop.yml/dispatches" \
+            -d '{"ref":"main"}')
+          echo "dispatch HTTP $code at $(date -u +%FT%TZ)"
+          cat /tmp/dispatch.json || true
+          echo
+          test "$code" = "204"
