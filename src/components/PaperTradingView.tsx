@@ -686,9 +686,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               {portfolio.gate_win_rate.accepted_all_lanes.fills} fills and win{' '}
               {portfolio.gate_win_rate.accepted_all_lanes.win_rate_pct}% of them (
               {portfolio.gate_win_rate.accepted_all_lanes.wins}W–
-              {portfolio.gate_win_rate.accepted_all_lanes.losses}L). In the lanes that are on,{' '}
-              {portfolio.gate_win_rate.accepted_active_lanes.fills} fills win{' '}
-              {portfolio.gate_win_rate.accepted_active_lanes.win_rate_pct}%. All{' '}
+              {portfolio.gate_win_rate.accepted_all_lanes.losses}L). All{' '}
               {portfolio.gate_win_rate.all_fills.fills} closed fills win{' '}
               {portfolio.gate_win_rate.all_fills.win_rate_pct}%.
             </p>

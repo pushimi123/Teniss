@@ -3476,12 +3476,8 @@ function buildPaperPortfolioResponse() {
     p.entry_price_cents >= PAPER_RULES.min_entry_price_cents &&
     Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents;
   const replayAccepted = paperPortfolio.closed_positions.filter(replayAccepts);
-  const activeLaneFills = paperPortfolio.closed_positions.filter(
-    (p) => p.entry_lane === 'arb' || p.entry_lane === 'anytime-profit'
-  );
-  const replayAcceptedActive = replayAccepted.filter(
-    (p) => p.entry_lane === 'arb' || p.entry_lane === 'anytime-profit'
-  );
+  // No lane split here: older rows carry no stored lane tag, and the response
+  // mapper infers one for display. Price and edge are stored on every row.
 
   return {
     bot_enabled: paperPortfolio.bot_enabled,
@@ -3509,8 +3505,6 @@ function buildPaperPortfolioResponse() {
       basis: 'closed positions in storage; a win is realized P&L above 0',
       all_fills: replayRows(paperPortfolio.closed_positions),
       accepted_all_lanes: replayRows(replayAccepted),
-      before_active_lanes: replayRows(activeLaneFills),
-      accepted_active_lanes: replayRows(replayAcceptedActive),
       note: 'History replayed through the current gate. It is not a promise about future fills.',
     },
     maker_stats: {

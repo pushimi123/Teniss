@@ -785,8 +785,6 @@ export interface PaperPortfolioResponse {
     basis: string;
     all_fills: { fills: number; wins: number; losses: number; win_rate_pct: number };
     accepted_all_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
-    before_active_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
-    accepted_active_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
     note: string;
   };
   deposits?: Array<{ at: string; amount_cents: number; note: string }>;
