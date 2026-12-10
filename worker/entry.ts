@@ -232,33 +232,11 @@ function scheduleSave(env: any): void {
     .catch(() => {});
 }
 
+// This Worker has no scheduled handler. The site platform has no cron field and
+// no durable alarm, so a scheduled handler here would never run. The external
+// five-minute GitHub workflow calls /paper/scan instead; that request does the
+// same scan through the same gate and the same book lock.
 export default {
-  // A scheduled scan keeps the bot trading when nobody has a tab open. It walks
-  // the same scan route a reader uses, so the gate and the lock are the same.
-  async scheduled(_event: any, env: any, ctx: any): Promise<void> {
-    const run = (async () => {
-      if (!bootPromise) {
-        bootPromise = boot(env).catch((err) => {
-          bootPromise = null;
-          throw err;
-        });
-      }
-      const app = await bootPromise;
-      const result = await app.handle({
-        method: 'GET',
-        pathname: '/api/kalshi/tennis/paper/scan',
-        searchParams: new URLSearchParams(),
-        headers: new Headers(),
-        body: undefined,
-      });
-      if (!result) return;
-      scheduleSave(env);
-      await saveChain;
-    })().catch(() => {});
-    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(run);
-    else await run;
-  },
-
   async fetch(request: Request, env: any, ctx: any): Promise<Response> {
     const url = new URL(request.url);
     try {

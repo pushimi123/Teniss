@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-10T14:37:38.643Z",
+  "generated_at": "2026-12-10T14:58:32.623Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "f2fa623",
-    "built_at": "2026-12-10T14:36:44.538Z",
-    "code_hash": "4a19cf3ab755",
-    "local_code_hash": "4a19cf3ab755",
+    "commit": "7203784",
+    "built_at": "2026-12-10T14:58:05.856Z",
+    "code_hash": "7a26a96e481a",
+    "local_code_hash": "7a26a96e481a",
     "runtime_files": [
       "server.ts",
       "worker/entry.ts",
@@ -25,67 +25,67 @@
   "settlement_gate": {
     "source": "stored result on each closed fill; the bundled result map fills rows that settled before the field existed",
     "new_gate": {
-      "fills": 38,
-      "settled": 32,
+      "fills": 39,
+      "settled": 33,
       "wins": 23,
-      "losses": 9,
-      "win_rate_pct": 71.9,
-      "price_implied_pct": 53.1,
-      "hold_pnl_cents": 603
+      "losses": 10,
+      "win_rate_pct": 69.7,
+      "price_implied_pct": 53.4,
+      "hold_pnl_cents": 475
     },
     "old_gate": {
-      "fills": 38,
-      "settled": 36,
+      "fills": 39,
+      "settled": 37,
       "wins": 15,
-      "losses": 21,
-      "win_rate_pct": 41.7,
-      "price_implied_pct": 42.3,
-      "hold_pnl_cents": -163
+      "losses": 22,
+      "win_rate_pct": 40.5,
+      "price_implied_pct": 42.9,
+      "hold_pnl_cents": -291
     },
     "all_fills": {
-      "fills": 251,
-      "settled": 242,
+      "fills": 252,
+      "settled": 243,
       "wins": 70,
-      "losses": 172,
-      "win_rate_pct": 28.9,
-      "price_implied_pct": 27.8,
-      "hold_pnl_cents": -264
+      "losses": 173,
+      "win_rate_pct": 28.8,
+      "price_implied_pct": 27.9,
+      "hold_pnl_cents": -392
     },
     "note": "Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result."
   },
-  "closed_rows_with_result": 242,
-  "closed_rows": 251,
+  "closed_rows_with_result": 243,
+  "closed_rows": 252,
   "bands_source": "shared/arb-exit-bands.json, bundled by worker/build.mjs",
   "live_account": {
-    "cash_cents": 861,
-    "open_cost_cents": 359,
+    "cash_cents": 801,
+    "open_cost_cents": 291,
     "open_positions": 5,
-    "deploy_room_cents": 739,
+    "deploy_room_cents": 691,
     "open_holds": [
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10ZANBAR",
+        "player_name": "Aurora Zantedeschi",
+        "lane": "value",
+        "status": "open",
+        "entry_price_cents": 60,
+        "current_bid_cents": 59,
+        "stop_price_cents": null,
+        "contracts": 1,
+        "open_cost_cents": 60,
+        "payout_if_win_cents": 100,
+        "holds_to_settlement": null
+      },
       {
         "event_ticker": "KXITFMATCH-26DEC09STEGOV",
         "player_name": "Archie Stewart",
         "lane": "value",
         "status": "open",
         "entry_price_cents": 72,
-        "current_bid_cents": 72,
+        "current_bid_cents": 70,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 72,
         "payout_if_win_cents": 100,
-        "holds_to_settlement": null
-      },
-      {
-        "event_ticker": "KXITFMATCH-26DEC10RIVZIN",
-        "player_name": "Tyler Zink",
-        "lane": "arb",
-        "status": "open",
-        "entry_price_cents": 62,
-        "current_bid_cents": 1,
-        "stop_price_cents": null,
-        "contracts": 2,
-        "open_cost_cents": 128,
-        "payout_if_win_cents": 200,
         "holds_to_settlement": null
       },
       {
@@ -94,7 +94,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 43,
-        "current_bid_cents": 40,
+        "current_bid_cents": 41,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 45,
@@ -120,7 +120,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 47,
-        "current_bid_cents": 45,
+        "current_bid_cents": 46,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 49,
@@ -136,7 +136,37 @@
   },
   "verdicts": [
     {
-      "label": "open_1_Archie Stewart",
+      "label": "open_1_Aurora Zantedeschi",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 50,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": false,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 60,
+        "edge_cents": 6
+      }
+    },
+    {
+      "label": "open_2_Archie Stewart",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -163,36 +193,6 @@
       "hold_state": {
         "entry_price_cents": 72,
         "edge_cents": 7.4
-      }
-    },
-    {
-      "label": "open_2_Tyler Zink",
-      "why": "held position re-checked as a new arb entry under live cash",
-      "expect": "observe",
-      "admitted": true,
-      "rules_passed": true,
-      "reasons": [],
-      "failed_gates": [],
-      "bands_seen": {
-        "entry_floor_cents": 40,
-        "max_model_edge_cents": 20,
-        "min_entry_margin_cents": 0,
-        "min_model_fair_prob": 50,
-        "arb_min_edge_cents": 7.5,
-        "anytime_max_ask_edge_cents": 10,
-        "arb_price_range_cents": [
-          20,
-          85
-        ]
-      },
-      "floor_ok": true,
-      "edge_ok": true,
-      "fair_ok": true,
-      "arb_min_edge_ok": true,
-      "passed": true,
-      "hold_state": {
-        "entry_price_cents": 62,
-        "edge_cents": 9.2
       }
     },
     {
