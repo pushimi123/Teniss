@@ -574,7 +574,9 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
             <div>
               <dt className="text-slate-500">Entry / Exit Pricing</dt>
-              <dd className="font-mono font-semibold text-slate-900">Ask Buy / Bid Sell</dd>
+              <dd className="font-mono font-semibold text-slate-900">
+                Bid maker / Ask arb · maker target, arb holds to settlement
+              </dd>
             </div>
             <div>
               <dt className="text-slate-500">Min Ask Edge / EV</dt>
@@ -617,9 +619,11 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.arb_lane_enabled === false
                   ? 'Off'
-                  : `On · ${portfolio.rules.price_range_cents[0]}¢–${portfolio.rules.price_range_cents[1]}¢ · ask edge +${
-                      portfolio.rules.arb_min_edge_cents ?? 7.5
-                    }¢`}
+                  : `On · ${(portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[0]}¢–${
+                      (portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[1]
+                    }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · ≤${
+                      portfolio.rules.arb_max_spread_cents ?? 3
+                    }¢ spread · holds to settlement`}
               </dd>
             </div>
             <div>
@@ -627,7 +631,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
                   ? 'Off'
-                  : `Surge · 10–19¢ non-ITF / 30–60¢ · ≤${
+                  : `Surge · 10–19¢ non-ITF / 30–65¢ · ≤${
                       portfolio.rules.anytime_max_spread_cents ?? 4
                     }¢ spread · ≥${portfolio.rules.anytime_min_ask_depth ?? 50} depth · ask edge ≤${
                       portfolio.rules.anytime_max_ask_edge_cents ?? 15
@@ -640,7 +644,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 30–60¢, plus a tight spread and real Ask depth. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 30–85¢, plus a tight spread and real Ask depth. The arb lane holds to settlement because the capped exit gave back the wins; the surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
           </p>
         </div>
       </section>
@@ -892,7 +896,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                           </div>
 
                           <div className="text-right">
-                            <div className="text-[11px] text-slate-500">Live Bid / TP / SL</div>
+                            <div className="text-[11px] text-slate-500">Live Bid / Target / SL</div>
                             <div className="text-xs font-medium text-slate-800">
                               <span className="font-semibold">
                                 {pos.current_bid_cents !== null ? `${pos.current_bid_cents}¢` : '—'}

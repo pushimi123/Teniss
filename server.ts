@@ -2544,11 +2544,21 @@ const PAPER_RULES = {
   // surge lane paid +208c over 21 bets with the price-band and depth rule
   // below, and the newest 6 of those bets made +57c.
   value_lane_enabled: false,
-  // The arbitrage lane lost 102c over 33 bets, but every loss came outside the
-  // 30-60c band: 10-19c -68c, 20-29c -55c, 61c+ -47c. Inside 30-60c it made
-  // +68c over 9 bets (6 wins), positive in both halves of the record. Keep it
-  // on only there; the shared price_range_cents floor still blocks the rest.
   arb_lane_enabled: true,
+  // Cross-feed arb has its own price band, separate from the value lane, so a
+  // change to one lane cannot move the other. The band is 30-85c: the arb book
+  // lost in 10-29c (14 bets -68c, 7 bets -55c) under both the capped exit and
+  // settlement, and paid above 30c. The 61-85c side is small (4 bets) but pays
+  // with the settlement exit below, so favorites are open.
+  arb_price_range_cents: [30, 85] as [number, number],
+  // The arb lane buys the Ask, so a wide book is drag, not a fee. Take only a
+  // 3c book or tighter. The closed arb book does not store spread, so this gate
+  // is a safeguard from live books, not a replay result.
+  arb_max_spread_cents: 3,
+  // The arb lane bets that the model is right, so it holds to settlement. On
+  // the 30-60c slice the take-profit cap made +28c over 15 bets; the same bets
+  // held to settlement make +224c over 14. The stop below still protects it.
+  arb_hold_to_settlement: true,
   anytime_enabled: true,
   // The live near-certain-win trigger has zero recorded bets. The replay cannot
   // price it, so it stays off until the record can show it pays.
@@ -2561,14 +2571,15 @@ const PAPER_RULES = {
   // The surge lane trades only these price bands. The 20-29c band lost 320c
   // over 76 settled bets across value, arbitrage and surge entries: the win
   // rate in that band did not cover the capped exits. Cheap 10-19c surges and
-  // 30-60c surges both pay; nothing above 60c has a record.
+  // 30-60c surges both pay. One surge at 61-65c paid +9c, so the top rises to
+  // 65c; momentum above 65c usually mean-reverts before the exit fills.
   anytime_price_bands: [
     [10, 19],
-    [30, 60],
+    [30, 65],
   ] as Array<[number, number]>,
   // Cheap ITF underdog surges lost 39c over 11 settled bets (27% wins). The
   // same 10-19c band paid on Challenger (+106c). ITF matches have the weakest
-  // model inputs, so ITF entries must use the 30-60c band.
+  // model inputs, so ITF entries must use the 30-65c band.
   anytime_itf_min_bid_cents: 20,
   // A surge with more than 15c of model edge over the Ask lost both recorded
   // bets (0 wins, -43c). Above this the model is likely stale, not early.
@@ -2614,8 +2625,8 @@ function paperEntryFilterIssues(input: {
   isMarginal: boolean;
   isSurgeOverride: boolean;
   isAnytimeProfit?: boolean;
-  // Cross-feed arbitrage lane. It shares the value checks, but it is enabled
-  // only inside the profitable 30-60c band (see arb_lane_enabled).
+  // Cross-feed arbitrage lane. It shares the value checks, but it uses its own
+  // price band (see arb_price_range_cents).
   isArbLane?: boolean;
   tourGroup: string;
   topAngle?: string | null;
@@ -2640,13 +2651,12 @@ function paperEntryFilterIssues(input: {
   if (!input.isBigEdge && !input.isSurgeOverride && !input.isMarginal) {
     reasons.push('no-edge-path');
   }
-  if (
-    input.entryPriceCents < PAPER_RULES.price_range_cents[0] ||
-    input.entryPriceCents > PAPER_RULES.price_range_cents[1]
-  ) {
-    reasons.push(
-      `entry-price-${input.entryPriceCents}-outside-${PAPER_RULES.price_range_cents[0]}-${PAPER_RULES.price_range_cents[1]}`
-    );
+  // Each lane reads its own band, so the two price gates cannot drift apart.
+  const priceBand = input.isArbLane
+    ? PAPER_RULES.arb_price_range_cents
+    : PAPER_RULES.price_range_cents;
+  if (input.entryPriceCents < priceBand[0] || input.entryPriceCents > priceBand[1]) {
+    reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceBand[0]}-${priceBand[1]}`);
   }
   if (input.edgeCents > 25) reasons.push('edge-above-25');
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
@@ -2664,6 +2674,7 @@ export interface PaperArbGateInput {
   tourGroup: string;
   topAngle: string | null;
   askSize: number;
+  spreadCents: number;
   botEnabled: boolean;
   openPositions: number;
   eventAlreadyTraded: boolean;
@@ -2735,6 +2746,12 @@ function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
       'ask_ok',
       'arb-thin-ask',
       input.entryPriceCents > 0 && input.entryPriceCents < 98 && input.askSize >= 3
+    ),
+    gate(
+      'spread',
+      'spread_ok',
+      `arb-spread-above-${PAPER_RULES.arb_max_spread_cents}`,
+      input.spreadCents >= 0 && input.spreadCents <= PAPER_RULES.arb_max_spread_cents
     ),
     gate('filter', 'filter_ok', 'arb-filter', filterIssues.length === 0, filterIssues[0] ?? null),
     gate('bot', 'bot_ok', 'arb-bot-disabled', input.botEnabled),
@@ -3226,6 +3243,13 @@ function paperPositionLane(
   return 'value';
 }
 
+// The arb lane bets on the model, so it takes the settlement payout instead of
+// a capped maker exit. One rule for every exit path; a change here reaches the
+// live tick, the absent-market path and the settlement check.
+function paperPositionHoldsToSettlement(p: PaperPosition): boolean {
+  return PAPER_RULES.arb_hold_to_settlement && paperPositionLane(p) === 'arb';
+}
+
 // Per-lane record, so each lane is measured on its own instead of hiding
 // inside the value book.
 function paperEntryLaneStats() {
@@ -3481,10 +3505,16 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
 
           const liveSpread = m.yes_ask !== null ? m.yes_ask - m.yes_bid : null;
 
-          // Take profit via resting limit sell (0% Maker Fee when bid/last reaches target)
+          // Take profit via resting limit sell (0% Maker Fee when bid/last
+          // reaches target). The arb lane holds to settlement, so it has no
+          // profit cap and no trailing exit above its stop.
+          const holdsToSettlement = paperPositionHoldsToSettlement(pos);
           const tpHit =
-            m.yes_bid >= pos.target_exit_cents ||
-            (m.last_price !== null && m.last_price >= pos.target_exit_cents && m.yes_bid >= pos.target_exit_cents - 1);
+            !holdsToSettlement &&
+            (m.yes_bid >= pos.target_exit_cents ||
+              (m.last_price !== null &&
+                m.last_price >= pos.target_exit_cents &&
+                m.yes_bid >= pos.target_exit_cents - 1));
           const tpExitPrice = Math.max(m.yes_bid, pos.target_exit_cents);
           const tpFeeSaved = calcKalshiTakerFeeCents(pos.contracts, tpExitPrice);
           const tpMakerProceeds = pos.contracts * tpExitPrice;
@@ -3507,6 +3537,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
           // fills at the target at worst. The sale cannot land under the level.
           const trailExitLevel = Math.max(pos.target_exit_cents, trailStopLevel);
           if (
+            !holdsToSettlement &&
             pos.hold_reason &&
             m.yes_bid <= trailExitLevel &&
             m.yes_bid >= 2 &&
@@ -3673,7 +3704,10 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
         // Absent from the open board. If the last recorded bid already hit the
         // position's own stop or target, close it now instead of waiting forever.
         const storedBid = pos.current_bid_cents ?? 0;
-        const storedTp = storedBid > 0 && storedBid >= pos.target_exit_cents;
+        const storedTp =
+          !paperPositionHoldsToSettlement(pos) &&
+          storedBid > 0 &&
+          storedBid >= pos.target_exit_cents;
         const storedSl = storedBid > 0 && storedBid <= pos.stop_loss_cents;
         if (storedTp || storedSl) {
           const exitFee = calcKalshiTakerFeeCents(pos.contracts, storedBid);
@@ -3752,7 +3786,8 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
             const exitFee = calcKalshiTakerFeeCents(pos.contracts, norm.yes_bid);
             const netLiquidation = pos.contracts * norm.yes_bid - exitFee;
             pos.unrealized_pnl_cents = netLiquidation - pos.total_cost_cents;
-            const tpHit = norm.yes_bid >= pos.target_exit_cents;
+            const tpHit =
+              !paperPositionHoldsToSettlement(pos) && norm.yes_bid >= pos.target_exit_cents;
             const stopHit = norm.yes_bid <= pos.stop_loss_cents;
             if (tpHit || stopHit) {
               pos.status = tpHit ? 'exited_tp' : 'exited_sl';
@@ -4275,6 +4310,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               tourGroup,
               topAngle: ap.top_angle ?? null,
               askSize: m.yes_ask_size ?? 0,
+              spreadCents: m.yes_bid === null ? 999 : Math.max(0, ask - m.yes_bid),
               botEnabled: paperPortfolio.bot_enabled,
               openPositions: paperPortfolio.open_positions.length,
               eventAlreadyTraded: alreadyTradedEvents.has(eventTicker),
@@ -4294,7 +4330,9 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               if (totalCost <= paperPortfolio.cash_cents && currentOpenCost + totalCost <= arbMaxDeploy) {
                 executedArbCount += 1;
                 oppItem.status = 'executed';
-                const targetExit = Math.min(96, entryPrice + Math.round(discrepancyCents * 0.75));
+                // The target is the model fair minus 1c. The arb lane holds to
+                // settlement, so this level is information, not an exit order.
+                const targetExit = Math.min(99, Math.max(entryPrice + 1, Math.round(modelProb - 1)));
                 const stopLoss = Math.max(2, Math.round(entryPrice * 0.45));
                 const entryIso = new Date(Date.now() + 1).toISOString();
 
@@ -4322,7 +4360,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                   edge_at_entry_cents: discrepancyCents,
                   target_exit_cents: targetExit,
                   stop_loss_cents: stopLoss,
-                  rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI)`,
+                  rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · hold to settlement (stop ${stopLoss}¢)`,
                   current_bid_cents: m.yes_bid,
                   current_ask_cents: ask,
                   unrealized_pnl_cents: contracts * (m.yes_bid || entryPrice) - totalCost,
@@ -7267,6 +7305,7 @@ async function startServer() {
       const arbFunnel = {
         eligible: 0,
         ask_ok: 0,
+        spread_ok: 0,
         filter_ok: 0,
         bot_ok: 0,
         position_room_ok: 0,
@@ -7412,9 +7451,10 @@ async function startServer() {
             blockers.push('market-already-won');
           }
           // Cross-feed arbitrage lane. It trades the same numbers the tick
-          // executes: fair over the Ask by 7.5c or more, inside the 30-60c
-          // band, on the shared value checks. Each gate below matches the
-          // live arb path in order, so the funnel shows the real blocker.
+          // executes: fair over the Ask by 7.5c or more, inside the lane's own
+          // 30-85c band and a 3c book, on the shared value checks. Each gate
+          // below matches the live arb path in order, so the funnel shows the
+          // real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
           if (paperArbIsEligible(arbDiscrepancy)) {
             arbFunnel.eligible += 1;
@@ -7427,6 +7467,7 @@ async function startServer() {
               tourGroup: ev.tour_group,
               topAngle: ap.top_angle ?? null,
               askSize: m.yes_ask_size ?? 0,
+              spreadCents: spread,
               botEnabled: paperPortfolio.bot_enabled,
               openPositions: openPositions.length,
               eventAlreadyTraded: tradedEventTickers.has(ev.event_ticker),
@@ -7603,6 +7644,7 @@ async function startServer() {
       tourGroup: 'Challenger',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
       askSize: 40,
+      spreadCents: 1,
       botEnabled: true,
       openPositions: 1,
       eventAlreadyTraded: false,
@@ -7682,11 +7724,28 @@ async function startServer() {
       },
       { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
       {
+        name: 'arb-favorite-inside-band',
+        ...arbGates({
+          entryPriceCents: 70,
+          fairProb: 80,
+          edgeCents: 10,
+          tourGroup: 'ITF',
+        }),
+        expect: 'accept',
+      },
+      {
         name: 'arb-gates-outside-band',
-        ...arbGates({ entryPriceCents: 70, fairProb: 80, edgeCents: 10 }),
+        ...arbGates({ entryPriceCents: 90, fairProb: 100, edgeCents: 10 }),
         expect: 'reject',
-        must_include: ['arb-filter:', 'entry-price-70-outside-'],
+        must_include: ['arb-filter:', 'entry-price-90-outside-30-85'],
         must_fail_at: ['filter'],
+      },
+      {
+        name: 'arb-gates-wide-spread',
+        ...arbGates({ spreadCents: PAPER_RULES.arb_max_spread_cents + 1 }),
+        expect: 'reject',
+        must_include: [`arb-spread-above-${PAPER_RULES.arb_max_spread_cents}`],
+        must_fail_at: ['spread'],
       },
       {
         name: 'arb-gates-event-already-traded',
@@ -7751,7 +7810,12 @@ async function startServer() {
         name: g.name,
         funnel_key: g.funnel_key,
       })),
-      arb_rules: { min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
+      arb_rules: {
+        min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
+        price_range_cents: PAPER_RULES.arb_price_range_cents,
+        max_spread_cents: PAPER_RULES.arb_max_spread_cents,
+        hold_to_settlement: PAPER_RULES.arb_hold_to_settlement,
+      },
       cases,
       passed,
     });

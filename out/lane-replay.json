@@ -1,21 +1,23 @@
 {
   "source": {
-    "production_book": "data/paper_portfolio.json",
-    "positions": 189,
+    "production_book": "out/prod-live-1210b.json",
+    "positions": 225,
     "window": [
       "2026-12-08T09:09:50.614Z",
-      "2026-12-09T17:44:32.991Z"
+      "2026-12-10T07:08:52.655Z"
     ],
-    "split_index": 132
+    "split_index": 157
   },
   "pools": {
     "value_recorded": {
-      "bets": 121,
-      "wins": 53,
-      "win_rate_pct": 43.8,
-      "realized_pnl_cents": -191.0,
-      "contracts": 132,
-      "avg_pnl_cents": -1.6
+      "bets": 125,
+      "wins": 57,
+      "win_rate_pct": 45.6,
+      "realized_pnl_cents": -137.0,
+      "contracts": 136,
+      "total_cost_cents": 3428.0,
+      "roi_pct": -4.0,
+      "avg_pnl_cents": -1.1
     },
     "value_at_shipped_thresholds": {
       "bets": 0,
@@ -26,32 +28,38 @@
       "avg_pnl_cents": null
     },
     "arb_separate": {
-      "bets": 30,
-      "wins": 13,
-      "win_rate_pct": 43.3,
-      "realized_pnl_cents": -76.0,
-      "contracts": 52,
-      "avg_pnl_cents": -2.5
+      "bets": 40,
+      "wins": 19,
+      "win_rate_pct": 47.5,
+      "realized_pnl_cents": -138.0,
+      "contracts": 65,
+      "total_cost_cents": 1895.0,
+      "roi_pct": -7.3,
+      "avg_pnl_cents": -3.5
     },
     "momentum_recorded": {
-      "bets": 38,
-      "wins": 17,
-      "win_rate_pct": 44.7,
-      "realized_pnl_cents": 59.0,
-      "contracts": 40,
-      "avg_pnl_cents": 1.6
+      "bets": 60,
+      "wins": 27,
+      "win_rate_pct": 45.0,
+      "realized_pnl_cents": -44.0,
+      "contracts": 71,
+      "total_cost_cents": 1774.0,
+      "roi_pct": -2.5,
+      "avg_pnl_cents": -0.7
     }
   },
   "decisions": {
     "value_lane": {
       "enabled": false,
       "replay": {
-        "bets": 121,
-        "wins": 53,
-        "win_rate_pct": 43.8,
-        "realized_pnl_cents": -191.0,
-        "contracts": 132,
-        "avg_pnl_cents": -1.6
+        "bets": 125,
+        "wins": 57,
+        "win_rate_pct": 45.6,
+        "realized_pnl_cents": -137.0,
+        "contracts": 136,
+        "total_cost_cents": 3428.0,
+        "roi_pct": -4.0,
+        "avg_pnl_cents": -1.1
       },
       "by_edge_floor_at_depth_50": [
         {
@@ -61,6 +69,8 @@
           "win_rate_pct": 57.1,
           "realized_pnl_cents": 25.0,
           "contracts": 7,
+          "total_cost_cents": 286.0,
+          "roi_pct": 8.7,
           "avg_pnl_cents": 3.6
         },
         {
@@ -70,6 +80,8 @@
           "win_rate_pct": 50.0,
           "realized_pnl_cents": -3.0,
           "contracts": 4,
+          "total_cost_cents": 153.0,
+          "roi_pct": -2.0,
           "avg_pnl_cents": -0.8
         },
         {
@@ -79,6 +91,8 @@
           "win_rate_pct": 0.0,
           "realized_pnl_cents": -39.0,
           "contracts": 2,
+          "total_cost_cents": 71.0,
+          "roi_pct": -54.9,
           "avg_pnl_cents": -19.5
         },
         {
@@ -88,6 +102,8 @@
           "win_rate_pct": 0.0,
           "realized_pnl_cents": -34.0,
           "contracts": 1,
+          "total_cost_cents": 34.0,
+          "roi_pct": -100.0,
           "avg_pnl_cents": -34.0
         },
         {
@@ -133,7 +149,7 @@
         "min_depth": 50,
         "min_fair": 0,
         "min_bid": 10,
-        "max_bid": 60,
+        "max_bid": 65,
         "itf_min_bid": 20,
         "max_ask_edge": 15,
         "bands": [
@@ -143,33 +159,39 @@
           ],
           [
             30,
-            60
+            65
           ]
         ]
       },
       "replay": {
-        "bets": 11,
-        "wins": 9,
-        "win_rate_pct": 81.8,
-        "realized_pnl_cents": 251.0,
-        "contracts": 11,
-        "avg_pnl_cents": 22.8
+        "bets": 24,
+        "wins": 18,
+        "win_rate_pct": 75.0,
+        "realized_pnl_cents": 288.0,
+        "contracts": 28,
+        "total_cost_cents": 888.0,
+        "roi_pct": 32.4,
+        "avg_pnl_cents": 12.0
       },
       "early": {
-        "bets": 5,
-        "wins": 3,
-        "win_rate_pct": 60.0,
-        "realized_pnl_cents": 70.0,
-        "contracts": 5,
-        "avg_pnl_cents": 14.0
+        "bets": 8,
+        "wins": 6,
+        "win_rate_pct": 75.0,
+        "realized_pnl_cents": 183.0,
+        "contracts": 8,
+        "total_cost_cents": 189.0,
+        "roi_pct": 96.8,
+        "avg_pnl_cents": 22.9
       },
       "holdout": {
-        "bets": 6,
-        "wins": 6,
-        "win_rate_pct": 100.0,
-        "realized_pnl_cents": 181.0,
-        "contracts": 6,
-        "avg_pnl_cents": 30.2
+        "bets": 16,
+        "wins": 12,
+        "win_rate_pct": 75.0,
+        "realized_pnl_cents": 105.0,
+        "contracts": 20,
+        "total_cost_cents": 699.0,
+        "roi_pct": 15.0,
+        "avg_pnl_cents": 6.6
       },
       "previous_live_rule": {
         "cfg": {
@@ -195,37 +217,45 @@
           ]
         },
         "replay": {
-          "bets": 21,
-          "wins": 12,
-          "win_rate_pct": 57.1,
-          "realized_pnl_cents": 208.0,
-          "contracts": 22,
-          "avg_pnl_cents": 9.9
+          "bets": 39,
+          "wins": 20,
+          "win_rate_pct": 51.3,
+          "realized_pnl_cents": 128.0,
+          "contracts": 49,
+          "total_cost_cents": 1183.0,
+          "roi_pct": 10.8,
+          "avg_pnl_cents": 3.3
         },
         "early": {
-          "bets": 11,
-          "wins": 5,
-          "win_rate_pct": 45.5,
-          "realized_pnl_cents": 51.0,
-          "contracts": 11,
-          "avg_pnl_cents": 4.6
+          "bets": 14,
+          "wins": 8,
+          "win_rate_pct": 57.1,
+          "realized_pnl_cents": 164.0,
+          "contracts": 14,
+          "total_cost_cents": 281.0,
+          "roi_pct": 58.4,
+          "avg_pnl_cents": 11.7
         },
         "holdout": {
-          "bets": 10,
-          "wins": 7,
-          "win_rate_pct": 70.0,
-          "realized_pnl_cents": 157.0,
-          "contracts": 11,
-          "avg_pnl_cents": 15.7
+          "bets": 25,
+          "wins": 12,
+          "win_rate_pct": 48.0,
+          "realized_pnl_cents": -36.0,
+          "contracts": 35,
+          "total_cost_cents": 902.0,
+          "roi_pct": -4.0,
+          "avg_pnl_cents": -1.4
         }
       },
       "excluded": {
-        "bets": 10,
+        "bets": 16,
         "wins": 3,
-        "win_rate_pct": 30.0,
-        "realized_pnl_cents": -43.0,
-        "contracts": 11,
-        "avg_pnl_cents": -4.3
+        "win_rate_pct": 18.8,
+        "realized_pnl_cents": -151.0,
+        "contracts": 22,
+        "total_cost_cents": 360.0,
+        "roi_pct": -41.9,
+        "avg_pnl_cents": -9.4
       },
       "mechanism": "Surge entries at 10-19c are cheap live underdogs whose price is far below the model fair; the win rate covers the small risk. The 20-29c band lost in every source (320c over 76 settled bets), so it is out. Inside the accepted pool, cheap ITF surges lost 39c over 11 bets (27% wins) while cheap Challenger surges paid +106c: ITF matches have the weakest model inputs. A surge with an Ask edge above 15c lost both recorded bets (0 wins, -43c) because the model is likely stale. 30-60c surges paid on every tour.",
       "limits": "Trigger age and the surge's detected_at are not stored per position, so 5 min validity cannot be replayed. Time-to-close is post-entry and cannot filter entries. The new rule accepts 14 bets in the live book, so the sample is thin."
@@ -240,7 +270,7 @@
       "min_depth": 50,
       "min_fair": 0,
       "min_bid": 10,
-      "max_bid": 60,
+      "max_bid": 65,
       "itf_min_bid": 20,
       "max_ask_edge": 15,
       "bands": [
@@ -250,24 +280,153 @@
         ],
         [
           30,
-          60
+          65
         ]
       ]
     },
-    "bets": 11,
-    "wins": 9,
-    "win_rate_pct": 81.8,
-    "realized_pnl_cents": 251.0,
-    "contracts": 11,
-    "avg_pnl_cents": 22.8,
+    "bets": 24,
+    "wins": 18,
+    "win_rate_pct": 75.0,
+    "realized_pnl_cents": 288.0,
+    "contracts": 28,
+    "total_cost_cents": 888.0,
+    "roi_pct": 32.4,
+    "avg_pnl_cents": 12.0,
     "holdout": {
-      "bets": 6,
-      "wins": 6,
-      "win_rate_pct": 100.0,
-      "realized_pnl_cents": 181.0,
-      "contracts": 6,
-      "avg_pnl_cents": 30.2
+      "bets": 16,
+      "wins": 12,
+      "win_rate_pct": 75.0,
+      "realized_pnl_cents": 105.0,
+      "contracts": 20,
+      "total_cost_cents": 699.0,
+      "roi_pct": 15.0,
+      "avg_pnl_cents": 6.6
     }
+  },
+  "arb_lane_30_85": {
+    "enabled": true,
+    "cfg": {
+      "bands": [
+        [
+          30,
+          85
+        ]
+      ],
+      "min_fair": 40.0,
+      "min_edge": 7.5,
+      "max_edge": 25,
+      "non_itf_edge": 14,
+      "max_spread": 3,
+      "exit": "hold to settlement, stop kept"
+    },
+    "replay": {
+      "bets": 18,
+      "wins": 10,
+      "win_rate_pct": 55.6,
+      "realized_pnl_cents": -19.0,
+      "contracts": 22,
+      "total_cost_cents": 1055.0,
+      "roi_pct": -1.8,
+      "avg_pnl_cents": -1.1
+    },
+    "early": {
+      "bets": 3,
+      "wins": 2,
+      "win_rate_pct": 66.7,
+      "realized_pnl_cents": -14.0,
+      "contracts": 5,
+      "total_cost_cents": 258.0,
+      "roi_pct": -5.4,
+      "avg_pnl_cents": -4.7
+    },
+    "late": {
+      "bets": 15,
+      "wins": 8,
+      "win_rate_pct": 53.3,
+      "realized_pnl_cents": -5.0,
+      "contracts": 17,
+      "total_cost_cents": 797.0,
+      "roi_pct": -0.6,
+      "avg_pnl_cents": -0.3
+    },
+    "settlement_exit": {
+      "bets": 18,
+      "wins": 10,
+      "win_rate_pct": 55.6,
+      "realized_pnl_cents": 254.0,
+      "contracts": 22,
+      "total_cost_cents": 1055.0,
+      "roi_pct": 24.1,
+      "avg_pnl_cents": 14.1
+    },
+    "exit_analysis": "out/arb-exit-1210.json",
+    "mechanism": "The arb lane is not a value bet: it is a claim that the model is right, so the capped take-profit caps the wins. On 30-60c the cap paid +28c over 15; the same bets with the stop kept and settlement allowed pay +224c over 14. 61-85c paid +59c over 4 that way. 10-29c lost under both exits (14 bets -68c and 7 bets -55c), so the band starts at 30c and ends at 85c.",
+    "limits": "The book stores no bid path, so a resting sell at a new level cannot be replayed; settlement is the only exit the market can price. The 61-85c side has 4 bets."
+  },
+  "historical_blocker_replay": {
+    "bets": 42,
+    "accepted": 41,
+    "rejected": 1,
+    "blocker_counts": {
+      "market-already-won": 1
+    },
+    "detail": [
+      {
+        "id": "paper_1796818963776_12n8p",
+        "player": "Dominik Recek",
+        "lane": "anytime",
+        "entry_price_cents": 16.0,
+        "realized_pnl_cents": 34.0,
+        "blockers": [
+          "market-already-won"
+        ]
+      }
+    ],
+    "limits": "Volume is not stored on the maker lane; the tick enforced it when those bets opened. The arb path reads no volume, spread or bid size. Spread and ask depth come from the rationale text where present."
+  },
+  "new_ruleset": {
+    "replay": {
+      "bets": 42,
+      "wins": 28,
+      "win_rate_pct": 66.7,
+      "realized_pnl_cents": 542.0,
+      "contracts": 50,
+      "total_cost_cents": 1943.0,
+      "roi_pct": 27.9,
+      "avg_pnl_cents": 12.9
+    },
+    "early": {
+      "bets": 11,
+      "wins": 8,
+      "win_rate_pct": 72.7,
+      "realized_pnl_cents": 351.0,
+      "contracts": 13,
+      "total_cost_cents": 447.0,
+      "roi_pct": 78.5,
+      "avg_pnl_cents": 31.9
+    },
+    "late": {
+      "bets": 31,
+      "wins": 20,
+      "win_rate_pct": 64.5,
+      "realized_pnl_cents": 191.0,
+      "contracts": 37,
+      "total_cost_cents": 1496.0,
+      "roi_pct": 12.8,
+      "avg_pnl_cents": 6.2
+    },
+    "roi_per_bet_cents": 12.9,
+    "baseline_recorded_book": {
+      "bets": 225,
+      "wins": 103,
+      "win_rate_pct": 45.8,
+      "realized_pnl_cents": -319.0,
+      "contracts": 272,
+      "total_cost_cents": 7097.0,
+      "roi_pct": -4.5,
+      "avg_pnl_cents": -1.4
+    },
+    "segments_tested": 114694
   },
   "value": {
     "deployed": {
@@ -466,30 +625,34 @@
           ]
         ]
       },
-      "bets": 21,
-      "wins": 12,
-      "win_rate_pct": 57.1,
-      "realized_pnl_cents": 208.0,
-      "contracts": 22,
-      "avg_pnl_cents": 9.9
+      "bets": 39,
+      "wins": 20,
+      "win_rate_pct": 51.3,
+      "realized_pnl_cents": 128.0,
+      "contracts": 49,
+      "total_cost_cents": 1183.0,
+      "roi_pct": 10.8,
+      "avg_pnl_cents": 3.3
     },
     "best_full": {
       "cfg": {
         "urgency": "Accelerating",
         "min_gain": 2,
         "min_bid_edge": 0,
-        "max_spread": 3,
+        "max_spread": 2,
         "min_depth": 50,
-        "min_fair": 0,
+        "min_fair": 40,
         "min_bid": 10,
         "max_bid": 95
       },
-      "bets": 33,
-      "wins": 16,
-      "win_rate_pct": 48.5,
-      "realized_pnl_cents": 129.0,
-      "contracts": 35,
-      "avg_pnl_cents": 3.9
+      "bets": 16,
+      "wins": 11,
+      "win_rate_pct": 68.8,
+      "realized_pnl_cents": 64.0,
+      "contracts": 18,
+      "total_cost_cents": 730.0,
+      "roi_pct": 8.8,
+      "avg_pnl_cents": 4.0
     },
     "best_fit": {
       "cfg": {
@@ -497,214 +660,240 @@
         "min_gain": 2,
         "min_bid_edge": 0,
         "max_spread": 1,
-        "min_depth": 250,
+        "min_depth": 50,
         "min_fair": 0,
         "min_bid": 10,
         "max_bid": 95
       },
-      "bets": 10,
-      "wins": 6,
-      "win_rate_pct": 60.0,
-      "realized_pnl_cents": 101.0,
-      "contracts": 10,
-      "avg_pnl_cents": 10.1
+      "bets": 19,
+      "wins": 11,
+      "win_rate_pct": 57.9,
+      "realized_pnl_cents": 154.0,
+      "contracts": 19,
+      "total_cost_cents": 397.0,
+      "roi_pct": 38.8,
+      "avg_pnl_cents": 8.1
     },
     "holdout_of_best_full": {
-      "bets": 16,
-      "wins": 8,
-      "win_rate_pct": 50.0,
-      "realized_pnl_cents": 53.0,
-      "contracts": 18,
-      "avg_pnl_cents": 3.3
+      "bets": 14,
+      "wins": 10,
+      "win_rate_pct": 71.4,
+      "realized_pnl_cents": 44.0,
+      "contracts": 16,
+      "total_cost_cents": 651.0,
+      "roi_pct": 6.8,
+      "avg_pnl_cents": 3.1
     },
     "holdout_of_best_fit": {
-      "bets": 11,
-      "wins": 4,
-      "win_rate_pct": 36.4,
-      "realized_pnl_cents": -60.0,
-      "contracts": 13,
-      "avg_pnl_cents": -5.5
+      "bets": 26,
+      "wins": 11,
+      "win_rate_pct": 42.3,
+      "realized_pnl_cents": -157.0,
+      "contracts": 35,
+      "total_cost_cents": 963.0,
+      "roi_pct": -16.3,
+      "avg_pnl_cents": -6.0
     },
     "top10": [
       {
         "cfg": {
           "urgency": "Accelerating",
-          "min_gain": 2,
+          "min_gain": 12,
+          "min_bid_edge": 0,
+          "max_spread": 2,
+          "min_depth": 0,
+          "min_fair": 50,
+          "min_bid": 10,
+          "max_bid": 95
+        },
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
+      },
+      {
+        "cfg": {
+          "urgency": "Accelerating",
+          "min_gain": 12,
+          "min_bid_edge": 0,
+          "max_spread": 2,
+          "min_depth": 50,
+          "min_fair": 50,
+          "min_bid": 10,
+          "max_bid": 95
+        },
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
+      },
+      {
+        "cfg": {
+          "urgency": "Accelerating",
+          "min_gain": 12,
+          "min_bid_edge": 0,
+          "max_spread": 2,
+          "min_depth": 100,
+          "min_fair": 50,
+          "min_bid": 10,
+          "max_bid": 95
+        },
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
+      },
+      {
+        "cfg": {
+          "urgency": "Accelerating",
+          "min_gain": 12,
+          "min_bid_edge": 0,
+          "max_spread": 2,
+          "min_depth": 250,
+          "min_fair": 50,
+          "min_bid": 10,
+          "max_bid": 95
+        },
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
+      },
+      {
+        "cfg": {
+          "urgency": "Accelerating",
+          "min_gain": 12,
+          "min_bid_edge": 0,
+          "max_spread": 2,
+          "min_depth": 500,
+          "min_fair": 50,
+          "min_bid": 10,
+          "max_bid": 95
+        },
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
+      },
+      {
+        "cfg": {
+          "urgency": "Accelerating",
+          "min_gain": 12,
+          "min_bid_edge": 0,
+          "max_spread": 3,
+          "min_depth": 0,
+          "min_fair": 50,
+          "min_bid": 10,
+          "max_bid": 95
+        },
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
+      },
+      {
+        "cfg": {
+          "urgency": "Accelerating",
+          "min_gain": 12,
           "min_bid_edge": 0,
           "max_spread": 3,
           "min_depth": 50,
-          "min_fair": 0,
+          "min_fair": 50,
           "min_bid": 10,
           "max_bid": 95
         },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
       },
       {
         "cfg": {
           "urgency": "Accelerating",
-          "min_gain": 2,
+          "min_gain": 12,
           "min_bid_edge": 0,
-          "max_spread": 4,
-          "min_depth": 50,
-          "min_fair": 0,
-          "min_bid": 10,
-          "max_bid": 95
-        },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
-      },
-      {
-        "cfg": {
-          "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 1,
           "max_spread": 3,
-          "min_depth": 50,
-          "min_fair": 0,
+          "min_depth": 100,
+          "min_fair": 50,
           "min_bid": 10,
           "max_bid": 95
         },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
       },
       {
         "cfg": {
           "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 1,
-          "max_spread": 4,
-          "min_depth": 50,
-          "min_fair": 0,
-          "min_bid": 10,
-          "max_bid": 95
-        },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
-      },
-      {
-        "cfg": {
-          "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 2,
+          "min_gain": 12,
+          "min_bid_edge": 0,
           "max_spread": 3,
-          "min_depth": 50,
-          "min_fair": 0,
+          "min_depth": 250,
+          "min_fair": 50,
           "min_bid": 10,
           "max_bid": 95
         },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
       },
       {
         "cfg": {
           "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 2,
-          "max_spread": 4,
-          "min_depth": 50,
-          "min_fair": 0,
-          "min_bid": 10,
-          "max_bid": 95
-        },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
-      },
-      {
-        "cfg": {
-          "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 3,
+          "min_gain": 12,
+          "min_bid_edge": 0,
           "max_spread": 3,
-          "min_depth": 50,
-          "min_fair": 0,
+          "min_depth": 500,
+          "min_fair": 50,
           "min_bid": 10,
           "max_bid": 95
         },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
-      },
-      {
-        "cfg": {
-          "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 3,
-          "max_spread": 4,
-          "min_depth": 50,
-          "min_fair": 0,
-          "min_bid": 10,
-          "max_bid": 95
-        },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
-      },
-      {
-        "cfg": {
-          "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 5,
-          "max_spread": 3,
-          "min_depth": 50,
-          "min_fair": 0,
-          "min_bid": 10,
-          "max_bid": 95
-        },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
-      },
-      {
-        "cfg": {
-          "urgency": "Accelerating",
-          "min_gain": 2,
-          "min_bid_edge": 5,
-          "max_spread": 4,
-          "min_depth": 50,
-          "min_fair": 0,
-          "min_bid": 10,
-          "max_bid": 95
-        },
-        "bets": 33,
-        "wins": 16,
-        "win_rate_pct": 48.5,
-        "realized_pnl_cents": 129.0,
-        "contracts": 35,
-        "avg_pnl_cents": 3.9
+        "bets": 3,
+        "wins": 3,
+        "win_rate_pct": 100.0,
+        "realized_pnl_cents": 95.0,
+        "contracts": 3,
+        "total_cost_cents": 140.0,
+        "roi_pct": 67.9,
+        "avg_pnl_cents": 31.7
       }
     ]
   }

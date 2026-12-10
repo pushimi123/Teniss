@@ -821,6 +821,9 @@ export interface PaperPortfolioResponse {
     value_lane_enabled?: boolean;
     arb_lane_enabled?: boolean;
     arb_min_edge_cents?: number;
+    arb_price_range_cents?: [number, number];
+    arb_max_spread_cents?: number;
+    arb_hold_to_settlement?: boolean;
     anytime_enabled?: boolean;
     anytime_live_win_enabled?: boolean;
     anytime_max_spread_cents?: number;

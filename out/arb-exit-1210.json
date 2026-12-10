@@ -1,0 +1,598 @@
+{
+  "source": "out/prod-live-1210b.json",
+  "bets": 40,
+  "with_result": 37,
+  "bands": {
+    "10-19": {
+      "recorded": {
+        "bets": 14,
+        "wins": 5,
+        "pnl_cents": -68
+      },
+      "hold": {
+        "bets": 14,
+        "wins": 1,
+        "pnl_cents": -233
+      },
+      "stop_hold": {
+        "bets": 14,
+        "wins": 1,
+        "pnl_cents": -170
+      }
+    },
+    "20-29": {
+      "recorded": {
+        "bets": 7,
+        "wins": 3,
+        "pnl_cents": -55
+      },
+      "hold": {
+        "bets": 7,
+        "wins": 1,
+        "pnl_cents": -141
+      },
+      "stop_hold": {
+        "bets": 7,
+        "wins": 1,
+        "pnl_cents": -100
+      }
+    },
+    "30-60": {
+      "recorded": {
+        "bets": 15,
+        "wins": 10,
+        "pnl_cents": 28
+      },
+      "hold": {
+        "bets": 12,
+        "wins": 8,
+        "pnl_cents": 289
+      },
+      "stop_hold": {
+        "bets": 14,
+        "wins": 8,
+        "pnl_cents": 224
+      }
+    },
+    "61-85": {
+      "recorded": {
+        "bets": 4,
+        "wins": 1,
+        "pnl_cents": -43
+      },
+      "hold": {
+        "bets": 4,
+        "wins": 3,
+        "pnl_cents": 33
+      },
+      "stop_hold": {
+        "bets": 4,
+        "wins": 3,
+        "pnl_cents": 59
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "paper_arb_1796885456379_0co",
+      "ticker": "KXITFDOUBLES-26DEC10DANZAVHOSOGU-DANZAV",
+      "entry_price_cents": 46,
+      "fair_prob": 56.6,
+      "edge_cents": 10.6,
+      "status": "exited_sl",
+      "pnl": -37,
+      "result": "",
+      "hold_pnl": null,
+      "stop_hold_pnl": -37,
+      "cost_cents": 48
+    },
+    {
+      "id": "paper_arb_1796884935509_zlq",
+      "ticker": "KXITFWMATCH-26DEC09SHAZOL-ZOL",
+      "entry_price_cents": 38,
+      "fair_prob": 46.9,
+      "edge_cents": 8.9,
+      "status": "exited_trail",
+      "pnl": 5,
+      "result": "",
+      "hold_pnl": null,
+      "stop_hold_pnl": null,
+      "cost_cents": 40
+    },
+    {
+      "id": "paper_arb_1796884875435_tcc",
+      "ticker": "KXITFWDOUBLES-26DEC10DESYULDEKHOE-DEKHOE",
+      "entry_price_cents": 53,
+      "fair_prob": 68.2,
+      "edge_cents": 15.2,
+      "status": "exited_sl",
+      "pnl": -43,
+      "result": "",
+      "hold_pnl": null,
+      "stop_hold_pnl": -43,
+      "cost_cents": 55
+    },
+    {
+      "id": "paper_arb_1796851280318_kzx",
+      "ticker": "KXITFWMATCH-26DEC09BOBJAU-JAU",
+      "entry_price_cents": 37,
+      "fair_prob": 45.1,
+      "edge_cents": 8.1,
+      "status": "exited_tp",
+      "pnl": 21,
+      "result": "yes",
+      "hold_pnl": 61,
+      "stop_hold_pnl": 61,
+      "cost_cents": 39
+    },
+    {
+      "id": "paper_arb_1796852585721_yiq",
+      "ticker": "KXITFMATCH-26DEC09PIECHL-PIE",
+      "entry_price_cents": 60,
+      "fair_prob": 71.2,
+      "edge_cents": 11.2,
+      "status": "exited_trail",
+      "pnl": 6,
+      "result": "yes",
+      "hold_pnl": 38,
+      "stop_hold_pnl": 38,
+      "cost_cents": 62
+    },
+    {
+      "id": "paper_arb_1796850637238_5au",
+      "ticker": "KXITFMATCH-26DEC09DARPLU-PLU",
+      "entry_price_cents": 43,
+      "fair_prob": 56.1,
+      "edge_cents": 13.1,
+      "status": "exited_trail",
+      "pnl": 8,
+      "result": "yes",
+      "hold_pnl": 55,
+      "stop_hold_pnl": 55,
+      "cost_cents": 45
+    },
+    {
+      "id": "paper_arb_1796797469252_buh",
+      "ticker": "KXATPMATCH-26DEC09LANSCH-LAN",
+      "entry_price_cents": 64,
+      "fair_prob": 71.9,
+      "edge_cents": 7.9,
+      "status": "exited_tp",
+      "pnl": 4,
+      "result": "yes",
+      "hold_pnl": 34,
+      "stop_hold_pnl": 34,
+      "cost_cents": 66
+    },
+    {
+      "id": "paper_arb_1796838260953_ll7",
+      "ticker": "KXITFMATCH-26DEC09MEDBOB-BOB",
+      "entry_price_cents": 34,
+      "fair_prob": 41.7,
+      "edge_cents": 7.7,
+      "status": "exited_trail",
+      "pnl": 8,
+      "result": "no",
+      "hold_pnl": -72,
+      "stop_hold_pnl": -72,
+      "cost_cents": 72
+    },
+    {
+      "id": "paper_arb_1796825365113_wia",
+      "ticker": "KXITFWMATCH-26DEC09FAJPOR-POR",
+      "entry_price_cents": 10,
+      "fair_prob": 18.3,
+      "edge_cents": 8.3,
+      "status": "exited_sl",
+      "pnl": -13,
+      "result": "no",
+      "hold_pnl": -22,
+      "stop_hold_pnl": -13,
+      "cost_cents": 22
+    },
+    {
+      "id": "paper_arb_1796825519659_8a5",
+      "ticker": "KXITFWMATCH-26DEC09CHAFET-FET",
+      "entry_price_cents": 12,
+      "fair_prob": 19.8,
+      "edge_cents": 7.8,
+      "status": "exited_sl",
+      "pnl": -21,
+      "result": "no",
+      "hold_pnl": -26,
+      "stop_hold_pnl": -21,
+      "cost_cents": 26
+    },
+    {
+      "id": "paper_arb_1796834187736_vn9",
+      "ticker": "KXITFWMATCH-26DEC09MARVAI-MAR",
+      "entry_price_cents": 43,
+      "fair_prob": 58.7,
+      "edge_cents": 15.7,
+      "status": "settled_loss",
+      "pnl": -45,
+      "result": "no",
+      "hold_pnl": -45,
+      "stop_hold_pnl": -45,
+      "cost_cents": 45
+    },
+    {
+      "id": "paper_arb_1796825519659_yb7",
+      "ticker": "KXITFWMATCH-26DEC09TEIELJ-ELJ",
+      "entry_price_cents": 19,
+      "fair_prob": 28,
+      "edge_cents": 9,
+      "status": "exited_tp",
+      "pnl": 41,
+      "result": "no",
+      "hold_pnl": -41,
+      "stop_hold_pnl": -41,
+      "cost_cents": 41
+    },
+    {
+      "id": "paper_arb_1796834057352_f9u",
+      "ticker": "KXITFWMATCH-26DEC09LARREI-LAR",
+      "entry_price_cents": 51,
+      "fair_prob": 69.3,
+      "edge_cents": 18.3,
+      "status": "exited_tp",
+      "pnl": 44,
+      "result": "yes",
+      "hold_pnl": 47,
+      "stop_hold_pnl": 47,
+      "cost_cents": 53
+    },
+    {
+      "id": "paper_arb_1796833533416_2gp",
+      "ticker": "KXITFWMATCH-26DEC09KORSLA-SLA",
+      "entry_price_cents": 37,
+      "fair_prob": 44.5,
+      "edge_cents": 7.5,
+      "status": "exited_sl",
+      "pnl": -24,
+      "result": "no",
+      "hold_pnl": -39,
+      "stop_hold_pnl": -24,
+      "cost_cents": 39
+    },
+    {
+      "id": "paper_arb_1796833533416_py0",
+      "ticker": "KXITFMATCH-26DEC09FABBAK-BAK",
+      "entry_price_cents": 33,
+      "fair_prob": 43.9,
+      "edge_cents": 10.9,
+      "status": "exited_trail",
+      "pnl": -3,
+      "result": "yes",
+      "hold_pnl": 65,
+      "stop_hold_pnl": 65,
+      "cost_cents": 35
+    },
+    {
+      "id": "paper_arb_1796831717211_ll4",
+      "ticker": "KXITFWMATCH-26DEC09RODKLY-ROD",
+      "entry_price_cents": 67,
+      "fair_prob": 79.6,
+      "edge_cents": 12.6,
+      "status": "exited_trail",
+      "pnl": -2,
+      "result": "yes",
+      "hold_pnl": 31,
+      "stop_hold_pnl": 31,
+      "cost_cents": 69
+    },
+    {
+      "id": "paper_arb_1796830169519_4nt",
+      "ticker": "KXITFWMATCH-26DEC09HEREGO-EGO",
+      "entry_price_cents": 55,
+      "fair_prob": 68.3,
+      "edge_cents": 13.3,
+      "status": "exited_trail",
+      "pnl": 16,
+      "result": "yes",
+      "hold_pnl": 43,
+      "stop_hold_pnl": 43,
+      "cost_cents": 57
+    },
+    {
+      "id": "paper_arb_1796828427083_esc",
+      "ticker": "KXATPCHALLENGERMATCH-26DEC09IVAMAK-MAK",
+      "entry_price_cents": 14,
+      "fair_prob": 21.9,
+      "edge_cents": 7.9,
+      "status": "exited_sl",
+      "pnl": -25,
+      "result": "no",
+      "hold_pnl": -30,
+      "stop_hold_pnl": -25,
+      "cost_cents": 30
+    },
+    {
+      "id": "paper_arb_1796827958481_45g",
+      "ticker": "KXITFWMATCH-26DEC09VOGOBR-VOG",
+      "entry_price_cents": 64,
+      "fair_prob": 74,
+      "edge_cents": 10,
+      "status": "exited_trail",
+      "pnl": -5,
+      "result": "yes",
+      "hold_pnl": 34,
+      "stop_hold_pnl": 34,
+      "cost_cents": 66
+    },
+    {
+      "id": "paper_arb_1796825057686_b5l",
+      "ticker": "KXITFMATCH-26DEC09GIATOR-TOR",
+      "entry_price_cents": 20,
+      "fair_prob": 28.2,
+      "edge_cents": 8.2,
+      "status": "exited_trail",
+      "pnl": -6,
+      "result": "no",
+      "hold_pnl": -43,
+      "stop_hold_pnl": -43,
+      "cost_cents": 43
+    },
+    {
+      "id": "paper_arb_1796825057686_fvz",
+      "ticker": "KXITFMATCH-26DEC09MONGUA-MON",
+      "entry_price_cents": 14,
+      "fair_prob": 22.2,
+      "edge_cents": 8.2,
+      "status": "exited_sl",
+      "pnl": -19,
+      "result": "no",
+      "hold_pnl": -30,
+      "stop_hold_pnl": -19,
+      "cost_cents": 30
+    },
+    {
+      "id": "paper_arb_1796821834299_6m1",
+      "ticker": "KXITFMATCH-26DEC09MARELA-MAR",
+      "entry_price_cents": 34,
+      "fair_prob": 43,
+      "edge_cents": 9,
+      "status": "exited_tp",
+      "pnl": 46,
+      "result": "no",
+      "hold_pnl": -72,
+      "stop_hold_pnl": -72,
+      "cost_cents": 72
+    },
+    {
+      "id": "paper_arb_1796797469253_qiw",
+      "ticker": "KXITFMATCH-26DEC09HOOBEC-HOO",
+      "entry_price_cents": 15,
+      "fair_prob": 22.6,
+      "edge_cents": 7.6,
+      "status": "exited_tp",
+      "pnl": 34,
+      "result": "no",
+      "hold_pnl": -32,
+      "stop_hold_pnl": -32,
+      "cost_cents": 32
+    },
+    {
+      "id": "paper_arb_1796817664445_w0u",
+      "ticker": "KXITFWMATCH-26DEC09MARBAL-MAR",
+      "entry_price_cents": 22,
+      "fair_prob": 29.6,
+      "edge_cents": 7.6,
+      "status": "exited_tp",
+      "pnl": 47,
+      "result": "no",
+      "hold_pnl": -47,
+      "stop_hold_pnl": -47,
+      "cost_cents": 47
+    },
+    {
+      "id": "paper_arb_1796797469252_c2f",
+      "ticker": "KXITFMATCH-26DEC09MORTHI-MOR",
+      "entry_price_cents": 15,
+      "fair_prob": 22.7,
+      "edge_cents": 7.7,
+      "status": "settled_loss",
+      "pnl": -32,
+      "result": "no",
+      "hold_pnl": -32,
+      "stop_hold_pnl": -32,
+      "cost_cents": 32
+    },
+    {
+      "id": "paper_arb_1796818963776_vjv",
+      "ticker": "KXITFWMATCH-26DEC09SHAPAS-SHA",
+      "entry_price_cents": 64,
+      "fair_prob": 72.3,
+      "edge_cents": 8.3,
+      "status": "exited_sl",
+      "pnl": -40,
+      "result": "no",
+      "hold_pnl": -66,
+      "stop_hold_pnl": -40,
+      "cost_cents": 66
+    },
+    {
+      "id": "paper_arb_1796815269078_anf",
+      "ticker": "KXATPCHALLENGERMATCH-26DEC09PANPER-PAN",
+      "entry_price_cents": 10,
+      "fair_prob": 17.8,
+      "edge_cents": 7.8,
+      "status": "exited_sl",
+      "pnl": -13,
+      "result": "no",
+      "hold_pnl": -22,
+      "stop_hold_pnl": -13,
+      "cost_cents": 22
+    },
+    {
+      "id": "paper_arb_1796799601543_bcf",
+      "ticker": "KXITFWMATCH-26DEC09EIGDAT-DAT",
+      "entry_price_cents": 24,
+      "fair_prob": 31.9,
+      "edge_cents": 7.9,
+      "status": "exited_sl",
+      "pnl": -48,
+      "result": "no",
+      "hold_pnl": -51,
+      "stop_hold_pnl": -48,
+      "cost_cents": 51
+    },
+    {
+      "id": "paper_arb_1796815073502_az8",
+      "ticker": "KXITFWMATCH-26DEC09ZELZAN-ZEL",
+      "entry_price_cents": 16,
+      "fair_prob": 23.5,
+      "edge_cents": 7.5,
+      "status": "exited_trail",
+      "pnl": -8,
+      "result": "no",
+      "hold_pnl": -34,
+      "stop_hold_pnl": -34,
+      "cost_cents": 34
+    },
+    {
+      "id": "paper_arb_1796768990903_em7",
+      "ticker": "KXATPCHALLENGERMATCH-26DEC09BERLAG-BER",
+      "entry_price_cents": 21,
+      "fair_prob": 28.8,
+      "edge_cents": 7.8,
+      "status": "exited_sl",
+      "pnl": -31,
+      "result": "no",
+      "hold_pnl": -45,
+      "stop_hold_pnl": -31,
+      "cost_cents": 45
+    },
+    {
+      "id": "paper_arb_1796797469252_4on",
+      "ticker": "KXITFMATCH-26DEC09KOMMAD-KOM",
+      "entry_price_cents": 15,
+      "fair_prob": 22.9,
+      "edge_cents": 7.9,
+      "status": "exited_tp",
+      "pnl": 10,
+      "result": "no",
+      "hold_pnl": -32,
+      "stop_hold_pnl": -32,
+      "cost_cents": 32
+    },
+    {
+      "id": "paper_arb_1796765575289_2dn",
+      "ticker": "KXITFMATCH-26DEC09JIAUJV-UJV",
+      "entry_price_cents": 13,
+      "fair_prob": 21,
+      "edge_cents": 8,
+      "status": "exited_tp",
+      "pnl": 12,
+      "result": "yes",
+      "hold_pnl": 172,
+      "stop_hold_pnl": 172,
+      "cost_cents": 28
+    },
+    {
+      "id": "paper_arb_1796764747772_c81",
+      "ticker": "KXITFWMATCH-26DEC09CLAALH-CLA",
+      "entry_price_cents": 17,
+      "fair_prob": 24.6,
+      "edge_cents": 7.6,
+      "status": "exited_tp",
+      "pnl": 10,
+      "result": "no",
+      "hold_pnl": -36,
+      "stop_hold_pnl": -36,
+      "cost_cents": 36
+    },
+    {
+      "id": "paper_arb_1796766240737_ayj",
+      "ticker": "KXITFWMATCH-26DEC09VOSBEN-VOS",
+      "entry_price_cents": 23,
+      "fair_prob": 30.5,
+      "edge_cents": 7.5,
+      "status": "exited_tp",
+      "pnl": 9,
+      "result": "no",
+      "hold_pnl": -49,
+      "stop_hold_pnl": -49,
+      "cost_cents": 49
+    },
+    {
+      "id": "paper_arb_1796766465035_ld1",
+      "ticker": "KXITFMATCH-26DEC09DOMGRA-GRA",
+      "entry_price_cents": 16,
+      "fair_prob": 24.2,
+      "edge_cents": 8.2,
+      "status": "exited_sl",
+      "pnl": -21,
+      "result": "no",
+      "hold_pnl": -34,
+      "stop_hold_pnl": -21,
+      "cost_cents": 34
+    },
+    {
+      "id": "paper_arb_1796799571026_qxk",
+      "ticker": "KXITFWMATCH-26DEC09CIRXIA-XIA",
+      "entry_price_cents": 28,
+      "fair_prob": 40.4,
+      "edge_cents": 12.4,
+      "status": "exited_sl",
+      "pnl": -35,
+      "result": "no",
+      "hold_pnl": -59,
+      "stop_hold_pnl": -35,
+      "cost_cents": 59
+    },
+    {
+      "id": "paper_arb_1796797469253_7s7",
+      "ticker": "KXITFWMATCH-26DEC09VODJAE-VOD",
+      "entry_price_cents": 22,
+      "fair_prob": 30.4,
+      "edge_cents": 8.4,
+      "status": "exited_tp",
+      "pnl": 9,
+      "result": "yes",
+      "hold_pnl": 153,
+      "stop_hold_pnl": 153,
+      "cost_cents": 47
+    },
+    {
+      "id": "paper_arb_1796797469251_661",
+      "ticker": "KXITFMATCH-26DEC09VISHAM-HAM",
+      "entry_price_cents": 56,
+      "fair_prob": 67.8,
+      "edge_cents": 11.8,
+      "status": "exited_tp",
+      "pnl": 14,
+      "result": "yes",
+      "hold_pnl": 84,
+      "stop_hold_pnl": 84,
+      "cost_cents": 116
+    },
+    {
+      "id": "paper_arb_1796797469251_1ye",
+      "ticker": "KXITFWMATCH-26DEC08LEEDES-LEE",
+      "entry_price_cents": 36,
+      "fair_prob": 44.1,
+      "edge_cents": 8.1,
+      "status": "exited_tp",
+      "pnl": 12,
+      "result": "yes",
+      "hold_pnl": 124,
+      "stop_hold_pnl": 124,
+      "cost_cents": 76
+    },
+    {
+      "id": "paper_arb_1796764696938_1q6",
+      "ticker": "KXATPCHALLENGERMATCH-26DEC08BOSSTO-BOS",
+      "entry_price_cents": 16,
+      "fair_prob": 23.8,
+      "edge_cents": 7.8,
+      "status": "exited_sl",
+      "pnl": -23,
+      "result": "no",
+      "hold_pnl": -34,
+      "stop_hold_pnl": -23,
+      "cost_cents": 34
+    }
+  ],
+  "limits": "The book does not store the bid path, so a resting sell at a new level cannot be replayed. Settlement is the only alternative exit the market can price. Small samples: each band above 30c has 4-16 bets."
+}
