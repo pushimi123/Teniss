@@ -1,0 +1,53 @@
+# Unattended scan for the deployed paper bot.
+#
+# paper-scan.yml carries the same job, but its `schedule` record has never
+# queued a run (GitHub keeps that record per workflow file, and it survives a
+# rename). This file is new, so GitHub registers a new schedule record for it.
+# Both files can run: the endpoint takes the book lock, so a double trigger
+# cannot double-trade.
+name: paper-tick
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the live scan and entry pass
+        run: |
+          set -euo pipefail
+          echo "event=${{ github.event_name }} at $(date -u +%FT%TZ)"
+          body=$(curl -sS --max-time 120 --retry 3 --retry-all-errors --retry-delay 5 \
+            -w '\n%{http_code}' \
+            -H 'x-court-tape-trigger: github-actions' \
+            https://court-tape-teafu1.freebuff.site/paper/scan)
+          code=${body##*$'\n'}
+          json=${body%$'\n'*}
+          echo "HTTP $code"
+          echo "$json" | head -c 400
+          echo
+          test "$code" = "200"
+          echo "$json" | node -e '
+            let d = "";
+            process.stdin.on("data", (c) => (d += c)).on("end", () => {
+              const s = JSON.parse(d);
+              console.log(
+                `events=${s.coverage.board_events} markets=${s.coverage.evaluated_markets} ` +
+                `gate_passing=${s.rule_passing_count} accepted=${s.accepted_count}`
+              );
+              const last = s.scan_history?.[0];
+              if (!last) throw new Error("no scan history row");
+              console.log(`source=${last.source} at=${last.at}`);
+            });
+          '

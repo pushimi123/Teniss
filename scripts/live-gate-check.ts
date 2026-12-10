@@ -96,8 +96,8 @@ const probes: Candidate[] = [
     body: {
       lane: 'arb',
       entry_price_cents: 46,
-      fair_prob: 54,
-      edge_cents: 8,
+      fair_prob: 56,
+      edge_cents: 10,
       tour_group: 'ITF',
       cash_cents: 500,
       deploy_room_cents: 400,
@@ -105,7 +105,30 @@ const probes: Candidate[] = [
       bot_enabled: true,
     },
     expect: 'admit',
-    why: '46c with an 8c gap keeps the band open under the adopted rule',
+    why: '46c with a 10c gap keeps the band open under the adopted rule',
+  },
+  {
+    label: 'fair_below_55_46c',
+    body: { lane: 'arb', entry_price_cents: 46, fair_prob: 52, edge_cents: 6, tour_group: 'ITF' },
+    expect: 'reject',
+    must_include: ['fair-52-below-55'],
+    why: 'a 52% model fair clears the old 50% floor and fails the shipped 55% floor',
+  },
+  {
+    label: 'fair_55_boundary_46c',
+    body: {
+      lane: 'arb',
+      entry_price_cents: 46,
+      fair_prob: 55,
+      edge_cents: 9,
+      tour_group: 'ITF',
+      cash_cents: 500,
+      deploy_room_cents: 400,
+      open_positions: 9,
+      bot_enabled: true,
+    },
+    expect: 'admit',
+    why: 'a 55% model fair is the floor itself and passes',
   },
   {
     label: 'near_miss_old_rules_55c_edge21',
@@ -182,7 +205,7 @@ const checks = {
   health_floor_40: Number(bands.entry_floor_cents) === 40,
   health_edge_cap_20: Number(bands.max_model_edge_cents) === 20,
   health_margin_0: Number(bands.min_entry_margin_cents) === 0,
-  health_fair_50: Number(bands.min_model_fair_prob) === 50,
+  health_fair_55: Number(bands.min_model_fair_prob) === 55,
   health_anytime_edge_10: Number(bands.anytime_max_ask_edge_cents) === 10,
   health_arb_min_edge_7_5: Number(bands.arb_min_edge_cents) === 7.5,
   selftest_passes: selftest.passed === true,
@@ -198,6 +221,15 @@ const checks = {
   selftest_has_band_cap_case: (selftest.cases ?? []).some(
     (c: any) => c.name === 'arb-gates-band-edge-cap' && c.passed
   ),
+  selftest_has_fair_floor_case: (selftest.cases ?? []).some(
+    (c: any) => c.name === 'arb-gates-fair-below-floor' && c.passed
+  ),
+  selftest_has_fair_boundary_case: (selftest.cases ?? []).some(
+    (c: any) => c.name === 'arb-gates-fair-floor-boundary' && c.passed
+  ),
+  fair_below_floor_rejected: results.find((r) => r.label === 'fair_below_55_46c')?.passed === true,
+  fair_floor_boundary_admitted:
+    results.find((r) => r.label === 'fair_55_boundary_46c')?.passed === true,
   near_miss_over_cap_rejected:
     results.find((r) => r.label === 'near_miss_old_rules_55c_edge21')?.passed === true,
   margin_below_zero_rejected:

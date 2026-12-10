@@ -2588,9 +2588,10 @@ const PAPER_ANYTIME_MIN_BID_CENTS = Number(arbExitRule.anytime_min_bid_cents ?? 
 // 15 settled (66.7%) against a 50.1% baseline, so the cap is 20c. Above 20c the
 // sample is 3 settled fills, not enough to trust.
 const PAPER_MAX_MODEL_EDGE_CENTS = Number(arbExitRule.max_edge_cents);
-// The model must rate the side a favourite at a 40c+ price. At 40c and up the
-// fills the model rated under 50% won 1 of 4 settled (-65c), while the fills it
-// rated 50% or more won 25 of 34 (73.5%, p = 0.024).
+// The model must rate the side a clear favourite. At 40c and up the fills the
+// model rated under 50% won 1 of 4 settled (-65c), and inside the adopted gate
+// the fills it rated 50-55% won 3 of 6 settled (-14c) while the fills it rated
+// 55% or more won 21 of 27 (77.8%). The floor is 55%.
 const PAPER_MIN_MODEL_FAIR_PROB = Number(arbExitRule.min_model_fair_prob);
 // The 8c margin between the model fair and the price paid did not win more
 // matches: with it the 40c+ set won 19 of 28 settled fills, without it 24 of
@@ -2618,7 +2619,7 @@ const PAPER_RULES = {
   // The page prints this as the entry band. It follows the shared floor and the
   // top of the arb band, so the label cannot claim a price the gate rejects.
   price_range_cents: [PAPER_MIN_ENTRY_PRICE_CENTS, 85] as [number, number],
-  // The model must also rate the side a favourite at a 50c+ price.
+  // The model must also rate the side a clear favourite on every lane.
   min_model_fair_prob: PAPER_MIN_MODEL_FAIR_PROB,
   // Replay-tuned entry config. scripts/replay-lanes.py replays every settled
   // position through both lanes (out/lane-replay.json). The value lane lost
@@ -8160,7 +8161,12 @@ async function startServer() {
       );
       const scanRecord = {
         at: new Date().toISOString(),
-        source: trigger === 'github-actions' ? 'github-actions' : 'request',
+        source:
+          trigger === 'github-actions'
+            ? 'github-actions'
+            : trigger === 'cloudflare-cron'
+              ? 'cloudflare-cron'
+              : 'request',
         events: events.length,
         markets: evaluatedMarkets,
         gate_passing: rulePassing.length,
@@ -8415,7 +8421,21 @@ async function startServer() {
         // The same 46c price with a gap inside the cap is a valid entry: the
         // band is not closed.
         name: 'arb-gates-band-inside-cap',
-        ...arbGates({ entryPriceCents: 46, fairProb: 54, edgeCents: 8, tourGroup: 'ITF' }),
+        ...arbGates({ entryPriceCents: 46, fairProb: 56, edgeCents: 10, tourGroup: 'ITF' }),
+        expect: 'accept',
+      },
+      {
+        // 52% clears the old 50% floor and fails the shipped 55% floor.
+        name: 'arb-gates-fair-below-floor',
+        ...arbGates({ entryPriceCents: 46, fairProb: 52, edgeCents: 6, tourGroup: 'ITF' }),
+        expect: 'reject',
+        must_include: [`fair-52-below-${PAPER_MIN_MODEL_FAIR_PROB}`],
+        must_fail_at: ['filter'],
+      },
+      {
+        // 55% is the floor itself: it passes.
+        name: 'arb-gates-fair-floor-boundary',
+        ...arbGates({ entryPriceCents: 46, fairProb: 55, edgeCents: 9, tourGroup: 'ITF' }),
         expect: 'accept',
       },
       {
@@ -8525,6 +8545,24 @@ async function startServer() {
         }),
         expect: 'reject',
         must_include: [`fair-49-below-${PAPER_MIN_MODEL_FAIR_PROB}`],
+      },
+      {
+        // 54% passes the old 50% floor and fails the shipped 55% floor on the
+        // value lane as well.
+        name: 'value-fair-54-below-floor',
+        reasons: paperEntryFilterIssues({
+          entryPriceCents: 60,
+          fairProb: 54,
+          edgeCents: 6,
+          isBigEdge: true,
+          isMarginal: true,
+          isSurgeOverride: false,
+          isAnytimeProfit: false,
+          tourGroup: 'ITF',
+          topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+        }),
+        expect: 'reject',
+        must_include: [`fair-54-below-${PAPER_MIN_MODEL_FAIR_PROB}`],
       },
       {
         name: 'arb-exit-style-per-band',

@@ -232,11 +232,41 @@ function scheduleSave(env: any): void {
     .catch(() => {});
 }
 
-// This Worker has no scheduled handler. The site platform has no cron field and
-// no durable alarm, so a scheduled handler here would never run. The external
-// five-minute GitHub workflow calls /paper/scan instead; that request does the
-// same scan through the same gate and the same book lock.
+// One unattended scan. The scheduled trigger and the fetch path call the same
+// app route (/paper/scan), so the cron cannot run a scan the live page would
+// reject. The header names the source in scan_history, which is how a cron run
+// is told apart from a page load.
+async function runScheduledScan(env: any): Promise<void> {
+  if (!bootPromise) {
+    bootPromise = boot(env).catch((err) => {
+      bootPromise = null;
+      throw err;
+    });
+  }
+  const app = await bootPromise;
+  await refreshPaperBook(env);
+  const result = await app.handle({
+    method: 'GET',
+    pathname: '/api/kalshi/tennis/paper/scan',
+    searchParams: new URLSearchParams(),
+    headers: new Headers({ 'x-court-tape-trigger': 'cloudflare-cron' }),
+    body: undefined,
+  });
+  if (result) {
+    scheduleSave(env);
+    await saveChain;
+  }
+}
+
+// The platform manifest carries a Cloudflare cron trigger for this Worker. The
+// scheduled handler runs the same scan the live page runs, so the book trades
+// with no page traffic. The five-minute GitHub workflow stays as a second entry.
 export default {
+  async scheduled(_event: unknown, env: any, ctx: any): Promise<void> {
+    const work = runScheduledScan(env).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work);
+    else await work;
+  },
   async fetch(request: Request, env: any, ctx: any): Promise<Response> {
     const url = new URL(request.url);
     try {
@@ -247,6 +277,28 @@ export default {
         });
       }
       const app = await bootPromise;
+
+      // Diagnostic: can this Worker reach its own public hostname? A yes here
+      // means an in-worker trigger is possible; a 522 means it is not.
+      if (url.pathname === '/paper/self-ping') {
+        const started = Date.now();
+        try {
+          const r = await fetch(new URL('/api/health', url).toString());
+          return new Response(
+            JSON.stringify({ reached: true, status: r.status, ms: Date.now() - started }),
+            { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }
+          );
+        } catch (err) {
+          return new Response(
+            JSON.stringify({
+              reached: false,
+              error: err instanceof Error ? err.message : String(err),
+              ms: Date.now() - started,
+            }),
+            { status: 502, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }
+          );
+        }
+      }
 
       // Public aliases for the two read-only paper endpoints. The worker only
       // hands /api/* to the app, so map them to their canonical routes here.

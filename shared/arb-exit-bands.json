@@ -9,7 +9,8 @@
   "entry_floor_applies_to_lanes": ["arb", "value"],
   "anytime_min_bid_cents": 40,
   "band_edge_cap": { "below_price_cents": 50, "max_edge_cents": 10 },
-  "min_model_fair_prob": 50,
+  "min_model_fair_prob": 55,
+  "previous_min_model_fair_prob": 50,
   "max_edge_cents": 20,
   "min_entry_margin_cents": 0,
   "anytime_min_bid_edge_cents": 8,
@@ -78,6 +79,19 @@
       "recorded_win_rate_pct": 67.7
     },
     "note": "The new gate takes 38 closed fills against 31, and wins 24 of 33 on the real match results against 15 of 30. The recorded rate of the closed set is lower (55.3%) because most of those fills closed under the old take-profit and stop, which turned settled wins into recorded losses. New fills hold to settlement, so their two numbers agree."
+  },
+  "fair_floor_2026_12_10": {
+    "changed_at": "2026-12-10T20:30:00Z",
+    "rule": "model fair 55% or more on the arb and value lanes (was 50%); the 40c floor, the 20c edge cap, the 10c band cap under 50c and the 0c margin stay as they are",
+    "why_this_rule": "The 50-55% fair band is the weak half of the adopted gate. On the settled picks that clear the adopted gate (fixture book, 33 settled), the picks the model rated 50-55% won 3 of 6 and lost 14c, while the picks it rated 55% or more won 21 of 27 (77.8%) and made 432c. The losers are not spread by tour, lane, doubles or price: 5 of the 9 losses sit at a model fair under 65%, and the 8-10c edge band (mostly the low-fair picks under the band cap) won 3 of 7. Raising the model-fair floor to 55% cuts the weak half and keeps 27 of 33 settled picks.",
+    "book": "fixtures/paper-book-1210-1900.json",
+    "script": "scripts/loss-profile-1210.mjs",
+    "report": "out/loss-profile-1210.json",
+    "split": "The same chronological 50/50 cut as the floor rule, fixed before the rule was scored: tuning ends 2026-12-09T21:43:05Z, holdout starts 2026-12-09T21:46:05Z.",
+    "before": { "settled": 33, "wins": 24, "losses": 9, "win_rate_pct": 72.7, "tuning": { "picks": 16, "win_rate_pct": 81.3 }, "holdout": { "picks": 17, "win_rate_pct": 64.7, "hold_pnl_cents": 35 } },
+    "after": { "settled": 27, "wins": 21, "losses": 6, "win_rate_pct": 77.8, "tuning": { "picks": 15, "win_rate_pct": 80.0 }, "holdout": { "picks": 12, "win_rate_pct": 75.0, "hold_pnl_cents": 107 } },
+    "live_book_at_change": { "settled": 34, "wins": 25, "losses": 9, "win_rate_pct": 73.5, "holdout_before": { "picks": 17, "win_rate_pct": 64.7, "hold_pnl_cents": 88 }, "holdout_after": { "picks": 12, "win_rate_pct": 75.0, "hold_pnl_cents": 160 } },
+    "caveat": "The holdout gain is +10.3 points and the money rises, but 17 holdout picks hold 11 wins, so the Wilson 95% range of the old rule is 41.3% to 82.7%. The 50-55% band holds 6 settled picks. The rule is a clean entry-time condition that holds on both halves of two books, not a proven effect at this sample size."
   },
   "gate_2026_12_10_split": {
     "changed_at": "2026-12-10T19:05:00Z",

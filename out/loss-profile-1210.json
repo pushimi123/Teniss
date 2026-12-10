@@ -1,0 +1,499 @@
+{
+  "generated_at": "2026-12-10T20:12:26.593Z",
+  "book": "/workspace/chats/91a2a0c4d95e9f411c772665/fixtures/paper-book-1210-1900.json",
+  "closed": 262,
+  "settled": 252,
+  "adopted_gate_settled": 33,
+  "cut_at": "2026-12-09T21:43:05.722Z",
+  "baseline": {
+    "tuning": {
+      "picks": 16,
+      "wins": 13,
+      "losses": 3,
+      "win_rate_pct": 81.3,
+      "price_baseline_pct": 58.8,
+      "hold_pnl_cents": 383,
+      "roi_pct": 41,
+      "wilson_95": [
+        57,
+        93.4
+      ]
+    },
+    "holdout": {
+      "picks": 17,
+      "wins": 11,
+      "losses": 6,
+      "win_rate_pct": 64.7,
+      "price_baseline_pct": 55.3,
+      "hold_pnl_cents": 35,
+      "roi_pct": 4,
+      "wilson_95": [
+        41.3,
+        82.7
+      ]
+    }
+  },
+  "overall": {
+    "picks": 33,
+    "wins": 24,
+    "losses": 9,
+    "win_rate_pct": 72.7,
+    "price_baseline_pct": 57,
+    "hold_pnl_cents": 418,
+    "roi_pct": 22,
+    "wilson_95": [
+      55.8,
+      84.9
+    ]
+  },
+  "rules": [
+    {
+      "name": "adopted",
+      "note": "floor 40c, under 50c edge <= 10c",
+      "tuning": {
+        "picks": 16,
+        "wins": 13,
+        "losses": 3,
+        "win_rate_pct": 81.3,
+        "price_baseline_pct": 58.8,
+        "hold_pnl_cents": 383,
+        "roi_pct": 41,
+        "wilson_95": [
+          57,
+          93.4
+        ]
+      },
+      "holdout": {
+        "picks": 17,
+        "wins": 11,
+        "losses": 6,
+        "win_rate_pct": 64.7,
+        "price_baseline_pct": 55.3,
+        "hold_pnl_cents": 35,
+        "roi_pct": 4,
+        "wilson_95": [
+          41.3,
+          82.7
+        ]
+      },
+      "passes": {
+        "tuning_within_2": true,
+        "holdout_rate_up": false,
+        "holdout_money_up": true,
+        "keeps_70pct_of_holdout": true
+      },
+      "qualifies": false
+    },
+    {
+      "name": "floor_50",
+      "note": "drop every 40-49c pick",
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 10,
+        "wins": 7,
+        "losses": 3,
+        "win_rate_pct": 70,
+        "price_baseline_pct": 62,
+        "hold_pnl_cents": 8,
+        "roi_pct": 1,
+        "wilson_95": [
+          39.7,
+          89.2
+        ]
+      },
+      "passes": {
+        "tuning_within_2": true,
+        "holdout_rate_up": true,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "floor_55",
+      "note": "drop every 40-54c pick",
+      "tuning": {
+        "picks": 13,
+        "wins": 10,
+        "losses": 3,
+        "win_rate_pct": 76.9,
+        "price_baseline_pct": 61.5,
+        "hold_pnl_cents": 228,
+        "roi_pct": 29,
+        "wilson_95": [
+          49.7,
+          91.8
+        ]
+      },
+      "holdout": {
+        "picks": 8,
+        "wins": 6,
+        "losses": 2,
+        "win_rate_pct": 75,
+        "price_baseline_pct": 64.5,
+        "hold_pnl_cents": 14,
+        "roi_pct": 3,
+        "wilson_95": [
+          40.9,
+          92.9
+        ]
+      },
+      "passes": {
+        "tuning_within_2": false,
+        "holdout_rate_up": true,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "edge_cap_10_all",
+      "note": "edge <= 10c at every price",
+      "tuning": {
+        "picks": 10,
+        "wins": 7,
+        "losses": 3,
+        "win_rate_pct": 70,
+        "price_baseline_pct": 59.5,
+        "hold_pnl_cents": 97,
+        "roi_pct": 16,
+        "wilson_95": [
+          39.7,
+          89.2
+        ]
+      },
+      "holdout": {
+        "picks": 16,
+        "wins": 10,
+        "losses": 6,
+        "win_rate_pct": 62.5,
+        "price_baseline_pct": 55.4,
+        "hold_pnl_cents": -10,
+        "roi_pct": -1,
+        "wilson_95": [
+          38.6,
+          81.5
+        ]
+      },
+      "passes": {
+        "tuning_within_2": false,
+        "holdout_rate_up": false,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": true
+      },
+      "qualifies": false
+    },
+    {
+      "name": "edge_cap_8_below_60",
+      "note": "under 60c edge <= 8c",
+      "tuning": {
+        "picks": 11,
+        "wins": 8,
+        "losses": 3,
+        "win_rate_pct": 72.7,
+        "price_baseline_pct": 62,
+        "hold_pnl_cents": 108,
+        "roi_pct": 16,
+        "wilson_95": [
+          43.4,
+          90.3
+        ]
+      },
+      "holdout": {
+        "picks": 11,
+        "wins": 7,
+        "losses": 4,
+        "win_rate_pct": 63.6,
+        "price_baseline_pct": 57.7,
+        "hold_pnl_cents": -3,
+        "roi_pct": 0,
+        "wilson_95": [
+          35.4,
+          84.8
+        ]
+      },
+      "passes": {
+        "tuning_within_2": false,
+        "holdout_rate_up": false,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "margin_cap_12",
+      "note": "model fair within 12c of the price",
+      "tuning": {
+        "picks": 12,
+        "wins": 9,
+        "losses": 3,
+        "win_rate_pct": 75,
+        "price_baseline_pct": 59.3,
+        "hold_pnl_cents": 219,
+        "roi_pct": 31,
+        "wilson_95": [
+          46.8,
+          91.1
+        ]
+      },
+      "holdout": {
+        "picks": 16,
+        "wins": 10,
+        "losses": 6,
+        "win_rate_pct": 62.5,
+        "price_baseline_pct": 55.4,
+        "hold_pnl_cents": -10,
+        "roi_pct": -1,
+        "wilson_95": [
+          38.6,
+          81.5
+        ]
+      },
+      "passes": {
+        "tuning_within_2": false,
+        "holdout_rate_up": false,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": true
+      },
+      "qualifies": false
+    },
+    {
+      "name": "fair_55",
+      "note": "model fair 55% or more",
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 12,
+        "wins": 9,
+        "losses": 3,
+        "win_rate_pct": 75,
+        "price_baseline_pct": 59.8,
+        "hold_pnl_cents": 107,
+        "roi_pct": 15,
+        "wilson_95": [
+          46.8,
+          91.1
+        ]
+      },
+      "passes": {
+        "tuning_within_2": true,
+        "holdout_rate_up": true,
+        "holdout_money_up": true,
+        "keeps_70pct_of_holdout": true
+      },
+      "qualifies": true
+    },
+    {
+      "name": "fair_58",
+      "note": "model fair 58% or more",
+      "tuning": {
+        "picks": 14,
+        "wins": 11,
+        "losses": 3,
+        "win_rate_pct": 78.6,
+        "price_baseline_pct": 60.8,
+        "hold_pnl_cents": 275,
+        "roi_pct": 32,
+        "wilson_95": [
+          52.4,
+          92.4
+        ]
+      },
+      "holdout": {
+        "picks": 10,
+        "wins": 7,
+        "losses": 3,
+        "win_rate_pct": 70,
+        "price_baseline_pct": 62,
+        "hold_pnl_cents": 8,
+        "roi_pct": 1,
+        "wilson_95": [
+          39.7,
+          89.2
+        ]
+      },
+      "passes": {
+        "tuning_within_2": false,
+        "holdout_rate_up": true,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "fair_60",
+      "note": "model fair 60% or more",
+      "tuning": {
+        "picks": 14,
+        "wins": 11,
+        "losses": 3,
+        "win_rate_pct": 78.6,
+        "price_baseline_pct": 60.8,
+        "hold_pnl_cents": 275,
+        "roi_pct": 32,
+        "wilson_95": [
+          52.4,
+          92.4
+        ]
+      },
+      "holdout": {
+        "picks": 9,
+        "wins": 7,
+        "losses": 2,
+        "win_rate_pct": 77.8,
+        "price_baseline_pct": 63.2,
+        "hold_pnl_cents": 59,
+        "roi_pct": 10,
+        "wilson_95": [
+          45.3,
+          93.7
+        ]
+      },
+      "passes": {
+        "tuning_within_2": false,
+        "holdout_rate_up": true,
+        "holdout_money_up": true,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "fair_55_floor_50",
+      "note": "model fair 55% and price 50c or more",
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 10,
+        "wins": 7,
+        "losses": 3,
+        "win_rate_pct": 70,
+        "price_baseline_pct": 62,
+        "hold_pnl_cents": 8,
+        "roi_pct": 1,
+        "wilson_95": [
+          39.7,
+          89.2
+        ]
+      },
+      "passes": {
+        "tuning_within_2": true,
+        "holdout_rate_up": true,
+        "holdout_money_up": false,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "fair_55_band_8",
+      "note": "model fair 55%; under 50c edge <= 8c",
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 11,
+        "wins": 8,
+        "losses": 3,
+        "win_rate_pct": 72.7,
+        "price_baseline_pct": 60.7,
+        "hold_pnl_cents": 58,
+        "roi_pct": 9,
+        "wilson_95": [
+          43.4,
+          90.3
+        ]
+      },
+      "passes": {
+        "tuning_within_2": true,
+        "holdout_rate_up": true,
+        "holdout_money_up": true,
+        "keeps_70pct_of_holdout": false
+      },
+      "qualifies": false
+    },
+    {
+      "name": "no_fair_58_62",
+      "note": "skip the 58-62% fair band",
+      "tuning": {
+        "picks": 16,
+        "wins": 13,
+        "losses": 3,
+        "win_rate_pct": 81.3,
+        "price_baseline_pct": 58.8,
+        "hold_pnl_cents": 383,
+        "roi_pct": 41,
+        "wilson_95": [
+          57,
+          93.4
+        ]
+      },
+      "holdout": {
+        "picks": 16,
+        "wins": 11,
+        "losses": 5,
+        "win_rate_pct": 68.8,
+        "price_baseline_pct": 55.6,
+        "hold_pnl_cents": 86,
+        "roi_pct": 10,
+        "wilson_95": [
+          44.4,
+          85.8
+        ]
+      },
+      "passes": {
+        "tuning_within_2": true,
+        "holdout_rate_up": true,
+        "holdout_money_up": true,
+        "keeps_70pct_of_holdout": true
+      },
+      "qualifies": true
+    }
+  ],
+  "qualifying": [
+    "fair_55",
+    "no_fair_58_62"
+  ]
+}
