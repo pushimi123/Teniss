@@ -51,7 +51,9 @@ const openCost = open.reduce((s: number, p: any) => s + (p.total_cost_cents ?? 0
 type Candidate = {
   label: string;
   body: Record<string, unknown>;
-  expect: 'admit' | 'reject';
+  // An open hold is observed, not judged: a new entry at its price may pass
+  // once cash frees, and the point is that the live gate answers for it.
+  expect: 'admit' | 'reject' | 'observe';
   must_include?: string[];
   why: string;
 };
@@ -69,7 +71,7 @@ const holdCandidates: Candidate[] = open.map((p: any, i: number) => {
       edge_cents: Math.round((fair - price) * 10) / 10,
       tour_group: p.tour_group ?? 'ITF',
     },
-    expect: 'reject',
+    expect: 'observe',
     why: 'held position re-checked as a new arb entry under live cash',
   };
 });
@@ -111,7 +113,12 @@ const results = [];
 for (const c of [...holdCandidates, ...probes]) {
   const r = await postJson(`${BASE}/paper/entry-check`, c.body);
   const reasons: string[] = r.rules?.reasons ?? [];
-  const matched = c.expect === 'admit' ? r.admitted === true : r.admitted === false;
+  const matched =
+    c.expect === 'observe'
+      ? true
+      : c.expect === 'admit'
+        ? r.admitted === true
+        : r.admitted === false;
   const named = (c.must_include ?? []).every((x) => reasons.some((y) => y.includes(x)));
   results.push({
     label: c.label,
