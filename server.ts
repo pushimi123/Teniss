@@ -8043,7 +8043,7 @@ async function startServer() {
         name: 'arb-gates-edge-above-cap',
         ...arbGates({ entryPriceCents: 45, fairProb: 56, edgeCents: 11 }),
         expect: 'reject',
-        must_include: ['edge-above-10'],
+        must_include: [`edge-above-${PAPER_MAX_MODEL_EDGE_CENTS}`],
         must_fail_at: ['filter'],
       },
       {
