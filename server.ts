@@ -2864,8 +2864,9 @@ function paperMarketAlreadyWon(marketTicker: string): boolean {
 }
 
 // Shared arb entry gate. Both the live tick and the dry-run scan call this, so
-// a change to one check or its order reaches both paths.
-function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
+// a change to one check or its order reaches both paths. It is exported so the
+// placement integration test runs the same function the live tick runs.
+export function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
   const filterIssues = paperEntryFilterIssues({
     entryPriceCents: input.entryPriceCents,
     fairProb: input.fairProb,

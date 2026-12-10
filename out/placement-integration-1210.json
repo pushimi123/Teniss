@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-10T19:17:19.020Z",
+  "gate_on_fresh_event": {
+    "passed": true,
+    "failed_gate": null,
+    "reason": null
+  },
+  "gate_on_held_event": {
+    "passed": false,
+    "failed_gate": "event_fresh",
+    "reason": "arb-event-already-traded"
+  },
+  "tick_on_fresh_event": {
+    "positions_before": 0,
+    "positions_after": 1,
+    "position": {
+      "ticker": "KXITFWMATCH-26DEC11THXV8LI",
+      "entry_price_cents": 46,
+      "contracts": 2,
+      "total_cost_cents": 96,
+      "lane": "arb",
+      "opened_at": "2026-12-10T19:17:17.940Z"
+    }
+  },
+  "tick_on_same_event_again": {
+    "positions_after_second_tick": 1,
+    "total_open_before": 12,
+    "total_open_after": 12
+  },
+  "checks": {
+    "gate_passes_on_fresh_event": true,
+    "gate_blocks_held_event_at_event_fresh": true,
+    "tick_places_one_position_on_fresh_event": true,
+    "placed_at_the_candidate_price": true,
+    "second_tick_adds_nothing": true
+  },
+  "passed": true
+}

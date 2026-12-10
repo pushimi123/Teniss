@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T18:56:06.868Z",
+  "generated_at": "2026-12-10T19:17:37.318Z",
   "book": "fixtures/paper-book-1210-1900.json",
   "method": "The settled picks that clear the 40c baseline gate are sorted by opened_at and cut in half before any rule is scored. Every rule reads entry price, model fair, model edge and tour only. The holdout is read after the choice, never before.",
   "sample": {

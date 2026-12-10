@@ -56,10 +56,36 @@ the 8c band cut, the two margin cuts, and the 45c floor.
   holdout money turns positive, and two thirds of the picks survive. It cannot
   support a claim that the true rate is above 65%.
 
-## The live scan
+## Why the live scans placed nothing
 
-At 19:02Z and 19:06Z the scan found 3 gate-passing markets each time and placed
-nothing. The one arb candidate that cleared every numeric gate (Brunkow, 53c ask,
-65.9 fair) failed on `arb-event-already-traded`: the book already holds that
-event, and the engine allows one entry per event. A 40-49c candidate was rejected
-by the new band cap (`edge-above-band-cap-10`), which is the rule working.
+The dry-run scan lists candidates. The same request also refreshes the board,
+and that refresh runs `runPaperTradingTick`, which is where a bet is placed. So
+the scan can place, and `placed` in its record is the open-position delta around
+the request.
+
+On the 19:12Z scan the arb funnel was: 10 eligible, 9 with an ask, 9 with a
+spread, 2 past the filter, 2 past the bot check, 2 with a free slot, **0 past
+`event_fresh`**. Both candidates that cleared every numeric gate were in events
+the book already holds. One 40-49c candidate was rejected by the band cap.
+
+Cash was not the bind: 285c free, 182c deploy room, 12 of 20 slots used, and the
+candidates asked 46c to 57c. The gate that stops them is the duplicate rule.
+
+## The placement path, proven end to end
+
+`scripts/placement-integration.test.ts` imports the real `paperArbGateResults`
+and `runPaperTradingTick`. No decision logic is mocked. It builds a qualifying
+candidate on a fresh event (46c ask, model fair 54%, edge 8c, ITF) and runs it:
+
+- the gate passes every check on the fresh event;
+- the tick places one arb position at 46c, 2 contracts, 96c total;
+- the same candidate with `eventAlreadyTraded: true` fails at the `event_fresh`
+  gate with `arb-event-already-traded`;
+- a second tick on the same event adds nothing (12 open before and after).
+
+Report: `out/placement-integration-1210.json`. The test restores the book file
+when it ends, so it does not change the paper record.
+
+Live, the tick was driven 15 times between 19:13Z and 19:27Z and placed nothing:
+the board held no fresh event that clears the gate. The book did place seven
+positions earlier today (17:43Z to 18:43Z) through this same path.
