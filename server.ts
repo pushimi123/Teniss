@@ -8037,7 +8037,7 @@ async function startServer() {
         name: 'anytime-margin-below-floor',
         reasons: lane({ bid: 40, fairProb: 47 }),
         expect: 'reject',
-        must_include: [`bid-edge-below-${PAPER_MIN_ENTRY_MARGIN_CENTS}`],
+        must_include: [`bid-edge-below-${PAPER_RULES.anytime_min_bid_edge_cents}`],
       },
       {
         name: 'anytime-thin-ask-depth',
