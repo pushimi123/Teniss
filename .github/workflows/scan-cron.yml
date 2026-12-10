@@ -1,0 +1,44 @@
+# Scan the deployed paper bot every five minutes, with no browser open.
+#
+# The site platform has no cron field, no durable alarm, and blocks a Worker
+# fetch to its own hostname (HTTP 522), so the deployed Worker cannot schedule
+# itself. This workflow is the external trigger. GitHub only runs a scheduled
+# workflow that exists on the default branch, so this file must be on main.
+name: paper-scan
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: paper-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run the board scan and entry pass
+        run: |
+          set -euo pipefail
+          body=$(curl -sS --max-time 120 -w '\n%{http_code}' \
+            https://court-tape-teafu1.freebuff.site/paper/scan)
+          code=${body##*$'\n'}
+          json=${body%$'\n'*}
+          echo "HTTP $code"
+          echo "$json" | head -c 400
+          echo
+          test "$code" = "200"
+          echo "$json" | node -e '
+            let d = "";
+            process.stdin.on("data", (c) => (d += c)).on("end", () => {
+              const s = JSON.parse(d);
+              console.log(
+                `events=${s.coverage.board_events} markets=${s.coverage.evaluated_markets} ` +
+                `gate_passing=${s.rule_passing_count} accepted=${s.accepted_count}`
+              );
+              if (!s.scan_history?.length) throw new Error("no scan history row");
+            });
+          '
