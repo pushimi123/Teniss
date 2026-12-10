@@ -2549,6 +2549,16 @@ interface PersistedPaperPortfolio {
   equity_curve: PaperEquityPoint[];
   last_tick_at: string | null;
   last_action_summary: string | null;
+  // Worker-side proof that scans ran: one row per scan request, newest first.
+  scan_history?: Array<{
+    at: string;
+    source: string;
+    events: number;
+    markets: number;
+    gate_passing: number;
+    proposed: number;
+    placed: number;
+  }>;
   updated_at: string;
 }
 
@@ -3626,6 +3636,9 @@ function buildPaperPortfolioResponse() {
 
   return {
     bot_enabled: paperPortfolio.bot_enabled,
+    // Worker-side scan record, newest first. The paper read refreshes from D1,
+    // so this shows runs from every isolate that saved a scan.
+    scan_history: (paperPortfolio.scan_history ?? []).slice(0, 12),
     execution_mode: 'resting_limit_maker' as const,
     starting_bankroll_cents: paperPortfolio.starting_bankroll_cents,
     cash_cents: paperPortfolio.cash_cents,
@@ -7451,6 +7464,13 @@ async function startServer() {
       ok: true,
       timestamp: new Date().toISOString(),
       build: { commit: BUILD_COMMIT, built_at: BUILD_TIME, code_hash: BUILD_CODE_HASH },
+      last_scan_at: paperPortfolio.scan_history?.[0]?.at ?? null,
+      scan_count: paperPortfolio.scan_history?.length ?? 0,
+      scan_history: (paperPortfolio.scan_history ?? []).slice(0, 12),
+      scheduler: {
+        mode: 'request-driven',
+        note: 'The site platform has no cron field, no durable alarm, and blocks a Worker fetch to its own hostname (HTTP 522). Each scan therefore runs on a request; an external scheduler must call /paper/scan.',
+      },
       paper_gate: {
         entry_floor_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
         max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
@@ -7719,8 +7739,9 @@ async function startServer() {
 
   // Dry-run scan: applies the real entry rules to current market data and
   // returns accepted and rejected candidates with explicit reasons.
-  app.get('/api/kalshi/tennis/paper/scan', async (_req, res) => {
+  app.get('/api/kalshi/tennis/paper/scan', async (req, res) => {
     try {
+      const openBeforeScan = paperPortfolio.open_positions.length;
       let events = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open');
       if (!events) {
         await getBoardPayload('open', true);
@@ -8046,9 +8067,29 @@ async function startServer() {
         }
       }
 
+      // Newest scan first, capped, so the deployed worker carries its own
+      // record of when it ran and how many markets it evaluated.
+      const scanRecord = {
+        at: new Date().toISOString(),
+        source: 'request',
+        events: events.length,
+        markets: evaluatedMarkets,
+        gate_passing: rulePassing.length,
+        proposed: accepted.length,
+        placed: Math.max(0, paperPortfolio.open_positions.length - openBeforeScan),
+      };
+      paperPortfolio.scan_history = [
+        scanRecord,
+        ...(paperPortfolio.scan_history ?? []).filter((r) => r.at !== scanRecord.at),
+      ].slice(0, 40);
+      // Force the write: an unforced save can skip this scan when the previous
+      // one is under 20 seconds old, and the record must survive the isolate.
+      savePaperPortfolio(true);
+
       return res.json({
         generated_at: new Date().toISOString(),
         rules: PAPER_RULES,
+        scan_history: paperPortfolio.scan_history,
         coverage: {
           board_events: events.length,
           evaluated_events: evaluatedEvents,
