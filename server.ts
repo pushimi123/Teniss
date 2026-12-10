@@ -2562,14 +2562,18 @@ interface PersistedPaperPortfolio {
   updated_at: string;
 }
 
-// One entry floor for every lane. The settlement scan (10 Dec) scored every
-// closed fill on the real match result, not on its exit. The 30-39c band won 15
-// of 40 settled fills (37.5%) against a 33.6% price baseline, and its later
-// half won 4 of 14. The 40c floor, with the model-favourite rule and the 20c
-// edge cap, won 24 of 33 settled fills (72.7%) against a 53.4% baseline. It
-// takes 38 closed fills against 31 for the old gate. Every lane reads the
-// number here.
+// One entry floor for the model-driven lanes. The settlement scan (10 Dec)
+// scored every closed fill on the real match result, not on its exit. The 40c
+// floor won 32 of 46 settled fills (69.6%) against a 54.2% price baseline, but
+// its 40-49c half won 9 of 17 (52.9%) against 44.8%: that half is a coin flip.
+// The 50c-and-up set won 23 of 29 (79.3%) against a 59.8% baseline and made
+// +567c (+33% on cost), and it lifts both halves of the time split (tuning
+// 78.8% to 86.4%, holdout 46.2% to 57.1%). The arb and value lanes read the
+// number here; the surge lane keeps its own band floor below.
 const PAPER_MIN_ENTRY_PRICE_CENTS = Number(arbExitRule.entry_floor_cents);
+// The surge lane is measured on its trigger, not on the model price band, and
+// its 40-49c sample is 3 settled fills. It keeps the 40c band floor.
+const PAPER_ANYTIME_MIN_BID_CENTS = Number(arbExitRule.anytime_min_bid_cents ?? 40);
 // A model edge over this is model error, not value. The cap was 10c on the old
 // 30c floor, where a wide gap mostly marked a stale quote. At 40c and up, with
 // the model also rating the side a favourite, the 10-20c edge fills won 10 of
@@ -2603,17 +2607,19 @@ const PAPER_RULES = {
   max_spread_cents: 4,
   // Longshot range (20-29¢) and very high prices lost money. Trade only the
   // middle range where history shows a positive win rate and profit.
-  price_range_cents: [30, 60] as [number, number],
-  // The model must also rate the side a favourite at a 40c+ price.
+  // The page prints this as the entry band. It follows the shared floor and the
+  // top of the arb band, so the label cannot claim a price the gate rejects.
+  price_range_cents: [PAPER_MIN_ENTRY_PRICE_CENTS, 85] as [number, number],
+  // The model must also rate the side a favourite at a 50c+ price.
   min_model_fair_prob: PAPER_MIN_MODEL_FAIR_PROB,
   // Replay-tuned entry config. scripts/replay-lanes.py replays every settled
   // position through both lanes (out/lane-replay.json). The value lane lost
   // 191c over 121 bets and no setting with 20+ bets pays, so it is off. The
   // surge lane paid +208c over 21 bets with the price-band and depth rule
   // below, and the newest 6 of those bets made +57c.
-  // The new 40c gate is measured on the value lane's entries: 11 settled fills,
-  // 9 wins. The lane lost under the old gate, not under this one, so it runs
-  // with the same gate and holds a 40c+ fill to the match result.
+  // The 50c gate is measured on the value lane's entries: 15 settled fills at
+  // 50c and up, 12 wins. The lane lost under the old gate, not under this one,
+  // so it runs with the same gate and holds a 50c+ fill to the match result.
   value_lane_enabled: true,
   arb_lane_enabled: true,
   // The entry band and the per-band exit both come from shared/arb-exit-bands.json,
@@ -2624,8 +2630,11 @@ const PAPER_RULES = {
   // The entry floor comes from the same rule file. 20-29c won 43% and lost 55c
   // over 7 fills, while 30-85c with a capped edge won 58.3% and made 16c.
   arb_entry_floor_cents: arbExitRule.entry_floor_cents as number,
-  // The same floor, applied to the surge lane and the value lane.
+  // The same floor, applied to the arb lane and the value lane.
   min_entry_price_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
+  // The floor that shipped before this change. The page and the live check read
+  // it to show the two records side by side.
+  previous_entry_floor_cents: Number(arbExitRule.previous_entry_floor_cents ?? 40),
   // A model edge over this means a stale quote, not an early one: arb fills at
   // 15c+ of edge won 1 of 6 and lost 192c. The surge lane already caps here.
   arb_max_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
@@ -2657,7 +2666,7 @@ const PAPER_RULES = {
   // rate in that band did not cover the capped exits. Cheap 10-19c surges and
   // 30-60c surges both pay. One surge at 61-65c paid +9c, so the top rises to
   // 65c; momentum above 65c usually mean-reverts before the exit fills.
-  anytime_price_bands: [[PAPER_MIN_ENTRY_PRICE_CENTS, 65]] as Array<[number, number]>,
+  anytime_price_bands: [[PAPER_ANYTIME_MIN_BID_CENTS, 65]] as Array<[number, number]>,
   // Cheap ITF underdog surges lost 39c over 11 settled bets (27% wins). The
   // same 10-19c band paid on Challenger (+106c). ITF matches have the weakest
   // model inputs, so ITF entries must use the 30-65c band.
@@ -2759,8 +2768,8 @@ function paperEntryFilterIssues(input: {
     reasons.push('no-edge-path');
   }
   // Every lane reads the same gate band and the same shared floor. The value
-  // lane's old 30-60c band would let a 30-39c fill through after the floor rose
-  // to 40c, so the band is the arb band for every lane.
+  // lane's old 30-60c band would let a fill under the current floor through,
+  // so the band is the arb band for every lane.
   const priceBand = PAPER_RULES.arb_price_range_cents;
   const priceFloor = PAPER_RULES.min_entry_price_cents;
   if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
@@ -3436,7 +3445,7 @@ function paperPositionExitStyle(p: PaperPosition): 'settlement' | 'maker' {
   return 'settlement';
 }
 
-// The arb and value lanes bet on the model, so a 40c+ fill takes the settlement
+// The arb and value lanes bet on the model, so a 50c+ fill takes the settlement
 // payout instead of a capped maker exit. One rule for every exit path; a change
 // here reaches the live tick, the absent-market path and the settlement check.
 function paperPositionHoldsToSettlement(p: PaperPosition): boolean {
@@ -3588,14 +3597,17 @@ function buildPaperPortfolioResponse() {
       win_rate_pct: rows.length ? Math.round((1000 * wins) / rows.length) / 10 : 0,
     };
   };
-  const replayAccepts = (p: PaperPosition) =>
-    p.entry_price_cents >= PAPER_RULES.min_entry_price_cents &&
+  // The gate reads the floor as an argument, so the page can show the record at
+  // the floor that shipped before it next to the one that ships now.
+  const replayAcceptsAtFloor = (floorCents: number) => (p: PaperPosition) =>
+    p.entry_price_cents >= floorCents &&
     Number(p.model_fair_prob ?? 0) >= PAPER_RULES.min_model_fair_prob &&
     Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents &&
     Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= PAPER_RULES.min_entry_margin_cents &&
     (p.tour_group === 'ITF'
       ? Number(p.edge_at_entry_cents ?? 0) >= 5
       : Number(p.edge_at_entry_cents ?? 0) >= PAPER_ARB_MIN_EDGE_CENTS);
+  const replayAccepts = replayAcceptsAtFloor(PAPER_RULES.min_entry_price_cents);
   const replayAccepted = paperPortfolio.closed_positions.filter(replayAccepts);
   // No lane split here: older rows carry no stored lane tag, and the response
   // mapper infers one for display. Price and edge are stored on every row.
@@ -3660,8 +3672,7 @@ function buildPaperPortfolioResponse() {
     ),
     gate_win_rate: {
       rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}`,
-      settlement_note:
-        'New arb and value fills at 40c and up hold to the match result, so their recorded win is the settled win.',
+      settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
       basis: 'closed positions in storage; a win is realized P&L above 0',
       all_fills: replayRows(paperPortfolio.closed_positions),
       accepted_all_lanes: replayRows(replayAccepted),
@@ -3670,6 +3681,11 @@ function buildPaperPortfolioResponse() {
         source:
           'stored result on each closed fill; the bundled result map fills rows that settled before the field existed',
         new_gate: settleStats(replayAccepts),
+        // The same machinery at the floor that shipped before this one. The
+        // change is judged on this comparison, not on an old recorded rate.
+        previous_floor: settleStats(
+          replayAcceptsAtFloor(PAPER_RULES.previous_entry_floor_cents)
+        ),
         old_gate: settleStats(oldGateAccepts),
         all_fills: settleStats(() => true),
         note: 'Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result.',
@@ -4977,7 +4993,7 @@ async function paperTradingTickCore(
                 : c.isMomentum
                   ? 'momentum'
                   : 'value',
-              // A 40c+ value fill holds to the match result. The gate's win rate
+              // A 50c+ value fill holds to the match result. The gate's win rate
               // is measured with that exit, so the lane must use it too.
               exit_style:
                 !c.anytimeProfit && !c.isMomentum && entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS
@@ -8164,11 +8180,11 @@ async function startServer() {
     // Run one live-surge trigger through the lane, overriding one number per case.
     const lane = (over: Record<string, unknown> = {}) =>
       paperAnytimeLaneIssues(liveTrigger(over));
-    // The value lane now runs under the same 40c gate, so these numbers pass.
+    // The value lane now runs under the same 50c gate, so these numbers pass.
     const valueControl = paperEntryFilterIssues({
-      entryPriceCents: 45,
-      fairProb: 55,
-      edgeCents: 15,
+      entryPriceCents: 55,
+      fairProb: 63,
+      edgeCents: 8,
       isBigEdge: true,
       isMarginal: true,
       isSurgeOverride: false,
@@ -8177,9 +8193,9 @@ async function startServer() {
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
     const valueBelowFloor = paperEntryFilterIssues({
-      entryPriceCents: 35,
-      fairProb: 60,
-      edgeCents: 25,
+      entryPriceCents: 45,
+      fairProb: 53,
+      edgeCents: 8,
       isBigEdge: true,
       isMarginal: true,
       isSurgeOverride: false,
@@ -8201,8 +8217,8 @@ async function startServer() {
     });
     // The arb gate list: one healthy entry, then one broken number per gate.
     const arbBase: PaperArbGateInput = {
-      entryPriceCents: 45,
-      fairProb: 60,
+      entryPriceCents: 55,
+      fairProb: 64,
       edgeCents: 9,
       tourGroup: 'Challenger',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
@@ -8316,14 +8332,25 @@ async function startServer() {
         must_include: ['itf-edge-below-5'],
       },
       {
-        // 35c is under the shared floor even though it is inside the old
-        // value band, and 25c of edge is over the cap.
+        // 45c clears the 40c floor the gate used before this change and fails
+        // the 50c floor it uses now.
         name: 'value-lane-below-floor',
         reasons: valueBelowFloor,
         expect: 'reject',
         must_include: [
-          `entry-price-35-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
+          `entry-price-45-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
         ],
+      },
+      {
+        // The new floor in the arb lane: a 46c fill that clears fair and edge.
+        name: 'arb-gates-price-46-rejected',
+        ...arbGates({ entryPriceCents: 46, fairProb: 54, edgeCents: 8, tourGroup: 'ITF' }),
+        expect: 'reject',
+        must_include: [
+          'arb-filter:',
+          `entry-price-46-outside-${PAPER_RULES.arb_entry_floor_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
+        ],
+        must_fail_at: ['filter'],
       },
       { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
       {
@@ -8387,32 +8414,45 @@ async function startServer() {
         must_fail_at: ['filter'],
       },
       {
-        // 21c over a 45c price is above the 20c edge cap.
+        // 21c over a 55c price is above the 20c edge cap.
         name: 'arb-gates-edge-above-cap',
-        ...arbGates({ entryPriceCents: 45, fairProb: 66, edgeCents: 21 }),
+        ...arbGates({ entryPriceCents: 55, fairProb: 76, edgeCents: 21 }),
         expect: 'reject',
         must_include: [`edge-above-${PAPER_MAX_MODEL_EDGE_CENTS}`],
         must_fail_at: ['filter'],
       },
       {
         name: 'arb-gates-edge-cap-boundary',
-        ...arbGates({ entryPriceCents: 45, fairProb: 65, edgeCents: 20 }),
+        ...arbGates({ entryPriceCents: 55, fairProb: 75, edgeCents: 20 }),
         expect: 'accept',
       },
       {
-        // The model must rate the side a favourite at a 40c+ price.
-        name: 'arb-gates-fair-boundary',
-        ...arbGates({ entryPriceCents: 45, fairProb: 50, edgeCents: 5, tourGroup: 'ITF' }),
-        expect: 'accept',
+        // At a 50c+ price the margin rule already forces the model fair to sit
+        // at or above the price, so a fill priced over its own fair is the case
+        // that shows the margin still bites.
+        name: 'arb-gates-margin-below-zero',
+        ...arbGates({ entryPriceCents: 55, fairProb: 49, edgeCents: 4, tourGroup: 'ITF' }),
+        expect: 'reject',
+        must_include: [`margin-below-${PAPER_RULES.min_entry_margin_cents}`],
+        must_fail_at: ['filter'],
       },
       {
-        // 49% is under the model-favourite floor. ITF keeps the non-ITF edge
-        // floor out of the reason list.
-        name: 'arb-gates-fair-below-floor',
-        ...arbGates({ entryPriceCents: 45, fairProb: 49, edgeCents: 4, tourGroup: 'ITF' }),
+        // 49% is under the model-favourite floor. The value lane reports every
+        // issue, so the fair reason is visible next to the margin one.
+        name: 'value-fair-below-floor',
+        reasons: paperEntryFilterIssues({
+          entryPriceCents: 55,
+          fairProb: 49,
+          edgeCents: 4,
+          isBigEdge: false,
+          isMarginal: false,
+          isSurgeOverride: false,
+          isAnytimeProfit: false,
+          tourGroup: 'ITF',
+          topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+        }),
         expect: 'reject',
         must_include: [`fair-49-below-${PAPER_MIN_MODEL_FAIR_PROB}`],
-        must_fail_at: ['filter'],
       },
       {
         name: 'arb-exit-style-per-band',

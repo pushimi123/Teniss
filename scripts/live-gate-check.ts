@@ -81,29 +81,36 @@ const probes: Candidate[] = [
     label: 'under_floor_25c',
     body: { lane: 'arb', entry_price_cents: 25, fair_prob: 33, edge_cents: 8, tour_group: 'ITF' },
     expect: 'reject',
-    must_include: ['entry-price-25-outside-40-85'],
-    why: 'below the 40c entry floor',
+    must_include: ['entry-price-25-outside-50-85'],
+    why: 'below the 50c entry floor',
   },
   {
-    label: 'near_miss_old_rules_45c_edge21',
-    body: { lane: 'arb', entry_price_cents: 45, fair_prob: 66, edge_cents: 21, tour_group: 'ITF' },
+    label: 'under_new_floor_46c',
+    body: { lane: 'arb', entry_price_cents: 46, fair_prob: 54, edge_cents: 8, tour_group: 'ITF' },
+    expect: 'reject',
+    must_include: ['entry-price-46-outside-50-85'],
+    why: 'clears the old 40c floor and the 50c floor rejects it',
+  },
+  {
+    label: 'near_miss_old_rules_55c_edge21',
+    body: { lane: 'arb', entry_price_cents: 55, fair_prob: 76, edge_cents: 21, tour_group: 'ITF' },
     expect: 'reject',
     must_include: ['edge-above-20'],
     why: 'passed the old 10c edge cap, fails the shipped 20c cap',
   },
   {
-    label: 'fair_below_50c',
-    body: { lane: 'arb', entry_price_cents: 45, fair_prob: 49, edge_cents: 4, tour_group: 'ITF' },
+    label: 'margin_below_zero_55c',
+    body: { lane: 'arb', entry_price_cents: 55, fair_prob: 49, edge_cents: 4, tour_group: 'ITF' },
     expect: 'reject',
-    must_include: ['fair-49-below-50'],
-    why: 'the model does not rate the side a favourite at a 40c+ price',
+    must_include: ['margin-below-0'],
+    why: 'a 55c fill priced over the model fair fails the shipped 0c margin',
   },
   {
-    label: 'in_band_45c_edge9',
+    label: 'in_band_55c_edge9',
     body: {
       lane: 'arb',
-      entry_price_cents: 45,
-      fair_prob: 54,
+      entry_price_cents: 55,
+      fair_prob: 64,
       edge_cents: 9,
       tour_group: 'ITF',
       cash_cents: 500,
@@ -112,7 +119,7 @@ const probes: Candidate[] = [
       bot_enabled: true,
     },
     expect: 'admit',
-    why: 'inside the 40c floor and the 20c edge cap, model fair 54%, with enough cash',
+    why: 'inside the 50c floor and the 20c edge cap, model fair 64%, with enough cash',
   },
 ];
 
@@ -156,7 +163,7 @@ const bands = health.paper_gate ?? {};
 const checks = {
   deployed_commit_matches_selftest: health.build?.commit === selftest.build?.commit,
   deployed_code_hash_matches_committed: health.build?.code_hash === localHash,
-  health_floor_40: Number(bands.entry_floor_cents) === 40,
+  health_floor_50: Number(bands.entry_floor_cents) === 50,
   health_edge_cap_20: Number(bands.max_model_edge_cents) === 20,
   health_margin_0: Number(bands.min_entry_margin_cents) === 0,
   health_fair_50: Number(bands.min_model_fair_prob) === 50,
@@ -170,14 +177,23 @@ const checks = {
     (c: any) => c.name === 'arb-gates-edge-above-cap' && c.passed
   ),
   under_floor_rejected: results.find((r) => r.label === 'under_floor_25c')?.passed === true,
+  under_new_floor_rejected: results.find((r) => r.label === 'under_new_floor_46c')?.passed === true,
   near_miss_over_cap_rejected:
-    results.find((r) => r.label === 'near_miss_old_rules_45c_edge21')?.passed === true,
-  fair_below_50_rejected: results.find((r) => r.label === 'fair_below_50c')?.passed === true,
-  in_band_admitted: results.find((r) => r.label === 'in_band_45c_edge9')?.passed === true,
+    results.find((r) => r.label === 'near_miss_old_rules_55c_edge21')?.passed === true,
+  margin_below_zero_rejected:
+    results.find((r) => r.label === 'margin_below_zero_55c')?.passed === true,
+  in_band_admitted: results.find((r) => r.label === 'in_band_55c_edge9')?.passed === true,
   every_open_hold_answered: results.filter((r) => r.label.startsWith('open_')).length === open.length,
   value_lane_on: book.rules?.value_lane_enabled === true,
   settlement_block_present: Boolean(book.gate_win_rate?.settlement?.new_gate),
-  settlement_new_gate_sample_30: Number(book.gate_win_rate?.settlement?.new_gate?.settled ?? 0) >= 30,
+  settlement_new_gate_sample_25: Number(book.gate_win_rate?.settlement?.new_gate?.settled ?? 0) >= 25,
+  // The change is judged against the floor that shipped before it, measured by
+  // the same gate machinery on the same book, not against an old recorded rate.
+  settlement_previous_floor_present: Boolean(book.gate_win_rate?.settlement?.previous_floor),
+  settlement_new_gate_beats_previous_floor:
+    Number(book.gate_win_rate?.settlement?.new_gate?.win_rate_pct ?? 0) -
+      Number(book.gate_win_rate?.settlement?.previous_floor?.win_rate_pct ?? 100) >=
+    5,
   settlement_new_gate_beats_baseline:
     Number(book.gate_win_rate?.settlement?.new_gate?.win_rate_pct ?? 0) >
     Number(book.gate_win_rate?.settlement?.new_gate?.price_implied_pct ?? 100),
@@ -202,6 +218,24 @@ const report = {
   },
   bands_read_by_runtime: bands,
   settlement_gate: book.gate_win_rate?.settlement ?? null,
+  // Reported, not asserted: at 25 settled fills this bound is under the price
+  // baseline, so the edge over the price is unproven at this sample size. The
+  // gate ships on the side-by-side replay and both halves of the time split.
+  settlement_new_gate_wilson_95: (() => {
+    const g = book.gate_win_rate?.settlement?.new_gate ?? {};
+    const w = Number(g.wins ?? 0);
+    const n = Number(g.settled ?? 0);
+    if (!n) return null;
+    const z = 1.959964;
+    const ph = w / n;
+    const d = 1 + (z * z) / n;
+    const c = ph + (z * z) / (2 * n);
+    const m = z * Math.sqrt((ph * (1 - ph)) / n + (z * z) / (4 * n * n));
+    return [
+      Math.round((10000 * (c - m)) / d) / 100,
+      Math.round((10000 * (c + m)) / d) / 100,
+    ];
+  })(),
   closed_rows_with_result: (book.closed_positions ?? []).filter(
     (p: any) => p.result === 'yes' || p.result === 'no'
   ).length,

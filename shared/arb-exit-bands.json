@@ -3,8 +3,10 @@
   "as_of": "2026-12-10",
   "source": "out/arb-maker-vs-hold-1210.json",
   "price_range_cents": [20, 85],
-  "entry_floor_cents": 40,
-  "entry_floor_applies_to_lanes": ["arb", "anytime-profit", "value"],
+  "entry_floor_cents": 50,
+  "previous_entry_floor_cents": 40,
+  "entry_floor_applies_to_lanes": ["arb", "value"],
+  "anytime_min_bid_cents": 40,
   "min_model_fair_prob": 50,
   "max_edge_cents": 20,
   "min_entry_margin_cents": 0,
@@ -74,6 +76,49 @@
       "recorded_win_rate_pct": 67.7
     },
     "note": "The new gate takes 38 closed fills against 31, and wins 24 of 33 on the real match results against 15 of 30. The recorded rate of the closed set is lower (55.3%) because most of those fills closed under the old take-profit and stop, which turned settled wins into recorded losses. New fills hold to settlement, so their two numbers agree."
+  },
+  "live_gate_2026_12_10_floor50": {
+    "changed_at": "2026-12-10T18:45:00Z",
+    "rule": "entry price 50c or more, model fair 50% or more, model edge 20c or less on the arb and value lanes; the surge lane keeps its own 40c band",
+    "why_this_rule": "The 40-49c half of the shipped gate is a coin flip. The replay runs the live gate exactly (floor, fair, edge cap, 0c margin, ITF 5c and other-tour 7.5c edge floors). The 40c floor fills won 28 of 42 (66.7%) against a 54.4% price baseline, and the 40-49c band alone won 9 of 17 (52.9%) against 44.8%, with +138c if held. The 50c-and-up set won 19 of 25 (76.0%) against a 60.8% baseline. The floor lifts both halves of the time split: the tuning half goes from 74.2% to 83.3%, the holdout from 45.5% to 57.1%. Dropping the band costs 17 fills and 138c of money but raises the win rate 9.3 points and the return on cost from 23% to 25%. The surge lane keeps 40c: it is measured on its trigger, and its 40-49c sample is 3 settled fills.",
+    "book": "fixtures/paper-book-1210-1820.json",
+    "script": "scripts/floor50-replay.mjs",
+    "report": "out/floor50-replay-1210.json",
+    "shipped_40c": {
+      "settled": 42,
+      "wins": 28,
+      "losses": 14,
+      "win_rate_pct": 66.7,
+      "price_implied_pct": 54.4,
+      "hold_pnl_cents": 517,
+      "roi_pct": 23,
+      "wilson_95": [51.6, 79.0],
+      "tune": { "settled": 31, "wins": 23, "losses": 8, "win_rate_pct": 74.2 },
+      "holdout": { "settled": 11, "wins": 5, "losses": 6, "win_rate_pct": 45.5, "hold_pnl_cents": -131 }
+    },
+    "floor_50c": {
+      "settled": 25,
+      "wins": 19,
+      "losses": 6,
+      "win_rate_pct": 76.0,
+      "price_implied_pct": 60.8,
+      "hold_pnl_cents": 333,
+      "roi_pct": 25,
+      "wilson_95": [56.6, 88.5],
+      "tune": { "settled": 18, "wins": 15, "losses": 3, "win_rate_pct": 83.3, "price_implied_pct": 59.6 },
+      "holdout": { "settled": 7, "wins": 4, "losses": 3, "win_rate_pct": 57.1, "price_implied_pct": 64.1, "hold_pnl_cents": -49 }
+    },
+    "dropped_band_40_49": {
+      "settled": 17,
+      "wins": 9,
+      "losses": 8,
+      "win_rate_pct": 52.9,
+      "price_implied_pct": 44.8,
+      "hold_pnl_cents": 138,
+      "fisher_p_two_sided_vs_kept": 0.184,
+      "paired_bootstrap_95ci_gap_pct": [-6.6, 52.7]
+    },
+    "caveat": "25 settled fills, and the floor was picked on the same book, so 76.0% is an in-sample number. The holdout is 7 fills: it moved the same way (57.1% against 45.5% for the 40c gate on the same window) but its money was -49c. The Wilson 95% lower bound of the new gate is 56.6%, under its 60.8% price baseline, so the edge over the price is not proven at this sample size; the 40c gate has the same problem (51.6% against 54.4%). The 40-49c drop is also not significant on its own (Fisher p = 0.184, bootstrap gap spans zero). The gain is the point estimate and the direction on both halves, not a proven effect."
   },
   "win_rate_holdout": {
     "script": "scripts/win-rate-holdout.ts",

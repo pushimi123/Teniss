@@ -1,0 +1,489 @@
+{
+  "generated_at": "2026-12-10T18:42:42.814Z",
+  "book": "fixtures/paper-book-1210-1820.json",
+  "method": "Every rule reads only entry-time fields. The gate fills are sorted by opened_at; the first 70% is the tuning half and the last 30% is the holdout. The 50c floor was picked on the tuning half and measured unchanged on the holdout.",
+  "sample": {
+    "closed_fills": 262,
+    "settled_fills": 252,
+    "shipped_gate_fills": 49,
+    "shipped_gate_settled": 42,
+    "new_gate_fills": 30,
+    "new_gate_settled": 25,
+    "dropped_by_new_floor": 17,
+    "split_at": "2026-12-10T10:04:24.854Z"
+  },
+  "shipped": {
+    "floor_cents": 40,
+    "all": {
+      "fills": 42,
+      "settled": 42,
+      "wins": 28,
+      "losses": 14,
+      "win_rate_pct": 66.7,
+      "price_implied_pct": 54.4,
+      "hold_pnl_cents": 517,
+      "cost_cents": 2283,
+      "roi_pct": 23,
+      "wilson_95": [
+        51.6,
+        79
+      ]
+    },
+    "split": {
+      "tune": {
+        "fills": 31,
+        "settled": 31,
+        "wins": 23,
+        "losses": 8,
+        "win_rate_pct": 74.2,
+        "price_implied_pct": 53.3,
+        "hold_pnl_cents": 648,
+        "cost_cents": 1652,
+        "roi_pct": 39,
+        "wilson_95": [
+          56.8,
+          86.3
+        ]
+      },
+      "holdout": {
+        "fills": 11,
+        "settled": 11,
+        "wins": 5,
+        "losses": 6,
+        "win_rate_pct": 45.5,
+        "price_implied_pct": 57.4,
+        "hold_pnl_cents": -131,
+        "cost_cents": 631,
+        "roi_pct": -21,
+        "wilson_95": [
+          21.3,
+          72
+        ]
+      }
+    }
+  },
+  "new_rule": {
+    "floor_cents": 50,
+    "all": {
+      "fills": 25,
+      "settled": 25,
+      "wins": 19,
+      "losses": 6,
+      "win_rate_pct": 76,
+      "price_implied_pct": 60.8,
+      "hold_pnl_cents": 379,
+      "cost_cents": 1521,
+      "roi_pct": 25,
+      "wilson_95": [
+        56.6,
+        88.5
+      ]
+    },
+    "split": {
+      "tune": {
+        "fills": 18,
+        "settled": 18,
+        "wins": 15,
+        "losses": 3,
+        "win_rate_pct": 83.3,
+        "price_implied_pct": 59.6,
+        "hold_pnl_cents": 428,
+        "cost_cents": 1072,
+        "roi_pct": 40,
+        "wilson_95": [
+          60.8,
+          94.2
+        ]
+      },
+      "holdout": {
+        "fills": 7,
+        "settled": 7,
+        "wins": 4,
+        "losses": 3,
+        "win_rate_pct": 57.1,
+        "price_implied_pct": 64.1,
+        "hold_pnl_cents": -49,
+        "cost_cents": 449,
+        "roi_pct": -11,
+        "wilson_95": [
+          25,
+          84.2
+        ]
+      }
+    }
+  },
+  "delta": {
+    "win_rate_pct": 9.3,
+    "above_price_baseline_pct": 15.2,
+    "shipped_above_price_baseline_pct": 12.3,
+    "hold_pnl_cents": -138,
+    "roi_pct": 2,
+    "picks_dropped": 17
+  },
+  "dropped_band": {
+    "lo": 40,
+    "hi": 49,
+    "all": {
+      "fills": 17,
+      "settled": 17,
+      "wins": 9,
+      "losses": 8,
+      "win_rate_pct": 52.9,
+      "price_implied_pct": 44.8,
+      "hold_pnl_cents": 138,
+      "cost_cents": 762,
+      "roi_pct": 18,
+      "wilson_95": [
+        31,
+        73.8
+      ]
+    },
+    "split": {
+      "tune": {
+        "fills": 13,
+        "settled": 13,
+        "wins": 8,
+        "losses": 5,
+        "win_rate_pct": 61.5,
+        "price_implied_pct": 44.6,
+        "hold_pnl_cents": 220,
+        "cost_cents": 580,
+        "roi_pct": 38,
+        "wilson_95": [
+          35.5,
+          82.3
+        ]
+      },
+      "holdout": {
+        "fills": 4,
+        "settled": 4,
+        "wins": 1,
+        "losses": 3,
+        "win_rate_pct": 25,
+        "price_implied_pct": 45.5,
+        "hold_pnl_cents": -82,
+        "cost_cents": 182,
+        "roi_pct": -45,
+        "wilson_95": [
+          4.6,
+          69.9
+        ]
+      }
+    },
+    "fisher_p_two_sided_vs_kept": 0.184,
+    "paired_bootstrap_95ci_gap_pct": [
+      -6.6,
+      52.7
+    ]
+  },
+  "price_bands": [
+    {
+      "lo": 40,
+      "hi": 44,
+      "fills": 7,
+      "settled": 7,
+      "wins": 4,
+      "losses": 3,
+      "win_rate_pct": 57.1,
+      "price_implied_pct": 42,
+      "hold_pnl_cents": 106,
+      "cost_cents": 294,
+      "roi_pct": 36,
+      "wilson_95": [
+        25,
+        84.2
+      ]
+    },
+    {
+      "lo": 45,
+      "hi": 49,
+      "fills": 10,
+      "settled": 10,
+      "wins": 5,
+      "losses": 5,
+      "win_rate_pct": 50,
+      "price_implied_pct": 46.8,
+      "hold_pnl_cents": 32,
+      "cost_cents": 468,
+      "roi_pct": 7,
+      "wilson_95": [
+        23.7,
+        76.3
+      ]
+    },
+    {
+      "lo": 50,
+      "hi": 54,
+      "fills": 4,
+      "settled": 4,
+      "wins": 3,
+      "losses": 1,
+      "win_rate_pct": 75,
+      "price_implied_pct": 51.3,
+      "hold_pnl_cents": 95,
+      "cost_cents": 205,
+      "roi_pct": 46,
+      "wilson_95": [
+        30.1,
+        95.4
+      ]
+    },
+    {
+      "lo": 55,
+      "hi": 59,
+      "fills": 8,
+      "settled": 8,
+      "wins": 7,
+      "losses": 1,
+      "win_rate_pct": 87.5,
+      "price_implied_pct": 56.6,
+      "hold_pnl_cents": 247,
+      "cost_cents": 453,
+      "roi_pct": 55,
+      "wilson_95": [
+        52.9,
+        97.8
+      ]
+    },
+    {
+      "lo": 60,
+      "hi": 64,
+      "fills": 7,
+      "settled": 7,
+      "wins": 4,
+      "losses": 3,
+      "win_rate_pct": 57.1,
+      "price_implied_pct": 62.1,
+      "hold_pnl_cents": -35,
+      "cost_cents": 435,
+      "roi_pct": -8,
+      "wilson_95": [
+        25,
+        84.2
+      ]
+    },
+    {
+      "lo": 65,
+      "hi": 69,
+      "fills": 3,
+      "settled": 3,
+      "wins": 3,
+      "losses": 0,
+      "win_rate_pct": 100,
+      "price_implied_pct": 66,
+      "hold_pnl_cents": 102,
+      "cost_cents": 198,
+      "roi_pct": 52,
+      "wilson_95": [
+        43.9,
+        100
+      ]
+    },
+    {
+      "lo": 70,
+      "hi": 85,
+      "fills": 3,
+      "settled": 3,
+      "wins": 2,
+      "losses": 1,
+      "win_rate_pct": 66.7,
+      "price_implied_pct": 76.7,
+      "hold_pnl_cents": -30,
+      "cost_cents": 230,
+      "roi_pct": -13,
+      "wilson_95": [
+        20.8,
+        93.9
+      ]
+    }
+  ],
+  "lanes": [
+    {
+      "lane": "value",
+      "at_40c": {
+        "fills": 15,
+        "settled": 15,
+        "wins": 10,
+        "losses": 5,
+        "win_rate_pct": 66.7,
+        "price_implied_pct": 57.6,
+        "hold_pnl_cents": 136,
+        "cost_cents": 864,
+        "roi_pct": 16,
+        "wilson_95": [
+          41.7,
+          84.8
+        ]
+      },
+      "at_50c": {
+        "fills": 11,
+        "settled": 11,
+        "wins": 8,
+        "losses": 3,
+        "win_rate_pct": 72.7,
+        "price_implied_pct": 62.5,
+        "hold_pnl_cents": 113,
+        "cost_cents": 687,
+        "roi_pct": 16,
+        "wilson_95": [
+          43.4,
+          90.3
+        ]
+      }
+    },
+    {
+      "lane": "arb",
+      "at_40c": {
+        "fills": 22,
+        "settled": 22,
+        "wins": 15,
+        "losses": 7,
+        "win_rate_pct": 68.2,
+        "price_implied_pct": 52.9,
+        "hold_pnl_cents": 337,
+        "cost_cents": 1163,
+        "roi_pct": 29,
+        "wilson_95": [
+          47.3,
+          83.6
+        ]
+      },
+      "at_50c": {
+        "fills": 12,
+        "settled": 12,
+        "wins": 10,
+        "losses": 2,
+        "win_rate_pct": 83.3,
+        "price_implied_pct": 59.5,
+        "hold_pnl_cents": 286,
+        "cost_cents": 714,
+        "roi_pct": 40,
+        "wilson_95": [
+          55.2,
+          95.3
+        ]
+      }
+    },
+    {
+      "lane": "anytime-profit",
+      "at_40c": {
+        "fills": 5,
+        "settled": 5,
+        "wins": 3,
+        "losses": 2,
+        "win_rate_pct": 60,
+        "price_implied_pct": 51.2,
+        "hold_pnl_cents": 44,
+        "cost_cents": 256,
+        "roi_pct": 17,
+        "wilson_95": [
+          23.1,
+          88.2
+        ]
+      },
+      "at_50c": {
+        "fills": 2,
+        "settled": 2,
+        "wins": 1,
+        "losses": 1,
+        "win_rate_pct": 50,
+        "price_implied_pct": 60,
+        "hold_pnl_cents": -20,
+        "cost_cents": 120,
+        "roi_pct": -17,
+        "wilson_95": [
+          9.5,
+          90.5
+        ]
+      }
+    }
+  ],
+  "tour": [
+    {
+      "tour_group": "ITF",
+      "at_50c": {
+        "fills": 23,
+        "settled": 23,
+        "wins": 18,
+        "losses": 5,
+        "win_rate_pct": 78.3,
+        "price_implied_pct": 61,
+        "hold_pnl_cents": 398,
+        "cost_cents": 1402,
+        "roi_pct": 28,
+        "wilson_95": [
+          58.1,
+          90.3
+        ]
+      }
+    },
+    {
+      "tour_group": "ATP",
+      "at_50c": {
+        "fills": 1,
+        "settled": 1,
+        "wins": 1,
+        "losses": 0,
+        "win_rate_pct": 100,
+        "price_implied_pct": 64,
+        "hold_pnl_cents": 36,
+        "cost_cents": 64,
+        "roi_pct": 56,
+        "wilson_95": [
+          20.7,
+          100
+        ]
+      }
+    },
+    {
+      "tour_group": "Challenger",
+      "at_50c": {
+        "fills": 1,
+        "settled": 1,
+        "wins": 0,
+        "losses": 1,
+        "win_rate_pct": 0,
+        "price_implied_pct": 55,
+        "hold_pnl_cents": -55,
+        "cost_cents": 55,
+        "roi_pct": -100,
+        "wilson_95": [
+          0,
+          79.3
+        ]
+      }
+    }
+  ],
+  "doubles": {
+    "at_50c_doubles": {
+      "fills": 1,
+      "settled": 1,
+      "wins": 1,
+      "losses": 0,
+      "win_rate_pct": 100,
+      "price_implied_pct": 53,
+      "hold_pnl_cents": 47,
+      "cost_cents": 53,
+      "roi_pct": 89,
+      "wilson_95": [
+        20.7,
+        100
+      ]
+    },
+    "at_50c_singles": {
+      "fills": 24,
+      "settled": 24,
+      "wins": 18,
+      "losses": 6,
+      "win_rate_pct": 75,
+      "price_implied_pct": 61.2,
+      "hold_pnl_cents": 332,
+      "cost_cents": 1468,
+      "roi_pct": 23,
+      "wilson_95": [
+        55.1,
+        88
+      ]
+    }
+  }
+}
