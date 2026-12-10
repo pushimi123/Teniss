@@ -44,17 +44,17 @@
       "target_exit_cents": 59,
       "stop_loss_cents": 26,
       "rationale": "Maker limit @ 52¢ Bid (0¢ fee, +1¢ spread captured, saved 4¢ taker fee) · Fair 59.5% vs 53¢ Ask (+6.5¢ net edge, 8.2% EV) · 1¢ spread · 64 ask depth · Awaiting deeper tour stats",
-      "current_bid_cents": 55,
-      "current_ask_cents": 56,
-      "unrealized_pnl_cents": 2,
+      "current_bid_cents": 50,
+      "current_ask_cents": 51,
+      "unrealized_pnl_cents": -8,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T21:18:19.295Z",
-      "updated_at": "2026-12-10T21:43:00.269Z",
+      "updated_at": "2026-12-10T22:06:25.482Z",
       "closed_at": null,
-      "peak_bid_cents": 55
+      "peak_bid_cents": 60
     },
     {
       "id": "paper_1796936997917_rrv2l",
@@ -82,17 +82,17 @@
       "target_exit_cents": 87,
       "stop_loss_cents": 41,
       "rationale": "Maker limit @ 81¢ Bid (0¢ fee, +1¢ spread captured, saved 3¢ taker fee) · Fair 87% vs 82¢ Ask (+5¢ net edge, 3.6% EV) · 1¢ spread · 11260.43 ask depth · Awaiting deeper tour stats",
-      "current_bid_cents": 81,
-      "current_ask_cents": 82,
-      "unrealized_pnl_cents": -3,
+      "current_bid_cents": 99,
+      "current_ask_cents": 100,
+      "unrealized_pnl_cents": 35,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T21:09:57.918Z",
-      "updated_at": "2026-12-10T21:43:00.269Z",
+      "updated_at": "2026-12-10T22:06:25.482Z",
       "closed_at": null,
-      "peak_bid_cents": 84,
+      "peak_bid_cents": 99,
       "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"
     },
     {
@@ -129,7 +129,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T14:26:05.517Z",
-      "updated_at": "2026-12-10T21:43:00.269Z",
+      "updated_at": "2026-12-10T22:06:25.482Z",
       "closed_at": null,
       "peak_bid_cents": 74,
       "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"
@@ -166,10 +166,10 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:57:28.479Z",
-      "updated_at": "2026-12-10T21:40:58.303Z",
+      "updated_at": "2026-12-10T22:06:25.482Z",
       "closed_at": null,
       "peak_bid_cents": 32,
-      "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits",
+      "settlement_error": null,
       "entry_lane": "arb",
       "exit_style": "settlement"
     },
@@ -197,18 +197,18 @@
       "target_exit_cents": 55,
       "stop_loss_cents": 21,
       "rationale": "Cross-Feed Arbitrage: Model probability 57.6% vs 47¢ Kalshi Ask (+10.6¢ edge, 22.6% ROI)",
-      "current_bid_cents": 49,
-      "current_ask_cents": 50,
-      "unrealized_pnl_cents": -2,
+      "current_bid_cents": 46,
+      "current_ask_cents": 48,
+      "unrealized_pnl_cents": -5,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:41:01.182Z",
-      "updated_at": "2026-12-10T21:43:00.269Z",
+      "updated_at": "2026-12-10T22:06:25.482Z",
       "closed_at": null,
       "peak_bid_cents": 51,
-      "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits",
+      "settlement_error": null,
       "entry_lane": "arb",
       "exit_style": "settlement"
     }
@@ -39171,6 +39171,517 @@
       "cash_cents": 1619,
       "unrealized_cents": -10,
       "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:43:42.143Z",
+      "equity_cents": 2072,
+      "cash_cents": 1619,
+      "unrealized_cents": 1,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:44:59.695Z",
+      "equity_cents": 2072,
+      "cash_cents": 1619,
+      "unrealized_cents": 1,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:45:24.055Z",
+      "equity_cents": 2068,
+      "cash_cents": 1619,
+      "unrealized_cents": -3,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:50:02.343Z",
+      "equity_cents": 2084,
+      "cash_cents": 1619,
+      "unrealized_cents": 13,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:50:05.641Z",
+      "equity_cents": 2082,
+      "cash_cents": 1619,
+      "unrealized_cents": 11,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:50:06.557Z",
+      "equity_cents": 2084,
+      "cash_cents": 1619,
+      "unrealized_cents": 13,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:50:18.083Z",
+      "equity_cents": 2080,
+      "cash_cents": 1619,
+      "unrealized_cents": 9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:52:34.128Z",
+      "equity_cents": 2063,
+      "cash_cents": 1619,
+      "unrealized_cents": -8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:52:59.508Z",
+      "equity_cents": 2063,
+      "cash_cents": 1619,
+      "unrealized_cents": -8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:00.859Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:03.588Z",
+      "equity_cents": 2063,
+      "cash_cents": 1619,
+      "unrealized_cents": -8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:06.103Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:07.679Z",
+      "equity_cents": 2062,
+      "cash_cents": 1619,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:11.940Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:14.084Z",
+      "equity_cents": 2062,
+      "cash_cents": 1619,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:15.336Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:18.404Z",
+      "equity_cents": 2063,
+      "cash_cents": 1619,
+      "unrealized_cents": -8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:21.777Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:34.044Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:36.879Z",
+      "equity_cents": 2070,
+      "cash_cents": 1619,
+      "unrealized_cents": -1,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:38.116Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:39.430Z",
+      "equity_cents": 2070,
+      "cash_cents": 1619,
+      "unrealized_cents": -1,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:44.521Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:53:52.620Z",
+      "equity_cents": 2070,
+      "cash_cents": 1619,
+      "unrealized_cents": -1,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:54:24.172Z",
+      "equity_cents": 2060,
+      "cash_cents": 1619,
+      "unrealized_cents": -11,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:54:36.887Z",
+      "equity_cents": 2058,
+      "cash_cents": 1619,
+      "unrealized_cents": -13,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:54:38.971Z",
+      "equity_cents": 2060,
+      "cash_cents": 1619,
+      "unrealized_cents": -11,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:54:47.963Z",
+      "equity_cents": 2059,
+      "cash_cents": 1619,
+      "unrealized_cents": -12,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:01.311Z",
+      "equity_cents": 2067,
+      "cash_cents": 1619,
+      "unrealized_cents": -4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:04.684Z",
+      "equity_cents": 2067,
+      "cash_cents": 1619,
+      "unrealized_cents": -4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:14.173Z",
+      "equity_cents": 2069,
+      "cash_cents": 1619,
+      "unrealized_cents": -2,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:15.480Z",
+      "equity_cents": 2067,
+      "cash_cents": 1619,
+      "unrealized_cents": -4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:23.093Z",
+      "equity_cents": 2069,
+      "cash_cents": 1619,
+      "unrealized_cents": -2,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:29.279Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:30.106Z",
+      "equity_cents": 2067,
+      "cash_cents": 1619,
+      "unrealized_cents": -4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:38.272Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:46.470Z",
+      "equity_cents": 2069,
+      "cash_cents": 1619,
+      "unrealized_cents": -2,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:55:49.013Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:08.542Z",
+      "equity_cents": 2069,
+      "cash_cents": 1619,
+      "unrealized_cents": -2,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:10.037Z",
+      "equity_cents": 2071,
+      "cash_cents": 1619,
+      "unrealized_cents": 0,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:11.718Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:17.956Z",
+      "equity_cents": 2071,
+      "cash_cents": 1619,
+      "unrealized_cents": 0,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:20.165Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:35.019Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:52.905Z",
+      "equity_cents": 2071,
+      "cash_cents": 1619,
+      "unrealized_cents": 0,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:56:54.214Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:57:10.597Z",
+      "equity_cents": 2071,
+      "cash_cents": 1619,
+      "unrealized_cents": 0,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:57:12.377Z",
+      "equity_cents": 2075,
+      "cash_cents": 1619,
+      "unrealized_cents": 4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:57:13.754Z",
+      "equity_cents": 2071,
+      "cash_cents": 1619,
+      "unrealized_cents": 0,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:57:22.496Z",
+      "equity_cents": 2075,
+      "cash_cents": 1619,
+      "unrealized_cents": 4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:57:37.045Z",
+      "equity_cents": 2062,
+      "cash_cents": 1619,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:57:44.695Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:58:00.250Z",
+      "equity_cents": 2062,
+      "cash_cents": 1619,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:58:02.110Z",
+      "equity_cents": 2077,
+      "cash_cents": 1619,
+      "unrealized_cents": 6,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:58:03.411Z",
+      "equity_cents": 2062,
+      "cash_cents": 1619,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:58:06.265Z",
+      "equity_cents": 2075,
+      "cash_cents": 1619,
+      "unrealized_cents": 4,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T21:58:08.980Z",
+      "equity_cents": 2062,
+      "cash_cents": 1619,
+      "unrealized_cents": -9,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:00:23.852Z",
+      "equity_cents": 2079,
+      "cash_cents": 1619,
+      "unrealized_cents": 8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:00:36.806Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:00:37.899Z",
+      "equity_cents": 2079,
+      "cash_cents": 1619,
+      "unrealized_cents": 8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:00:38.934Z",
+      "equity_cents": 2079,
+      "cash_cents": 1619,
+      "unrealized_cents": 8,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:00:45.809Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:00:56.260Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:01:11.285Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:01:22.858Z",
+      "equity_cents": 2083,
+      "cash_cents": 1619,
+      "unrealized_cents": 12,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:01:24.153Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:01:25.284Z",
+      "equity_cents": 2083,
+      "cash_cents": 1619,
+      "unrealized_cents": 12,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:01:26.562Z",
+      "equity_cents": 2083,
+      "cash_cents": 1619,
+      "unrealized_cents": 12,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:02:02.707Z",
+      "equity_cents": 2083,
+      "cash_cents": 1619,
+      "unrealized_cents": 12,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:02:03.954Z",
+      "equity_cents": 2087,
+      "cash_cents": 1619,
+      "unrealized_cents": 16,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:02:29.638Z",
+      "equity_cents": 2085,
+      "cash_cents": 1619,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:02:30.834Z",
+      "equity_cents": 2087,
+      "cash_cents": 1619,
+      "unrealized_cents": 16,
+      "realized_pnl_cents": -929
+    },
+    {
+      "ts": "2026-12-10T22:05:40.842Z",
+      "equity_cents": 2086,
+      "cash_cents": 1619,
+      "unrealized_cents": 15,
+      "realized_pnl_cents": -929
     }
   ],
   "archive_stats": {
@@ -39178,7 +39689,7 @@
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-10T21:43:00.269Z",
+  "last_tick_at": "2026-12-10T22:06:25.482Z",
   "last_action_summary": "WON Anais Gabriel 1x @ 100¢ (+$0.55)",
-  "updated_at": "2026-12-10T21:43:00.628Z"
+  "updated_at": "2026-12-10T22:06:25.764Z"
 }

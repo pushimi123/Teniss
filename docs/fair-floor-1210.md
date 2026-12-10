@@ -135,9 +135,19 @@ open and nobody calling the endpoint:
 | 21:23:39Z, 21:29:34Z, 21:34:39Z, 21:39:42Z | push run, created 21:23:30Z |
 | 21:39:55Z onward | workflow_dispatch run, created 21:39:44Z |
 
-The chain re-arms by itself: the 21:23:30Z run ended and its dispatch step
-created the 21:39:44Z run, which started on its own and scanned at 21:39:55Z.
-The handover is 13 seconds, so the five-minute beat does not break.
+The chain re-arms by itself. Run ids from the Actions API:
+
+| parent (trigger, actor) | parent scans | parent ended | child (trigger, actor) | child scans |
+| --- | --- | --- | --- | --- |
+| 48650796653 (push, freebuff-web[bot]) | 21:23:39, 21:29:34, 21:34:39, 21:39:42 | 21:39:47 | 48653850858 (workflow_dispatch, github-actions[bot]), created 21:39:44 | 21:39:55, 21:44:59, 21:50:05, 21:55:12 |
+| 48653850858 (workflow_dispatch, github-actions[bot]) | 21:39:55, 21:44:59, 21:50:05, 21:55:12 | 21:55:18 | 48656709552 (workflow_dispatch, github-actions[bot]), created and started 21:55:14 | 22:00:36, 22:05:41 |
+
+The second row is a dispatch run arming another dispatch run. The child was
+created at 21:55:14 and started at 21:55:14, about four seconds before the
+parent's final status write at 21:55:18, so the handover is under five seconds
+and the five-minute beat does not break. A pushed run that was waiting on the
+concurrency group (48654571477) was cancelled at 21:55:17, as the group
+describes, and did not interrupt the chain.
 
 A first version of the loop dispatched its successor at the start of the run.
 That successor sat pending on the concurrency group and the next push cancelled
