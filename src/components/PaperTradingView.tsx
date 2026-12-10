@@ -665,11 +665,11 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
                   ? 'Off'
-                  : `Surge · 10–19¢ non-ITF / 30–65¢ · ≤${
-                      portfolio.rules.anytime_max_spread_cents ?? 4
-                    }¢ spread · ≥${portfolio.rules.anytime_min_ask_depth ?? 50} depth · ask edge ≤${
-                      portfolio.rules.anytime_max_ask_edge_cents ?? 15
-                    }¢`}
+                  : `Surge · ${(portfolio.rules.anytime_price_bands ?? [[30, 65]])
+                      .map(([lo, hi]) => `${lo}–${hi}¢`)
+                      .join(' / ')} · ≤${portfolio.rules.anytime_max_spread_cents ?? 4}¢ spread · ≥${
+                      portfolio.rules.anytime_min_ask_depth ?? 50
+                    } depth · ask edge ≤${portfolio.rules.anytime_max_ask_edge_cents ?? 15}¢`}
               </dd>
             </div>
             <div>
@@ -678,7 +678,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: every lane now needs an entry price of at least 30¢. A hold wins about as often as its price, so the floor lifted the holdout win rate from 43.7% to 52.3%. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. The arb lane takes at most 15¢ of model edge, because a bigger gap means a stale quote: those fills won 18%. Every arb fill at 30¢ and up holds to the match result. A settlement hold wins about as often as its entry price, so the 30¢ floor raised the win rate from 45% to 58%. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: every lane now needs an entry price of at least 30¢. A hold wins about as often as its price, so the floor lifted the holdout win rate from 43.7% to 52.3%. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. The arb lane takes at most 15¢ of model edge, because a bigger gap means a stale quote: those fills won 18%. Every arb fill at 30¢ and up holds to the match result. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
           </p>
         </div>
       </section>
