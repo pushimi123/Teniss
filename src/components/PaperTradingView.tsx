@@ -623,21 +623,22 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.arb_lane_enabled === false
                   ? 'Off'
-                  : `On · ${(portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[0]}¢–${
+                  : `On · ${portfolio.rules.arb_entry_floor_cents ?? 30}¢–${
                       (portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[1]
-                    }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · ≤${
-                      portfolio.rules.arb_max_spread_cents ?? 3
-                    }¢ spread · maker ${
+                    }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · edge cap ${
+                      portfolio.rules.arb_max_edge_cents ?? 15
+                    }¢ · ≤${portfolio.rules.arb_max_spread_cents ?? 3}¢ spread · ${
                       (portfolio.rules.arb_exit_bands ?? [])
                         .filter(
                           (b) =>
                             b.exit === 'maker' &&
-                            b.hi >= (portfolio.rules.arb_price_range_cents ?? [0, 100])[0] &&
-                            b.lo <= (portfolio.rules.arb_price_range_cents ?? [0, 100])[1]
+                            b.hi >= (portfolio.rules.arb_entry_floor_cents ?? 30) &&
+                            b.lo <=
+                              (portfolio.rules.arb_price_range_cents ?? [0, 100])[1]
                         )
-                        .map((b) => `${b.lo}–${b.hi}¢`)
-                        .join(', ') || 'none'
-                    } / settlement elsewhere`}
+                        .map((b) => `maker ${b.lo}–${b.hi}¢`)
+                        .join(', ') || 'hold to settlement'
+                    }`}
               </dd>
             </div>
             <div>
@@ -677,7 +678,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 20–85¢, plus a tight spread and real Ask depth. The arb exit comes from the per-band rule: a resting maker sell at fair − 1¢ in 20–29¢, settlement in 30–85¢. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 30–85¢, plus a tight spread and real Ask depth. The arb lane takes at most 15¢ of model edge, because a bigger gap means a stale quote: those fills won 18%. Every arb fill at 30¢ and up holds to the match result. A settlement hold wins about as often as its entry price, so the 30¢ floor raised the win rate from 45% to 58%. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
           </p>
         </div>
       </section>

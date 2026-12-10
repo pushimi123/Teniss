@@ -259,10 +259,36 @@ async function main() {
     const exitFees = closed.reduce((s, r) => s + (r.exit_fee_cents ?? 0), 0);
     const makerTrades = rows.filter((r) => r.exit_style === 'maker');
     const settlementTrades = rows.filter((r) => r.exit_style === 'settlement');
-    // Every entry was stamped by the engine from the first recorded tick.
+    // New entry gates from shared/arb-exit-bands.json: the 20-29c fixtures must
+    // not enter, and no fill may carry more than 15c of model edge.
+    const floorViolations = positions.filter((p: Record<string, any>) => Number(p.entry_price_cents) < 30);
+    const capViolations = positions.filter(
+      (p: Record<string, any>) => Number(p.edge_at_entry_cents) > 15
+    );
+    const entryFloorHolds = floorViolations.length === 0;
+    const edgeCapHolds = capViolations.length === 0;
+    // The fixture's settlement hold sees a 20c bid on the second snapshot. Its
+    // own stop sits at 21c, so the quote is under the stop. A hold that stays
+    // open with that bid stored proves the stop exclusion ran, not the clock.
+    const stopPosition = positions.find(
+      (p: Record<string, any>) => p.event_ticker === 'KXFIXTURE-SETTLEMENT-STOP'
+    );
+    const stopQuoteBidCents = 20;
+    const stopLevelCents = stopPosition ? Number(stopPosition.stop_loss_cents) : null;
+    const stopBidSeenCents = stopPosition ? Number(stopPosition.current_bid_cents) : null;
+    const settlementStopCrossedAndSurvived = Boolean(
+      stopPosition &&
+        stopPosition.exit_style === 'settlement' &&
+        stopPosition.status === 'open' &&
+        stopLevelCents !== null &&
+        stopBidSeenCents !== null &&
+        stopBidSeenCents <= stopLevelCents &&
+        stopBidSeenCents === stopQuoteBidCents
+    );
+    // Every entry was stamped by the engine from one of the recorded ticks.
     const openedFromRecordedTick = positions.every((p) => {
       const t = Date.parse(p.opened_at);
-      return t >= first && t <= first + 5;
+      return tickTimes.some((iso) => Math.abs(t - Date.parse(iso)) <= 5);
     });
     const timeoutRow = rows.find((r) => r.status === 'exited_timeout');
     const allChecks =
@@ -270,8 +296,10 @@ async function main() {
       openedFromRecordedTick &&
       sumEngine === engineRealized &&
       sumIndependent === engineRealized &&
-      makerTrades.length > 0 &&
-      settlementTrades.length > 0;
+      settlementTrades.length > 0 &&
+      settlementStopCrossedAndSurvived &&
+      entryFloorHolds &&
+      edgeCapHolds;
 
     const verdict =
       mismatches.length === 0
@@ -312,6 +340,17 @@ async function main() {
         total_fees_match: entryFees + exitFees === Number(final.total_fees_cents),
         maker_trades: makerTrades.length,
         settlement_trades: settlementTrades.length,
+        entry_floor_cents: 30,
+        entry_floor_holds: entryFloorHolds,
+        entry_floor_violations: floorViolations.map((p: Record<string, any>) => p.entry_price_cents),
+        edge_cap_cents: 15,
+        edge_cap_holds: edgeCapHolds,
+        edge_cap_violations: capViolations.map((p: Record<string, any>) => p.edge_at_entry_cents),
+        settlement_stop_quote_bid_cents: stopQuoteBidCents,
+        settlement_stop_level_cents: stopLevelCents,
+        settlement_stop_bid_seen_cents: stopBidSeenCents,
+        settlement_stop_status: stopPosition?.status ?? null,
+        settlement_stop_crossed_and_survived: settlementStopCrossedAndSurvived,
         opened_at_from_recorded_tick: openedFromRecordedTick,
         timeout_age_ms: timeoutRow?.age_ms ?? null,
         timeout_over_20_min: (timeoutRow?.age_ms ?? 0) > 20 * 60 * 1000,

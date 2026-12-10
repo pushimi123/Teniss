@@ -2555,6 +2555,12 @@ const PAPER_RULES = {
   // floor is open at the user's request so the maker band can run: 20-29c loses
   // 9c over 7 bets with maker and 100c with settlement, while 30-85c pays.
   arb_price_range_cents: arbExitRule.price_range_cents as [number, number],
+  // The entry floor comes from the same rule file. 20-29c won 43% and lost 55c
+  // over 7 fills, while 30-85c with a capped edge won 58.3% and made 16c.
+  arb_entry_floor_cents: arbExitRule.entry_floor_cents as number,
+  // A model edge over this means a stale quote, not an early one: arb fills at
+  // 15c+ of edge won 1 of 6 and lost 192c. The surge lane already caps here.
+  arb_max_edge_cents: (arbExitRule as { max_edge_cents?: number }).max_edge_cents ?? 15,
   // The arb lane buys the Ask, so a wide book is drag, not a fee. Take only a
   // 3c book or tighter. The closed arb book does not store spread, so this gate
   // is a safeguard from live books, not a replay result.
@@ -2672,10 +2678,16 @@ function paperEntryFilterIssues(input: {
   const priceBand = input.isArbLane
     ? PAPER_RULES.arb_price_range_cents
     : PAPER_RULES.price_range_cents;
-  if (input.entryPriceCents < priceBand[0] || input.entryPriceCents > priceBand[1]) {
-    reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceBand[0]}-${priceBand[1]}`);
+  // The arb floor is the shared rule file's entry floor, not the band low: the
+  // exit bands still cover 20-29c for an older position.
+  const priceFloor = input.isArbLane ? PAPER_RULES.arb_entry_floor_cents : priceBand[0];
+  if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
+    reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
   }
   if (input.edgeCents > 25) reasons.push('edge-above-25');
+  if (input.isArbLane && input.edgeCents > PAPER_RULES.arb_max_edge_cents) {
+    reasons.push(`edge-above-${PAPER_RULES.arb_max_edge_cents}`);
+  }
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
   }
@@ -3486,6 +3498,8 @@ function buildPaperPortfolioResponse() {
     rules: {
       ...PAPER_RULES,
       arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
+      arb_entry_floor_cents: PAPER_RULES.arb_entry_floor_cents,
+      arb_max_edge_cents: PAPER_RULES.arb_max_edge_cents,
       // The per-band exit comes from the shared rule file, not the page.
       arb_exit_bands: ARB_EXIT_BANDS.map((b) => ({ lo: b.lo, hi: b.hi, exit: b.exit })),
     },
@@ -7941,7 +7955,7 @@ async function startServer() {
         name: 'arb-gates-outside-band',
         ...arbGates({ entryPriceCents: 90, fairProb: 100, edgeCents: 10 }),
         expect: 'reject',
-        must_include: ['arb-filter:', 'entry-price-90-outside-20-85'],
+        must_include: ['arb-filter:', 'entry-price-90-outside-30-85'],
         must_fail_at: ['filter'],
       },
       {

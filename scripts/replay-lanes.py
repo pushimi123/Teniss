@@ -272,7 +272,9 @@ def main():
 
     # The arbitrage lane has its own price band, separate from the value lane.
     # The floor and the per-band exit come from shared/arb-exit-bands.json.
-    ARB_LO, ARB_HI = ARB_RULE["price_range_cents"]
+    ARB_LO = ARB_RULE["entry_floor_cents"]
+    ARB_HI = ARB_RULE["price_range_cents"][1]
+    ARB_MAX_EDGE = ARB_RULE.get("max_edge_cents", 15)
 
     def arb_exit_style(entry):
         for band in ARB_RULE["bands"]:
@@ -287,7 +289,7 @@ def main():
             return False
         if x["fair"] < MIN_FAIR:
             return False
-        if x["edge"] < 7.5 or x["edge"] > 25:
+        if x["edge"] < 7.5 or x["edge"] > ARB_MAX_EDGE:
             return False
         if x["tour"] != "ITF" and x["edge"] < 14:
             return False

@@ -846,6 +846,9 @@ export interface PaperPortfolioResponse {
     value_lane_enabled?: boolean;
     arb_lane_enabled?: boolean;
     arb_min_edge_cents?: number;
+    // Entry floor and edge cap from shared/arb-exit-bands.json.
+    arb_entry_floor_cents?: number;
+    arb_max_edge_cents?: number;
     arb_price_range_cents?: [number, number];
     arb_max_spread_cents?: number;
     arb_exit_bands?: Array<{ lo: number; hi: number; exit: 'maker' | 'settlement' }>;

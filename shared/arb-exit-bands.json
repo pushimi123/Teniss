@@ -3,14 +3,24 @@
   "as_of": "2026-12-10",
   "source": "out/arb-maker-vs-hold-1210.json",
   "price_range_cents": [20, 85],
-  "entry_floor_cents": 20,
+  "entry_floor_cents": 30,
+  "max_edge_cents": 15,
   "floor_decision": {
     "shipped": true,
     "maker_pnl_cents": -12,
     "maker_bets": 7,
     "settlement_pnl_cents": -100,
     "settlement_bets": 7,
-    "note": "The user chose to open 20-29c so the maker rule can run. The 20-minute maker exit loses 12c over 7 bets; settlement loses 100c. The 30-85c bands pay and carry the lane."
+    "note": "The 20-29c band was opened so the maker rule could run. It loses 12c with maker and 100c with settlement, and its live win rate was 43%. The floor moved to 30c for win rate. The exit bands below still describe how an older position is closed."
+  },
+  "win_rate_evidence": {
+    "as_of": "2026-12-10",
+    "source": "data/kalshi/tennis/paper closed book, 51 arb fills",
+    "all_arb": { "bets": 51, "win_rate_pct": 45.1, "pnl_cents": -299 },
+    "price_30_85_edge_le_15": { "bets": 24, "win_rate_pct": 58.3, "pnl_cents": 16 },
+    "price_20_29": { "bets": 7, "win_rate_pct": 43, "pnl_cents": -55 },
+    "edge_above_15": { "bets": 6, "win_rate_pct": 17, "pnl_cents": -192 },
+    "note": "A settlement hold wins about as often as its entry price. Higher prices and a capped model edge raise the win rate; a 15c+ model edge marks a stale quote."
   },
   "bands": [
     {
