@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T11:45:15.755Z",
+  "generated_at": "2026-12-10T11:50:55.403Z",
   "fixture": "fixtures/arb-maker-recorded.json",
   "source": "shipped runPaperTradingTick, engine-placed entries, recorded quotes, recorded tick times",
   "rule_file": "shared/arb-exit-bands.json",
@@ -43,7 +43,7 @@
     "maker_bets": 7,
     "settlement_pnl_cents": -100,
     "settlement_bets": 7,
-    "note": "The 20-29c band was opened so the maker rule could run. It loses 12c with maker and 100c with settlement, and its live win rate was 43%. The floor moved to 30c for win rate. The exit bands below still describe how an older position is closed."
+    "note": "The 20-29c band was opened so the maker rule could run. It loses 12c with maker and 100c with settlement, and its live win rate was 43%. The floor moved to 30c for win rate, then to 35c: the 30-34c band won 54.5% of 22 closed fills, while 35c and up with a capped edge won 65.8% of 38. The exit bands below still describe how an older position is closed."
   },
   "timing": {
     "tick_times": [
@@ -58,7 +58,7 @@
   "verdict_detail": "The engine stored the right cents. The earlier evidence printed a 2-contract entry fee next to a 1-contract reading of the exit, so +27 and +2 looked like +12 and +1. The rows below show contracts, both fees and both realized values.",
   "trades": [
     {
-      "position_id": "paper_arb_1796893200000_hgq",
+      "position_id": "paper_arb_1796893200000_ipb",
       "event_ticker": "KXFIXTURE-SETTLEMENT-STOP",
       "player_name": "Hold Player",
       "exit_style": "settlement",
@@ -92,7 +92,7 @@
       "reconciles": true
     },
     {
-      "position_id": "paper_arb_1796893200000_xiv",
+      "position_id": "paper_arb_1796893200000_jho",
       "event_ticker": "KXFIXTURE-SETTLEMENT",
       "player_name": "Settle Player",
       "exit_style": "settlement",
@@ -140,7 +140,7 @@
     "total_fees_match": true,
     "maker_trades": 0,
     "settlement_trades": 2,
-    "entry_floor_cents": 30,
+    "entry_floor_cents": 35,
     "entry_floor_holds": true,
     "entry_floor_violations": [],
     "edge_cap_cents": 10,

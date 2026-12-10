@@ -678,8 +678,21 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: every lane now needs an entry price of at least 30¢ and at most 10¢ of model edge. The model ledger scores 73% on its pick, and the market favourite scores 74.1%, so the model has no edge over the price. A bigger claimed gap is model error: fills at 15¢+ won 2 of 11. Together the floor and the cap lift the holdout win rate from 43.7% to 65.2%. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. Every arb fill at 30¢ and up holds to the match result. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: every lane now needs an entry price of at least 35¢ and at most 10¢ of model edge. The model ledger scores 73% on its pick, and the market favourite scores 74.1%, so the model has no edge over the price. A bigger claimed gap is model error: fills at 15¢+ won 2 of 11. The 30–34¢ band won 54.5% of 22 closed fills, so the floor moved to 35¢. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. Every arb fill at 35¢ and up holds to the match result. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
           </p>
+          {portfolio?.gate_win_rate && (
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Replay of the closed book: the current rules accept{' '}
+              {portfolio.gate_win_rate.accepted_all_lanes.fills} fills and win{' '}
+              {portfolio.gate_win_rate.accepted_all_lanes.win_rate_pct}% of them (
+              {portfolio.gate_win_rate.accepted_all_lanes.wins}W–
+              {portfolio.gate_win_rate.accepted_all_lanes.losses}L). In the lanes that are on,{' '}
+              {portfolio.gate_win_rate.accepted_active_lanes.fills} fills win{' '}
+              {portfolio.gate_win_rate.accepted_active_lanes.win_rate_pct}%. All{' '}
+              {portfolio.gate_win_rate.all_fills.fills} closed fills win{' '}
+              {portfolio.gate_win_rate.all_fills.win_rate_pct}%.
+            </p>
+          )}
         </div>
       </section>
 

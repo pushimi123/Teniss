@@ -778,6 +778,19 @@ export interface PaperPortfolioResponse {
   net_pnl_cents: number;
   roi_pct: number;
   total_fees_cents: number;
+  // Win rate of the closed fills the current entry rules would accept, replayed
+  // from the stored book. The page win rate is history and stays as it is.
+  gate_win_rate?: {
+    rule: string;
+    basis: string;
+    all_fills: { fills: number; wins: number; losses: number; win_rate_pct: number };
+    accepted_all_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
+    before_active_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
+    accepted_active_lanes: { fills: number; wins: number; losses: number; win_rate_pct: number };
+    note: string;
+  };
+  deposits?: Array<{ at: string; amount_cents: number; note: string }>;
+  total_deposits_cents?: number;
   maker_stats?: {
     maker_orders_count: number;
     taker_orders_count: number;

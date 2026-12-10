@@ -3,7 +3,7 @@
   "as_of": "2026-12-10",
   "source": "out/arb-maker-vs-hold-1210.json",
   "price_range_cents": [20, 85],
-  "entry_floor_cents": 30,
+  "entry_floor_cents": 35,
   "entry_floor_applies_to_lanes": ["arb", "anytime-profit", "value"],
   "max_edge_cents": 10,
   "floor_decision": {
@@ -12,7 +12,7 @@
     "maker_bets": 7,
     "settlement_pnl_cents": -100,
     "settlement_bets": 7,
-    "note": "The 20-29c band was opened so the maker rule could run. It loses 12c with maker and 100c with settlement, and its live win rate was 43%. The floor moved to 30c for win rate. The exit bands below still describe how an older position is closed."
+    "note": "The 20-29c band was opened so the maker rule could run. It loses 12c with maker and 100c with settlement, and its live win rate was 43%. The floor moved to 30c for win rate, then to 35c: the 30-34c band won 54.5% of 22 closed fills, while 35c and up with a capped edge won 65.8% of 38. The exit bands below still describe how an older position is closed."
   },
   "win_rate_holdout": {
     "script": "scripts/win-rate-holdout.ts",
@@ -20,13 +20,13 @@
     "split": "fills sorted by opened_at, first 70% tune (168), last 30% holdout (71)",
     "shipped_gate": "entry price at or above entry_floor_cents and model edge at or below max_edge_cents on every lane",
     "baseline_holdout": { "wins": 31, "losses": 40, "win_rate_pct": 43.7 },
-    "holdout_after": { "wins": 15, "losses": 8, "win_rate_pct": 65.2 },
-    "overall_projected": { "fills": 60, "wins": 37, "losses": 23, "win_rate_pct": 61.7 },
-    "active_lane_projected": { "fills": 24, "wins": 16, "losses": 8, "win_rate_pct": 66.7 },
+    "holdout_after": { "wins": 11, "losses": 6, "win_rate_pct": 64.7 },
+    "overall_projected": { "fills": 38, "wins": 25, "losses": 13, "win_rate_pct": 65.8 },
+    "active_lane_projected": { "fills": 18, "wins": 11, "losses": 7, "win_rate_pct": 61.1 },
     "reverted": ["no_doubles", "no_challenger", "fair_below_60"],
     "already_shipped": ["price_floor"],
     "holds_not_shipped": ["price_floor_40", "model_pick"],
-    "note": "The model ledger scores 73% on its per-match pick while the market favourite scores 74.1%, so the model has no edge over the price. A big claimed edge is model error: fills at 15c+ of edge won 2 of 11. Capping the edge at 10c on top of the 30c floor raises the tuning half to 59.5% and the holdout to 65.2%, with positive P&L on both halves. The early exits are not the problem: they turned 17 right picks into losses (-261c) but also turned 56 wrong picks into wins (+822c)."
+    "note": "The model ledger scores 73% on its per-match pick while the market favourite scores 74.1%, so the model has no edge over the price. A big claimed edge is model error: fills at 15c+ of edge won 2 of 11. Capping the edge at 10c on top of a 35c floor accepts 38 of the 239 closed fills, and they won 65.8% (25W-13L); the tuning half won 66.7% of 21 and the holdout 64.7% of 17. The 30-34c band that the 35c floor removes won 54.5% of 22. The early exits are not the problem: they turned 17 right picks into losses (-261c) but also turned 56 wrong picks into wins (+822c)."
   },
   "win_rate_evidence": {
     "as_of": "2026-12-10",

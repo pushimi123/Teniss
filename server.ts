@@ -3461,6 +3461,28 @@ function buildPaperPortfolioResponse() {
       : null,
   };
 
+  // The page win rate is history. This is the win rate of the closed fills the
+  // current rule set would accept, measured from the same stored book.
+  const replayRows = (rows: PaperPosition[]) => {
+    const wins = rows.filter((p) => (p.realized_pnl_cents ?? 0) > 0).length;
+    return {
+      fills: rows.length,
+      wins,
+      losses: rows.length - wins,
+      win_rate_pct: rows.length ? Math.round((1000 * wins) / rows.length) / 10 : 0,
+    };
+  };
+  const replayAccepts = (p: PaperPosition) =>
+    p.entry_price_cents >= PAPER_RULES.min_entry_price_cents &&
+    Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents;
+  const replayAccepted = paperPortfolio.closed_positions.filter(replayAccepts);
+  const activeLaneFills = paperPortfolio.closed_positions.filter(
+    (p) => p.entry_lane === 'arb' || p.entry_lane === 'anytime-profit'
+  );
+  const replayAcceptedActive = replayAccepted.filter(
+    (p) => p.entry_lane === 'arb' || p.entry_lane === 'anytime-profit'
+  );
+
   return {
     bot_enabled: paperPortfolio.bot_enabled,
     execution_mode: 'resting_limit_maker' as const,
@@ -3482,6 +3504,15 @@ function buildPaperPortfolioResponse() {
       (sum, d) => sum + d.amount_cents,
       0
     ),
+    gate_win_rate: {
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane`,
+      basis: 'closed positions in storage; a win is realized P&L above 0',
+      all_fills: replayRows(paperPortfolio.closed_positions),
+      accepted_all_lanes: replayRows(replayAccepted),
+      before_active_lanes: replayRows(activeLaneFills),
+      accepted_active_lanes: replayRows(replayAcceptedActive),
+      note: 'History replayed through the current gate. It is not a promise about future fills.',
+    },
     maker_stats: {
       maker_orders_count: makerOrdersCount,
       taker_orders_count: takerOrdersCount,
@@ -8006,7 +8037,10 @@ async function startServer() {
         name: 'arb-gates-outside-band',
         ...arbGates({ entryPriceCents: 90, fairProb: 100, edgeCents: 10 }),
         expect: 'reject',
-        must_include: ['arb-filter:', 'entry-price-90-outside-30-85'],
+        must_include: [
+          'arb-filter:',
+          `entry-price-90-outside-${PAPER_RULES.arb_entry_floor_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
+        ],
         must_fail_at: ['filter'],
       },
       {
@@ -8043,7 +8077,10 @@ async function startServer() {
         name: 'arb-gates-under-floor',
         ...arbGates({ entryPriceCents: 25, fairProb: 33, edgeCents: 8 }),
         expect: 'reject',
-        must_include: ['arb-filter:', 'entry-price-25-outside-30-85'],
+        must_include: [
+          'arb-filter:',
+          `entry-price-25-outside-${PAPER_RULES.arb_entry_floor_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
+        ],
         must_fail_at: ['filter'],
       },
       {

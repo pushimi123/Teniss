@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T11:45:13.694Z",
+  "generated_at": "2026-12-10T11:50:38.126Z",
   "book": "fixtures/paper-book-1210.json",
   "rule_file": "shared/arb-exit-bands.json",
   "split": {
@@ -30,48 +30,48 @@
   "gates": [
     {
       "name": "price_floor",
-      "note": "entry price at or above 30c on every lane",
+      "note": "entry price at or above 35c on every lane",
       "tune": {
-        "fills": 40,
-        "wins": 23,
-        "losses": 17,
-        "win_rate_pct": 57.5,
-        "full_stops": 13,
-        "pnl_cents": 94
-      },
-      "holdout": {
-        "fills": 44,
-        "wins": 23,
-        "losses": 21,
-        "win_rate_pct": 52.3,
-        "full_stops": 16,
-        "pnl_cents": -215
-      },
-      "tune_gain_pct": 11.7,
-      "holdout_gain_pct": 8.6,
-      "holds_out": true
-    },
-    {
-      "name": "floor_and_edge_cap",
-      "note": "entry price at or above 30c and model edge at or below 10c on every lane",
-      "tune": {
-        "fills": 37,
-        "wins": 22,
-        "losses": 15,
-        "win_rate_pct": 59.5,
-        "full_stops": 12,
-        "pnl_cents": 110
-      },
-      "holdout": {
         "fills": 23,
         "wins": 15,
         "losses": 8,
         "win_rate_pct": 65.2,
-        "full_stops": 6,
-        "pnl_cents": 58
+        "full_stops": 5,
+        "pnl_cents": 59
       },
-      "tune_gain_pct": 13.7,
-      "holdout_gain_pct": 21.5,
+      "holdout": {
+        "fills": 34,
+        "wins": 18,
+        "losses": 16,
+        "win_rate_pct": 52.9,
+        "full_stops": 13,
+        "pnl_cents": -139
+      },
+      "tune_gain_pct": 19.4,
+      "holdout_gain_pct": 9.2,
+      "holds_out": true
+    },
+    {
+      "name": "floor_and_edge_cap",
+      "note": "entry price at or above 35c and model edge at or below 10c on every lane",
+      "tune": {
+        "fills": 21,
+        "wins": 14,
+        "losses": 7,
+        "win_rate_pct": 66.7,
+        "full_stops": 5,
+        "pnl_cents": 56
+      },
+      "holdout": {
+        "fills": 17,
+        "wins": 11,
+        "losses": 6,
+        "win_rate_pct": 64.7,
+        "full_stops": 5,
+        "pnl_cents": 72
+      },
+      "tune_gain_pct": 20.9,
+      "holdout_gain_pct": 21,
       "holds_out": true
     },
     {
@@ -192,40 +192,40 @@
   ],
   "shipped": {
     "name": "floor_and_edge_cap",
-    "floor_cents": 30,
+    "floor_cents": 35,
     "max_edge_cents": 10,
-    "note": "entry price at or above 30c and model edge at or below 10c on every lane",
+    "note": "entry price at or above 35c and model edge at or below 10c on every lane",
     "holdout": {
-      "fills": 23,
-      "wins": 15,
-      "losses": 8,
-      "win_rate_pct": 65.2,
-      "full_stops": 6,
-      "pnl_cents": 58
+      "fills": 17,
+      "wins": 11,
+      "losses": 6,
+      "win_rate_pct": 64.7,
+      "full_stops": 5,
+      "pnl_cents": 72
     },
     "holdout_vs_baseline": {
       "wins_before": 31,
       "losses_before": 40,
-      "wins_after": 15,
-      "losses_after": 8,
+      "wins_after": 11,
+      "losses_after": 6,
       "win_rate_before_pct": 43.7,
-      "win_rate_after_pct": 65.2
+      "win_rate_after_pct": 64.7
     },
     "overall_projected": {
-      "fills": 60,
-      "wins": 37,
-      "losses": 23,
-      "win_rate_pct": 61.7,
-      "full_stops": 18,
-      "pnl_cents": 168
+      "fills": 38,
+      "wins": 25,
+      "losses": 13,
+      "win_rate_pct": 65.8,
+      "full_stops": 10,
+      "pnl_cents": 128
     },
     "active_lane_projected": {
-      "fills": 24,
-      "wins": 16,
-      "losses": 8,
-      "win_rate_pct": 66.7,
-      "full_stops": 7,
-      "pnl_cents": 78
+      "fills": 18,
+      "wins": 11,
+      "losses": 7,
+      "win_rate_pct": 61.1,
+      "full_stops": 6,
+      "pnl_cents": 12
     },
     "reverted": [
       "no_doubles",
