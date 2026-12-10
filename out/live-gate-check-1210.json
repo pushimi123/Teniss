@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-10T20:21:04.601Z",
+  "generated_at": "2026-12-10T20:51:24.472Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "223dead-dirty",
-    "built_at": "2026-12-10T20:13:46.332Z",
-    "code_hash": "45f1e3287070",
-    "local_code_hash": "45f1e3287070",
+    "commit": "3c46ebd",
+    "built_at": "2026-12-10T20:48:12.345Z",
+    "code_hash": "4eee409be8e6",
+    "local_code_hash": "4eee409be8e6",
     "runtime_files": [
       "server.ts",
       "worker/entry.ts",
@@ -136,11 +136,24 @@
   "closed_rows": 265,
   "bands_source": "shared/arb-exit-bands.json, bundled by worker/build.mjs",
   "live_account": {
-    "cash_cents": 1483,
-    "open_cost_cents": 567,
-    "open_positions": 10,
-    "deploy_room_cents": 1278,
+    "cash_cents": 1385,
+    "open_cost_cents": 665,
+    "open_positions": 11,
+    "deploy_room_cents": 1180,
     "open_holds": [
+      {
+        "event_ticker": "KXITFMATCH-26DEC10BRAVAN",
+        "player_name": "Micah Braswell",
+        "lane": "value",
+        "status": "open",
+        "entry_price_cents": 49,
+        "current_bid_cents": 53,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 98,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
       {
         "event_ticker": "KXITFMATCH-26DEC10OCOBRU",
         "player_name": "Gianluca Brunkow",
@@ -160,7 +173,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 46,
-        "current_bid_cents": 44,
+        "current_bid_cents": 99,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 46,
@@ -186,7 +199,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 59,
-        "current_bid_cents": 88,
+        "current_bid_cents": 99,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 61,
@@ -212,7 +225,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 49,
-        "current_bid_cents": 94,
+        "current_bid_cents": 99,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 49,
@@ -225,7 +238,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 72,
-        "current_bid_cents": 70,
+        "current_bid_cents": 71,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 72,
@@ -238,7 +251,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 43,
-        "current_bid_cents": 45,
+        "current_bid_cents": 37,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 45,
@@ -264,7 +277,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 47,
-        "current_bid_cents": 46,
+        "current_bid_cents": 47,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 49,
@@ -280,7 +293,37 @@
   },
   "verdicts": [
     {
-      "label": "open_1_Gianluca Brunkow",
+      "label": "open_1_Micah Braswell",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 55,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": false,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 49,
+        "edge_cents": 6.2
+      }
+    },
+    {
+      "label": "open_2_Gianluca Brunkow",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -310,7 +353,7 @@
       }
     },
     {
-      "label": "open_2_James Connel",
+      "label": "open_3_James Connel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -344,7 +387,7 @@
       }
     },
     {
-      "label": "open_3_Nuria Brancaccio",
+      "label": "open_4_Nuria Brancaccio",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -374,7 +417,7 @@
       }
     },
     {
-      "label": "open_4_Aran Teixido Garcia",
+      "label": "open_5_Aran Teixido Garcia",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -404,7 +447,7 @@
       }
     },
     {
-      "label": "open_5_Hanna Chang",
+      "label": "open_6_Hanna Chang",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -438,7 +481,7 @@
       }
     },
     {
-      "label": "open_6_Rasheeda McAdoo",
+      "label": "open_7_Rasheeda McAdoo",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -468,7 +511,7 @@
       }
     },
     {
-      "label": "open_7_Archie Stewart",
+      "label": "open_8_Archie Stewart",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -498,7 +541,7 @@
       }
     },
     {
-      "label": "open_8_Anais Gabriel",
+      "label": "open_9_Anais Gabriel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -532,7 +575,7 @@
       }
     },
     {
-      "label": "open_9_Chen Dong / Lachlan Vickery",
+      "label": "open_10_Chen Dong / Lachlan Vickery",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -567,7 +610,7 @@
       }
     },
     {
-      "label": "open_10_Kayo Nishimura",
+      "label": "open_11_Kayo Nishimura",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,

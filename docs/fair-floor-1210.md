@@ -113,10 +113,42 @@ Two paths do fire, and both were checked on the live site:
    running the app. Verified: a plain `GET /` with the book an idle minute old
    moved `last_tick_at` from 20:46:00Z to 20:47:35Z and settled a held win.
 
-The five-minute `schedule` trigger is still not firing: both scan workflows
-show `state: active` and zero runs with `event=schedule`. The runs that did
-appear were pushed by `freebuff-web[bot]`, and GitHub ties a schedule to the
-actor who last changed the cron line, so a bot-owned schedule is the likely
-cause. A change to the cron line pushed from the owner's own GitHub account, or
-the Enable workflow button on the Actions tab, is the fix. Until then, ticks
-come from page traffic and from pushes to `main`.
+The five-minute `schedule` trigger never fired: both scan workflows showed
+`state: active` and zero runs with `event=schedule`. So the loop does not use it.
+
+### The self-re-arming loop (`paper-loop.yml`)
+
+GitHub still creates a run when the repository token calls `workflow_dispatch`
+(the one event exempt from the token rule, besides `repository_dispatch`), so
+`paper-loop.yml` dispatches itself. Its first step calls the dispatch API for
+`paper-loop.yml` on `main` with `actions: write`; the queued run waits on the
+`paper-loop` concurrency group, so the chain is continuous and only one run
+trades. Each run then scans the live site four times, five minutes apart.
+
+Observed on 10 December 2026:
+
+| run (created) | event | scans recorded in the book |
+| --- | --- | --- |
+| 20:53:26Z | push (starter) | 20:53:35Z, 20:58:41Z, 21:03:45Z, 21:08:49Z |
+| 20:53:32Z | workflow_dispatch (queued by the starter) | 21:09:01Z, 21:14:13Z |
+
+Every row is `source=github-actions` in the book's `scan_history`, written with
+no page open and nobody calling the endpoint. Runs show the chain re-arming:
+the starter queued the 20:53:32Z run six seconds after it began, and that run
+queued the next one at 21:08:56Z while it was still in progress. The successor is
+queued first, so a failed scan cannot break the chain.
+
+The deployed build served every scan. `/api/health` reports
+`min_model_fair_prob: 55` throughout, and the book's own rule text reads the 55%
+floor.
+
+Two positions were placed by the unattended scans, through the real path, with
+the 55% floor:
+
+| opened | event | price | contracts | cost | model fair | lane |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20:50:48Z | KXITFMATCH-26DEC10BRAVAN | 49c | 2 | 98c | 55.2 | value |
+| 21:09:57Z | KXITFMATCH-26DEC10TORGEO | 81c | 2 | 162c | 87 | value (maker) |
+
+To stop the chain, disable `paper-loop` in the Actions tab; the queued run ends
+and no new one is dispatched.
