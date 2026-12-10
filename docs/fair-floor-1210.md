@@ -96,12 +96,27 @@ effect at this sample size.
 
 ## Unattended trading
 
-The five-minute GitHub workflow `paper-scan` has never had a `schedule` run.
-GitHub keeps the schedule record per workflow file and the record survives a
-rename, so `.github/workflows/paper-tick.yml` is a new file with its own
-schedule. The site platform manifest has no `triggers` field (a `crons` entry
-is rejected as an unknown field), and a Worker cannot fetch its own hostname:
-`/paper/self-ping` returns `reached: true, status: 522`. The page still ticks the
-book on every portfolio read, and the worker now also carries a `scheduled`
-handler that runs the same `/paper/scan` route, tagged `cloudflare-cron`, for
-the day the platform exposes a cron field.
+The site platform manifest has no `triggers` field (a `crons` entry is rejected
+as an unknown field), and a Worker cannot fetch its own hostname:
+`/paper/self-ping` returns `reached: true, status: 522`. So the deployed Worker
+cannot schedule itself.
+
+Two paths do fire, and both were checked on the live site:
+
+1. **GitHub runner.** `.github/workflows/paper-tick.yml` calls `/paper/scan`.
+   Its push trigger ran at 20:27:32Z, 20:30:51Z and 20:48:34Z with no page open,
+   and the book recorded each scan as `source=github-actions` at 20:27:41Z,
+   20:31:00Z and 20:48:42Z. The new 55% floor was active in all of them
+   (`pass=1`, `pass=1`, `pass=2`, placed 0 because no fresh event cleared it).
+2. **The landing page.** The worker now starts one background scan when `/` or
+   `/index.html` is fetched, so a crawler or a plain page check trades without
+   running the app. Verified: a plain `GET /` with the book an idle minute old
+   moved `last_tick_at` from 20:46:00Z to 20:47:35Z and settled a held win.
+
+The five-minute `schedule` trigger is still not firing: both scan workflows
+show `state: active` and zero runs with `event=schedule`. The runs that did
+appear were pushed by `freebuff-web[bot]`, and GitHub ties a schedule to the
+actor who last changed the cron line, so a bot-owned schedule is the likely
+cause. A change to the cron line pushed from the owner's own GitHub account, or
+the Enable workflow button on the Actions tab, is the fix. Until then, ticks
+come from page traffic and from pushes to `main`.
