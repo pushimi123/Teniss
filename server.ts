@@ -2452,6 +2452,7 @@ interface PaperPosition {
   result?: 'yes' | 'no' | 'void' | null;
   // Why the last settlement lookup failed. Cleared on a good reply.
   settlement_error?: string | null;
+  settlement_stage?: string | null;
   // Set only while a position is held past its profit target.
   hold_reason?: string | null;
   peak_bid_cents?: number | null;
@@ -3978,6 +3979,8 @@ async function paperTradingTickCore(
       } else {
         // Absent from the open board. If the last recorded bid already hit the
         // position's own stop or target, close it now instead of waiting forever.
+        pos.settlement_stage = 'board-absent';
+        mutated = true;
         const storedBid = pos.current_bid_cents ?? 0;
         // Only a market that is truly off the board may close on its last
         // stored bid. A board market with no quote must go to the result check.
@@ -4057,6 +4060,8 @@ async function paperTradingTickCore(
           pos.current_ask_cents = norm.yes_ask;
           pos.updated_at = nowIso;
           pos.settlement_error = null;
+          pos.settlement_stage = `checked ${norm.status}/${norm.result}`;
+          mutated = true;
 
           const isFinal =
             norm.status === 'settled' ||
@@ -4257,6 +4262,7 @@ async function paperTradingTickCore(
           // Keep the position open until Kalshi returns a result, but state why
           // the check failed so a stuck row is visible on the book.
           pos.settlement_error = err instanceof Error ? err.message : 'settlement check failed';
+          pos.settlement_stage = `error ${pos.settlement_error}`;
           mutated = true;
         }
         remainingOpen.push(pos);
