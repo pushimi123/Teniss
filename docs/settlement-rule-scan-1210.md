@@ -4,7 +4,7 @@ Question: Can any entry rule raise the real settlement win rate, out of sample?
 
 - Book: `fixtures/paper-book-1210.json` (239 closed fills, 231 with a real Kalshi result, 195 markets).
 - Split: fills sorted by opened_at, first 70% in-sample, last 30% out-of-sample, cut at 2026-12-09T14:04:17.687Z.
-- Live gate held fixed: floor 30c, edge cap 10c, margin 8c.
+- Gate at scan time: floor 40c, model fair 50% or more, edge cap 20c, margin 0c.
 - Settlement win means the side the bot bought is the side that won the match.
 - Price baseline is the mean entry price: the market's own win chance. A rule that only buys favourites is not an edge.
 
@@ -39,7 +39,7 @@ In-sample numbers are in `out/settlement-rule-scan-1210.json` under each rule.
 
 ## Verdict
 
-No rule clears the 30-settled-fill out-of-sample bar. One candidate for approval: entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held, but the live exits are a different rule and give most of it back.
+No rule clears the 30-settled-fill out-of-sample bar on its own. The rule shipped on 10 Dec is entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held. Its count is under the 30-fill bar, so new fills must confirm it.
 
 A rule is judged on 30 or more settled out-of-sample fills, a win rate above the mean entry price with the Wilson 95% lower bound also above it, a win rate at least 3 points above the no-filter holdout, and no worse hold-to-settlement money per fill. Fifteen rules are tested on the same book, so a lone p near 0.05 is not proof.
 
@@ -52,7 +52,7 @@ A rule is judged on 30 or more settled out-of-sample fills, a win rate above the
 - Money at settlement: +544c on the holdout (22.67c a fill).
 - The out-of-sample half holds 24 settled fills, under the 30-fill bar, and 15 rules were scanned, so one p below 0.05 is suggestive, not proof. The current exits give the edge back: on the same out-of-sample fills the recorded exits won 51.7% and made -101c, against 75% and +544c if held.
 
-Status: candidate for the user to approve. The live gate is unchanged at the 8c margin.
+Status: shipped on 10 Dec 2026. The live gate now matches this rule.
 
 ## Near misses
 

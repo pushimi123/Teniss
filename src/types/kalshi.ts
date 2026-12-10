@@ -697,6 +697,8 @@ export interface PaperPosition {
   updated_at: string;
   closed_at: string | null;
   settlement_time_source?: 'kalshi' | 'backfill' | 'discovery';
+  // The match result, stored when the position settles. Older rows have none.
+  result?: 'yes' | 'no' | 'void' | null;
   hold_reason?: string | null;
   peak_bid_cents?: number | null;
   trailing_stop_cents?: number | null;
@@ -864,6 +866,8 @@ export interface PaperPortfolioResponse {
     arb_max_spread_cents?: number;
     // Minimum gap between the model fair and the entry price.
     min_entry_margin_cents?: number;
+    // The model must rate the side a favourite at this percentage or more.
+    min_model_fair_prob?: number;
     arb_exit_bands?: Array<{ lo: number; hi: number; exit: 'maker' | 'settlement' }>;
     anytime_enabled?: boolean;
     anytime_live_win_enabled?: boolean;

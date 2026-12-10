@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T13:04:47.368Z",
+  "generated_at": "2026-12-10T13:57:33.709Z",
   "question": "Can any entry rule raise the real settlement win rate, out of sample?",
   "book": "fixtures/paper-book-1210.json",
   "cache": "fixtures/market-results-1210.json",
@@ -12,9 +12,10 @@
     "unique_markets": 195
   },
   "gate_now": {
-    "entry_floor_cents": 30,
-    "max_edge_cents": 10,
-    "min_entry_margin_cents": 8
+    "entry_floor_cents": 40,
+    "min_model_fair_prob": 50,
+    "max_edge_cents": 20,
+    "min_entry_margin_cents": 0
   },
   "no_filter": {
     "all": {
@@ -1389,7 +1390,7 @@
   "candidate_for_approval": {
     "name": "price>=40",
     "note": "skip the 30-39c band",
-    "status": "candidate for the user to approve; the live gate is unchanged",
+    "status": "shipped on 10 Dec 2026: the live gate is floor 40c, model fair 50% or more, edge cap 20c, no margin, hold to settlement",
     "thresholds": "entry price at or above 40c, and hold the position to settlement instead of the take-profit and stop",
     "tune": {
       "fills": 14,
@@ -1846,7 +1847,7 @@
     }
   ],
   "margin_trap_rules": [],
-  "verdict": "No rule clears the 30-settled-fill out-of-sample bar. One candidate for approval: entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held, but the live exits are a different rule and give most of it back.",
+  "verdict": "No rule clears the 30-settled-fill out-of-sample bar on its own. The rule shipped on 10 Dec is entry price at or above 40c with a hold to settlement. It won 75% of 24 settled out-of-sample fills against a 51.1% price baseline (p = 0.023) and paid +544c if held. Its count is under the 30-fill bar, so new fills must confirm it.",
   "sample_note": "A rule is judged on 30 or more settled out-of-sample fills, a win rate above the mean entry price with the Wilson 95% lower bound also above it, a win rate at least 3 points above the no-filter holdout, and no worse hold-to-settlement money per fill. Fifteen rules are tested on the same book, so a lone p near 0.05 is not proof.",
   "run_passes": true
 }

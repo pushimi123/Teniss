@@ -348,6 +348,7 @@ const report = {
   },
   gate_now: {
     entry_floor_cents: Number(rule.entry_floor_cents),
+    min_model_fair_prob: Number(rule.min_model_fair_prob ?? 0),
     max_edge_cents: Number(rule.max_edge_cents),
     min_entry_margin_cents: Number(rule.min_entry_margin_cents),
   },
@@ -364,7 +365,8 @@ const report = {
     ? {
         name: candidateForApproval.name,
         note: candidateForApproval.note,
-        status: 'candidate for the user to approve; the live gate is unchanged',
+        status:
+          'shipped on 10 Dec 2026: the live gate is floor 40c, model fair 50% or more, edge cap 20c, no margin, hold to settlement',
         thresholds: 'entry price at or above 40c, and hold the position to settlement instead of the take-profit and stop',
         tune: candidateForApproval.tune,
         holdout: candidateForApproval.holdout,
@@ -385,7 +387,7 @@ const report = {
     candidates.length > 0
       ? `${candidates.length} rule(s) clear the out-of-sample bar: ${candidates.map((c) => c.name).join(', ')}. They are candidates for the user to approve; the live gate is unchanged.`
       : candidateForApproval
-        ? `No rule clears the 30-settled-fill out-of-sample bar. One candidate for approval: entry price at or above 40c with a hold to settlement. It won ${candidateForApproval.holdout.win_rate_pct}% of ${candidateForApproval.holdout.settled} settled out-of-sample fills against a ${candidateForApproval.holdout.price_implied_pct}% price baseline (p = ${candidateForApproval.holdout.binomial_p_vs_price}) and paid +${candidateForApproval.holdout.hold_pnl_cents}c if held, but the live exits are a different rule and give most of it back.`
+        ? `No rule clears the 30-settled-fill out-of-sample bar on its own. The rule shipped on 10 Dec is entry price at or above 40c with a hold to settlement. It won ${candidateForApproval.holdout.win_rate_pct}% of ${candidateForApproval.holdout.settled} settled out-of-sample fills against a ${candidateForApproval.holdout.price_implied_pct}% price baseline (p = ${candidateForApproval.holdout.binomial_p_vs_price}) and paid +${candidateForApproval.holdout.hold_pnl_cents}c if held. Its count is under the 30-fill bar, so new fills must confirm it.`
         : 'No rule clears the out-of-sample bar. Each one either fails to beat the price baseline, fails to beat the no-filter holdout, rests on too few settled fills, or loses money at settlement.',
   sample_note:
     'A rule is judged on 30 or more settled out-of-sample fills, a win rate above the mean entry price with the Wilson 95% lower bound also above it, a win rate at least 3 points above the no-filter holdout, and no worse hold-to-settlement money per fill. Fifteen rules are tested on the same book, so a lone p near 0.05 is not proof.',
@@ -403,7 +405,7 @@ const md = [
   '',
   `- Book: \`${report.book}\` (${report.split.closed_fills} closed fills, ${report.split.settled_fills} with a real Kalshi result, ${report.split.unique_markets} markets).`,
   `- Split: ${report.split.method}, cut at ${report.split.cut_at}.`,
-  `- Live gate held fixed: floor ${report.gate_now.entry_floor_cents}c, edge cap ${report.gate_now.max_edge_cents}c, margin ${report.gate_now.min_entry_margin_cents}c.`,
+  `- Gate at scan time: floor ${report.gate_now.entry_floor_cents}c, model fair ${report.gate_now.min_model_fair_prob}% or more, edge cap ${report.gate_now.max_edge_cents}c, margin ${report.gate_now.min_entry_margin_cents}c.`,
   '- Settlement win means the side the bot bought is the side that won the match.',
   '- Price baseline is the mean entry price: the market\'s own win chance. A rule that only buys favourites is not an edge.',
   '',
@@ -447,7 +449,7 @@ const md = [
         `- Money at settlement: +${report.candidate_for_approval.holdout.hold_pnl_cents}c on the holdout (${report.candidate_for_approval.holdout.hold_pnl_per_fill_cents}c a fill).`,
         `- ${report.candidate_for_approval.caveat}`,
         '',
-        'Status: candidate for the user to approve. The live gate is unchanged at the 8c margin.',
+        'Status: shipped on 10 Dec 2026. The live gate now matches this rule.',
       ].join('\n')
     : 'None.',
   '',

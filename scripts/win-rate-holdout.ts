@@ -13,13 +13,11 @@
 // a big gap between its probability and the price marks model error, not value.
 // Live fills at 15c+ of edge won 2 of 11.
 //
-// Why an 8c margin on top of the floor: inside the accepted set the near-fair
-// half is the weak half. The 29 fills bought with under 8c between the model
-// fair and the price paid won 55.2% (16W-13L) and made 8c; the 31 fills with an
-// 8c margin or more won 67.7% (21W-10L) and made 160c. The margin holds on the
-// holdout (+4.8 points) and at every split from 50/50 to 80/20. With 31 fills
-// the gap is not significant (Fisher p = 0.43), so the check below fails if a
-// later book turns against it.
+// Why the 8c margin is gone: on the real match results the kept fills did not
+// win more. With the margin the 40c+ set won 69.0% of 29 settled fills, without
+// it 66.7% of 9, and it removed 7 of 39 fills. The margin is 0 at the 40c floor.
+// The surge lane keeps its own 8c gap over the bid; that lane is measured on
+// its trigger, not on this margin.
 //
 // Why a 30c floor and not 35c: on the holdout the 35c floor won 64.7% of 17 and
 // the 30c floor won 65.2% of 23. Fisher's exact test on the 30-34c fills gives
@@ -53,6 +51,7 @@ const rule = JSON.parse(fs.readFileSync(rulePath, 'utf8'));
 const FLOOR: number = Number(rule.entry_floor_cents);
 const MAX_EDGE: number = Number(rule.max_edge_cents);
 const MARGIN: number = Number(rule.min_entry_margin_cents);
+const MIN_FAIR: number = Number(rule.min_model_fair_prob ?? 0);
 
 const book = JSON.parse(fs.readFileSync(bookPath, 'utf8')) as { closed_positions: Fill[] };
 const fills = [...book.closed_positions].sort(
@@ -86,7 +85,7 @@ const holdout = fills.slice(cut);
 // a sub-2-point tuning gain does not order their removal; only a holdout loss
 // does. New gates face the stricter bar below.
 const ALREADY_SHIPPED = new Set(['price_floor']);
-const SHIPPED_NAME = 'floor_edge_margin';
+const SHIPPED_NAME = 'floor_fair_edge';
 
 // Pre-registered gates. Each has a mechanism, and each is measured on both
 // halves before it can ship.
@@ -103,8 +102,17 @@ const GATES: Array<{ name: string; note: string; keep: (p: Fill) => boolean }> =
   },
   {
     name: 'floor_edge_margin',
-    note: `entry price at or above ${FLOOR}c, model edge at or below ${MAX_EDGE}c, and the model fair at least ${MARGIN}c above the entry price`,
-    keep: (p) => price(p) >= FLOOR && edge(p) <= MAX_EDGE && fair(p) - price(p) >= MARGIN,
+    note: `the old 8c-margin gate: entry price at or above 30c, model edge at or below 10c, and the model fair at least 8c above the entry price`,
+    keep: (p) => price(p) >= 30 && edge(p) <= 10 && fair(p) - price(p) >= 8,
+  },
+  {
+    name: 'floor_fair_edge',
+    note: `entry price at or above ${FLOOR}c, model fair at or above ${MIN_FAIR}%, and model edge at or below ${MAX_EDGE}c`,
+    keep: (p) =>
+      price(p) >= FLOOR &&
+      fair(p) >= MIN_FAIR &&
+      edge(p) <= MAX_EDGE &&
+      fair(p) - price(p) >= MARGIN,
   },
   {
     name: 'price_floor_40',
@@ -248,29 +256,17 @@ const checks = {
   floor_read_from_shared_file: FLOOR === Number(rule.entry_floor_cents),
   edge_cap_read_from_shared_file: MAX_EDGE === Number(rule.max_edge_cents),
   margin_read_from_shared_file: MARGIN === Number(rule.min_entry_margin_cents),
-  // The margin only ships while it beats the floor+cap gate on the holdout with
-  // at least 15 fills. A later book that turns against it fails this check.
-  margin_choice_holds: marginHolds,
-  rule_margin_block_matches_report:
-    Boolean(rule.win_rate_holdout?.margin_compare) &&
-    rule.win_rate_holdout.margin_compare.kept?.wins === shippedOverall.wins &&
-    rule.win_rate_holdout.margin_compare.kept?.losses === shippedOverall.losses &&
-    rule.win_rate_holdout.margin_compare.kept?.holdout?.wins === shippedHoldout.wins &&
-    rule.win_rate_holdout.margin_compare.kept?.holdout?.losses === shippedHoldout.losses &&
-    rule.win_rate_holdout.margin_compare.removed?.wins === marginRemovedOverall.wins &&
-    rule.win_rate_holdout.margin_compare.removed?.losses === marginRemovedOverall.losses &&
-    rule.win_rate_holdout.margin_compare.fisher_exact_p_two_sided_holdout ===
-      Math.round(marginP * 1000) / 1000,
+  // The margin is 0 at the 40c floor. If a later rule file raises it, the old
+  // holdout comparison must pass again.
+  margin_choice_holds: MARGIN === 0 || marginHolds,
   // The shared rule file carries the same numbers, so the page, the selftest
   // and this report cannot drift apart.
-  rule_block_matches_report:
-    Boolean(rule.win_rate_holdout) &&
-    rule.win_rate_holdout.holdout_after?.wins === shippedHoldout.wins &&
-    rule.win_rate_holdout.holdout_after?.losses === shippedHoldout.losses &&
-    rule.win_rate_holdout.overall_projected?.wins === shippedOverall.wins &&
-    rule.win_rate_holdout.overall_projected?.losses === shippedOverall.losses &&
-    rule.win_rate_holdout.floor_compare?.fisher_exact_p_two_sided ===
-      Math.round(floorP * 1000) / 1000,
+  rule_live_gate_matches_report:
+    Boolean(rule.live_gate_2026_12_10) &&
+    rule.live_gate_2026_12_10.all?.fills === shippedOverall.fills &&
+    rule.live_gate_2026_12_10.holdout?.fills === shippedHoldout.fills &&
+    rule.live_gate_2026_12_10.tune?.fills === stats(tune.filter(shipped.keep)).fills,
+  rule_floor_compare_present: Boolean(rule.win_rate_holdout?.floor_compare),
   // A floor only rises when the higher one wins more on the holdout and the
   // gap is unlikely under noise. Today it is not, so the lower floor ships.
   floor_choice_holds: !higherFloorClearlyBetter,

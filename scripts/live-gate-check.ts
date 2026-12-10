@@ -81,15 +81,22 @@ const probes: Candidate[] = [
     label: 'under_floor_25c',
     body: { lane: 'arb', entry_price_cents: 25, fair_prob: 33, edge_cents: 8, tour_group: 'ITF' },
     expect: 'reject',
-    must_include: ['entry-price-25-outside-30-85'],
-    why: 'below the 30c entry floor',
+    must_include: ['entry-price-25-outside-40-85'],
+    why: 'below the 40c entry floor',
   },
   {
-    label: 'near_miss_old_rules_45c_edge13',
-    body: { lane: 'arb', entry_price_cents: 45, fair_prob: 58, edge_cents: 13, tour_group: 'ITF' },
+    label: 'near_miss_old_rules_45c_edge21',
+    body: { lane: 'arb', entry_price_cents: 45, fair_prob: 66, edge_cents: 21, tour_group: 'ITF' },
     expect: 'reject',
-    must_include: ['edge-above-10'],
-    why: 'passed the old 30c floor and 15c edge cap, fails the shipped 10c cap',
+    must_include: ['edge-above-20'],
+    why: 'passed the old 10c edge cap, fails the shipped 20c cap',
+  },
+  {
+    label: 'fair_below_50c',
+    body: { lane: 'arb', entry_price_cents: 45, fair_prob: 49, edge_cents: 4, tour_group: 'ITF' },
+    expect: 'reject',
+    must_include: ['fair-49-below-50'],
+    why: 'the model does not rate the side a favourite at a 40c+ price',
   },
   {
     label: 'in_band_45c_edge9',
@@ -105,7 +112,7 @@ const probes: Candidate[] = [
       bot_enabled: true,
     },
     expect: 'admit',
-    why: 'inside the 30c floor and the 10c edge cap, with enough cash',
+    why: 'inside the 40c floor and the 20c edge cap, model fair 54%, with enough cash',
   },
 ];
 
@@ -131,6 +138,7 @@ for (const c of [...holdCandidates, ...probes]) {
     bands_seen: r.bands,
     floor_ok: r.rules?.floor_ok,
     edge_ok: r.rules?.edge_ok,
+    fair_ok: r.rules?.fair_ok,
     arb_min_edge_ok: r.rules?.arb_min_edge_ok,
     passed: matched && named,
     hold_state:
@@ -148,9 +156,11 @@ const bands = health.paper_gate ?? {};
 const checks = {
   deployed_commit_matches_selftest: health.build?.commit === selftest.build?.commit,
   deployed_code_hash_matches_committed: health.build?.code_hash === localHash,
-  health_floor_30: Number(bands.entry_floor_cents) === 30,
-  health_edge_cap_10: Number(bands.max_model_edge_cents) === 10,
-  health_margin_8: Number(bands.min_entry_margin_cents) === 8,
+  health_floor_40: Number(bands.entry_floor_cents) === 40,
+  health_edge_cap_20: Number(bands.max_model_edge_cents) === 20,
+  health_margin_0: Number(bands.min_entry_margin_cents) === 0,
+  health_fair_50: Number(bands.min_model_fair_prob) === 50,
+  health_anytime_edge_10: Number(bands.anytime_max_ask_edge_cents) === 10,
   health_arb_min_edge_7_5: Number(bands.arb_min_edge_cents) === 7.5,
   selftest_passes: selftest.passed === true,
   selftest_has_under_floor_case: (selftest.cases ?? []).some(
@@ -161,7 +171,8 @@ const checks = {
   ),
   under_floor_rejected: results.find((r) => r.label === 'under_floor_25c')?.passed === true,
   near_miss_over_cap_rejected:
-    results.find((r) => r.label === 'near_miss_old_rules_45c_edge13')?.passed === true,
+    results.find((r) => r.label === 'near_miss_old_rules_45c_edge21')?.passed === true,
+  fair_below_50_rejected: results.find((r) => r.label === 'fair_below_50c')?.passed === true,
   in_band_admitted: results.find((r) => r.label === 'in_band_45c_edge9')?.passed === true,
   every_open_hold_answered: results.filter((r) => r.label.startsWith('open_')).length === open.length,
 };

@@ -623,12 +623,10 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.arb_lane_enabled === false
                   ? 'Off'
-                  : `On · ${portfolio.rules.arb_entry_floor_cents ?? 30}¢–${
+                  : `On · ${portfolio.rules.arb_entry_floor_cents ?? 40}¢–${
                       (portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[1]
-                    }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · fair margin ≥${
-                      portfolio.rules.min_entry_margin_cents ?? 8
-                    }¢ · edge cap ${
-                      portfolio.rules.arb_max_edge_cents ?? 15
+                    }¢ · model fair ≥${portfolio.rules.min_model_fair_prob ?? 50}% · edge cap ${
+                      portfolio.rules.arb_max_edge_cents ?? 20
                     }¢ · ≤${portfolio.rules.arb_max_spread_cents ?? 3}¢ spread · ${
                       (portfolio.rules.arb_exit_bands ?? [])
                         .filter(
@@ -680,7 +678,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: every lane now needs an entry price of at least 30¢ and at most 10¢ of model edge. The model ledger scores 73% on its pick, and the market favourite scores 74.1%, so the model has no edge over the price. A bigger claimed gap is model error: fills at 15¢+ won 2 of 11. A floor five cents higher was tested on the later 30% of the book: it won 64.7% there against 65.2% for 30¢, a one-fill gap with p = 1.0, so 30¢ stays and keeps the larger set. The price must also sit at least 8¢ under the model's fair value: the near-fair half of the accepted book won 55.2% and made 8¢, while the half with an 8¢ margin won 67.7% on 31 fills. The match results say the kept fills did not win more matches: they won 15 of 30 at settlement (50.0%) against 15 of 28 for the fills the margin drops (53.6%), so the gain is in the exits, not in picking winners. A wider scan of 231 settled fills found no rule that clears a 30-fill out-of-sample bar. The strongest candidate is an entry price of 40¢ or more held to settlement: it won 75% of 24 settled out-of-sample fills against a 51% price baseline (p = 0.02) and paid 22.7¢ a fill, while the live exits made −101¢ on those same fills. The live gate is unchanged at 8¢. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. Every arb fill at 30¢ and up holds to the match result. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
+            New gate from 10 Dec: the entry price must be at least 40¢, the model must rate the side a favourite (50% or more), and the model edge may not exceed 20¢. The 30–39¢ band is gone: it won 15 of 40 settled fills (37.5%) against a 33.6% price baseline. The 8¢ fair margin is gone too: the match results show it did not win more (67.9% with it, 72.7% without), and it removed 6 fills. The 20¢ cap replaces the 10¢ cap because the 10–20¢ edge fills at these prices won 10 of 15 settled. The new gate takes 38 closed fills against 31 for the old one, and wins 24 of 33 on the real match results (72.7%) against 15 of 30. Its later 30% half won 17 of 23 (73.9%) against a 51.6% price baseline (p = 0.037). The recorded rate of the closed set is 55.3% because most of those fills closed under the old take-profit and stop; a new fill holds to the match result, so both numbers agree. The surge lane keeps its 8¢ gap over the bid and its own 10¢ ask-edge cap. The value lane is off because the replay shows it lost money.
           </p>
           {portfolio?.gate_win_rate && (
             <p className="text-[11px] text-slate-600 leading-relaxed">
