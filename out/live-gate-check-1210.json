@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-10T14:30:21.552Z",
+  "generated_at": "2026-12-10T14:35:51.411Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "a0c0924-dirty",
-    "built_at": "2026-12-10T14:29:13.937Z",
-    "code_hash": "6b5159b5f1fc",
-    "local_code_hash": "6b5159b5f1fc",
+    "commit": "463be07",
+    "built_at": "2026-12-10T14:35:28.081Z",
+    "code_hash": "4a19cf3ab755",
+    "local_code_hash": "4a19cf3ab755",
     "runtime_files": [
       "server.ts",
       "worker/entry.ts",
@@ -81,7 +81,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 62,
-        "current_bid_cents": 14,
+        "current_bid_cents": 1,
         "stop_price_cents": null,
         "contracts": 2,
         "open_cost_cents": 128,
