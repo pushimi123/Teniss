@@ -1,5 +1,8 @@
 # Scan the deployed paper bot every five minutes, with no browser open.
 #
+# Renamed from scan-cron.yml: the schedule record GitHub keeps per workflow
+# file never queued a run, so a new file makes GitHub register it again.
+#
 # The site platform has no cron field, no durable alarm, and blocks a Worker
 # fetch to its own hostname (HTTP 522), so the deployed Worker cannot schedule
 # itself. This workflow is the external trigger.
