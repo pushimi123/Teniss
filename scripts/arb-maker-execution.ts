@@ -1,16 +1,20 @@
-// Observed execution of the arb exit rule with no injected position.
+// Observed execution of the arb exit rule with real elapsed time.
 //
 // The driver starts from an empty paper book and runs the shipped
-// runPaperTradingTick twice, in two processes:
+// runPaperTradingTick in two processes:
 //   1. entry  three recorded-quote markets. The engine crosses each Ask,
 //             pays the taker fee and sets exit_style from
 //             shared/arb-exit-bands.json.
-//   2. exit   recorded quotes. The 20-29c positions rest an Ask Sell at
-//             fair-1c: one fills as a maker order, the other misses and
-//             times out at the Bid. The 30-60c position stays settlement.
-// The only test edit is moving the timeout position's opened_at back 21
-// minutes between the processes, so the 20 minute rule can fire in one run.
-// data/ is restored before the driver exits.
+//   2. exit   after the real clock has passed the 20 minute fallback, the
+//             engine sees the same book. The 20-29c positions rest an Ask
+//             Sell at fair-1c: one fills as a maker order, the other misses
+//             and times out at the Bid. The 30-60c position stays settlement.
+// No position is injected or edited. The only thing the driver writes is the
+// empty book at the start; every position below comes from an engine tick.
+//
+// The report prints contracts, notional, fees and the arithmetic per trade,
+// then checks that every realized value recomputes and that their sum equals
+// the realized total the engine reports.
 //
 // Run: npx tsx scripts/arb-maker-execution.ts
 
@@ -25,6 +29,10 @@ const archivePath = path.join(root, 'data/paper_archive.jsonl');
 const outputPath = path.join(root, 'out/arb-maker-execution-1210.json');
 const rulePath = path.join(root, 'shared/arb-exit-bands.json');
 const rule = JSON.parse(fs.readFileSync(rulePath, 'utf8'));
+
+// The fallback is 20 minutes. Wait a little past it so the exit tick is
+// unambiguously after the deadline.
+const WAIT_MS = 21 * 60 * 1000;
 
 const SPECS = [
   { key: 'fill', event: 'KXFIXTURE-MAKER-FILL', a: 'Fill Player', b: 'Other One', fair: 41, ask: 25, bid: 24, exitBid: 40 },
@@ -108,19 +116,6 @@ function readState() {
   return JSON.parse(fs.readFileSync(portfolioPath, 'utf8'));
 }
 
-function shiftTimeoutPosition() {
-  const state = readState();
-  let shifted = 0;
-  for (const p of state.open_positions) {
-    if (p.event_ticker === 'KXFIXTURE-MAKER-TIMEOUT') {
-      p.opened_at = new Date(Date.now() - 21 * 60 * 1000).toISOString();
-      shifted += 1;
-    }
-  }
-  fs.writeFileSync(portfolioPath, JSON.stringify(state, null, 2), 'utf8');
-  return shifted;
-}
-
 function child(phaseName: 'entry' | 'exit') {
   execFileSync('npx', ['tsx', fileURLToPath(import.meta.url)], {
     cwd: root,
@@ -134,97 +129,135 @@ function child(phaseName: 'entry' | 'exit') {
   });
 }
 
+function tradeRow(p: Record<string, any>) {
+  const contracts = Number(p.contracts);
+  const entryPrice = Number(p.entry_price_cents);
+  const entryFee = Number(p.entry_fee_cents);
+  const entryNotional = contracts * entryPrice;
+  const totalCost = Number(p.total_cost_cents);
+  const open = p.status === 'open';
+  const exitPrice = open ? null : Number(p.exit_price_cents);
+  const exitFee = open ? null : Number(p.exit_fee_cents);
+  const exitNotional = open ? null : contracts * exitPrice!;
+  const engineRealized = open ? null : Number(p.realized_pnl_cents);
+  const recomputed = open ? null : exitNotional! - exitFee! - totalCost;
+  return {
+    position_id: p.id,
+    event_ticker: p.event_ticker,
+    player_name: p.player_name,
+    exit_style: p.exit_style,
+    status: p.status,
+    contracts,
+    entry_price_cents: entryPrice,
+    entry_fee_cents: entryFee,
+    entry_notional_cents: entryNotional,
+    total_cost_cents: totalCost,
+    total_cost_reconciles: entryNotional + entryFee === totalCost,
+    exit_price_cents: exitPrice,
+    exit_fee_cents: exitFee,
+    exit_notional_cents: exitNotional,
+    engine_realized_pnl_cents: engineRealized,
+    recomputed_realized_pnl_cents: recomputed,
+    reconciles: open ? true : engineRealized === recomputed,
+    formula: open
+      ? 'open'
+      : `${contracts} x ${exitPrice} - ${exitFee} - (${contracts} x ${entryPrice} + ${entryFee}) = ${recomputed}`,
+  };
+}
+
 async function driver() {
   const backupPortfolio = fs.existsSync(portfolioPath)
     ? fs.readFileSync(portfolioPath, 'utf8')
     : null;
   const backupArchive = fs.existsSync(archivePath) ? fs.readFileSync(archivePath, 'utf8') : null;
 
-  const nowIso = new Date().toISOString();
-  const empty = {
-    version: 1,
-    bot_enabled: true,
-    starting_bankroll_cents: 1000,
-    cash_cents: 1000,
-    realized_pnl_cents: 0,
-    total_fees_cents: 0,
-    open_positions: [],
-    closed_positions: [],
-    trade_history: [],
-    equity_curve: [],
-    last_tick_at: null,
-    last_action_summary: null,
-    updated_at: nowIso,
-  };
-  fs.mkdirSync(path.dirname(portfolioPath), { recursive: true });
-  fs.writeFileSync(portfolioPath, JSON.stringify(empty, null, 2), 'utf8');
-  if (fs.existsSync(archivePath)) fs.rmSync(archivePath);
+  try {
+    const nowIso = new Date().toISOString();
+    const empty = {
+      version: 1,
+      bot_enabled: true,
+      starting_bankroll_cents: 1000,
+      cash_cents: 1000,
+      realized_pnl_cents: 0,
+      total_fees_cents: 0,
+      open_positions: [],
+      closed_positions: [],
+      trade_history: [],
+      equity_curve: [],
+      last_tick_at: null,
+      last_action_summary: null,
+      updated_at: nowIso,
+    };
+    fs.mkdirSync(path.dirname(portfolioPath), { recursive: true });
+    fs.writeFileSync(portfolioPath, JSON.stringify(empty, null, 2), 'utf8');
+    if (fs.existsSync(archivePath)) fs.rmSync(archivePath);
 
-  child('entry');
-  const afterEntry = readState();
-  if (afterEntry.open_positions.length !== 3) {
-    console.error('entry phase did not open 3 positions', JSON.stringify(afterEntry, null, 2));
-    process.exit(1);
+    child('entry');
+    const afterEntry = readState();
+    if (afterEntry.open_positions.length !== 3) {
+      throw new Error(`entry phase opened ${afterEntry.open_positions.length} positions, expected 3`);
+    }
+    const entryTickAt = afterEntry.last_tick_at as string;
+    const waitMs = Date.parse(entryTickAt) + WAIT_MS - Date.now();
+    console.log(`entry tick ${entryTickAt}; waiting ${Math.ceil(waitMs / 1000)}s for the 20 minute fallback`);
+    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+
+    child('exit');
+    const final = readState();
+    const exitTickAt = final.last_tick_at as string;
+    const elapsedMs = Date.parse(exitTickAt) - Date.parse(entryTickAt);
+    if (elapsedMs <= 20 * 60 * 1000) {
+      throw new Error(`tick span ${elapsedMs} ms is not over 20 minutes`);
+    }
+
+    const fixtureIds = new Set(SPECS.map((s) => s.event));
+    const positions = [...final.closed_positions, ...final.open_positions].filter((p: Record<string, unknown>) =>
+      fixtureIds.has(String(p.event_ticker))
+    );
+    const rows = positions.map((p) => tradeRow(p));
+    const closed = rows.filter((r) => r.status !== 'open');
+    const sumRealized = closed.reduce((sum, r) => sum + (r.engine_realized_pnl_cents ?? 0), 0);
+    const engineRealized = Number(final.realized_pnl_cents);
+    const allReconcile = rows.every((r) => r.reconciles && r.total_cost_reconciles);
+
+    const report = {
+      generated_at: new Date().toISOString(),
+      source: 'shipped runPaperTradingTick, engine-placed entries, recorded quotes, real elapsed time',
+      rule_file: 'shared/arb-exit-bands.json',
+      rule: rule.bands,
+      floor: rule.floor_decision,
+      timing: {
+        entry_tick_at: entryTickAt,
+        exit_tick_at: exitTickAt,
+        elapsed_ms: elapsedMs,
+        over_20_min: elapsedMs > 20 * 60 * 1000,
+      },
+      trades: rows,
+      checks: {
+        all_rows_reconcile: allReconcile,
+        sum_trade_realized_cents: sumRealized,
+        engine_realized_cents: engineRealized,
+        sum_matches_engine: sumRealized === engineRealized,
+        entry_fees_paid_cents: rows.reduce((s, r) => s + r.entry_fee_cents, 0),
+        exit_fees_paid_cents: closed.reduce((s, r) => s + (r.exit_fee_cents ?? 0), 0),
+      },
+      open_after: final.open_positions.map((p: Record<string, unknown>) => ({
+        event_ticker: p.event_ticker,
+        exit_style: p.exit_style,
+        status: p.status,
+      })),
+      cash_cents: final.cash_cents,
+    };
+    fs.writeFileSync(outputPath, JSON.stringify(report, null, 2), 'utf8');
+    console.log(JSON.stringify(report, null, 2));
+    if (!allReconcile || sumRealized !== engineRealized) {
+      throw new Error('reconciliation failed');
+    }
+  } finally {
+    if (backupPortfolio !== null) fs.writeFileSync(portfolioPath, backupPortfolio, 'utf8');
+    if (backupArchive !== null) fs.writeFileSync(archivePath, backupArchive, 'utf8');
+    else if (fs.existsSync(archivePath)) fs.rmSync(archivePath);
   }
-  const shifted = shiftTimeoutPosition();
-  if (shifted !== 1) {
-    console.error('could not shift the timeout position', shifted);
-    process.exit(1);
-  }
-
-  child('exit');
-  const final = readState();
-  const fixtureIds = new Set(SPECS.map((s) => s.event));
-  const positions = [...final.closed_positions, ...final.open_positions].filter((p: Record<string, unknown>) =>
-    fixtureIds.has(String(p.event_ticker))
-  );
-  const trades = final.trade_history.filter((t: Record<string, unknown>) =>
-    positions.some((p: Record<string, unknown>) => p.id === t.position_id)
-  );
-
-  const report = {
-    generated_at: new Date().toISOString(),
-    source: 'shipped runPaperTradingTick, engine-placed entries, recorded quotes',
-    rule_file: 'shared/arb-exit-bands.json',
-    rule: rule.bands,
-    floor: rule.floor_decision,
-    entries: positions.map((p: Record<string, unknown>) => ({
-      event_ticker: p.event_ticker,
-      player_name: p.player_name,
-      entry_price_cents: p.entry_price_cents,
-      entry_fee_cents: p.entry_fee_cents,
-      total_cost_cents: p.total_cost_cents,
-      target_exit_cents: p.target_exit_cents,
-      stop_loss_cents: p.stop_loss_cents,
-      exit_style: p.exit_style,
-      status: p.status,
-    })),
-    trades: trades.map((t: Record<string, unknown>) => ({
-      position_id: t.position_id,
-      action: t.action,
-      price_cents: t.price_cents,
-      fee_cents: t.fee_cents,
-      order_type: t.order_type ?? null,
-      execution_style: t.execution_style ?? null,
-      net_cash_impact_cents: t.net_cash_impact_cents,
-      realized_pnl_cents: t.realized_pnl_cents,
-      note: t.note,
-    })),
-    open_after: final.open_positions.map((p: Record<string, unknown>) => ({
-      event_ticker: p.event_ticker,
-      exit_style: p.exit_style,
-      status: p.status,
-      target_exit_cents: p.target_exit_cents,
-    })),
-    realized_pnl_cents: final.realized_pnl_cents,
-    cash_cents: final.cash_cents,
-  };
-  fs.writeFileSync(outputPath, JSON.stringify(report, null, 2), 'utf8');
-  console.log(JSON.stringify(report, null, 2));
-
-  if (backupPortfolio !== null) fs.writeFileSync(portfolioPath, backupPortfolio, 'utf8');
-  if (backupArchive !== null) fs.writeFileSync(archivePath, backupArchive, 'utf8');
-  else if (fs.existsSync(archivePath)) fs.rmSync(archivePath);
 }
 
 if (phase === 'entry' || phase === 'exit') {
