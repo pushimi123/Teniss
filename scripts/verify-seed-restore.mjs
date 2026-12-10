@@ -24,9 +24,11 @@ const rule = JSON.parse(fs.readFileSync(new URL('../shared/arb-exit-bands.json',
 const FLOOR = Number(rule.entry_floor_cents);
 const MAX_EDGE = Number(rule.max_edge_cents);
 const MARGIN = Number(rule.min_entry_margin_cents);
+const MIN_FAIR = Number(rule.min_model_fair_prob ?? 0);
 const accepted = live.closed_positions.filter(
   (p) =>
     p.entry_price_cents >= FLOOR &&
+    Number(p.model_fair_prob ?? 0) >= MIN_FAIR &&
     Number(p.edge_at_entry_cents ?? 0) <= MAX_EDGE &&
     Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= MARGIN
 );
@@ -142,7 +144,12 @@ const openIdsLost = live.open_positions.map((p) => p.id).filter((id) => !openIds
 const report = {
   live_book: livePath,
   seed_source: 'data/paper_portfolio.json, baked into worker/seed.json',
-  gate_rule_file: { entry_floor_cents: FLOOR, max_edge_cents: MAX_EDGE, min_entry_margin_cents: MARGIN },
+  gate_rule_file: {
+    entry_floor_cents: FLOOR,
+    min_model_fair_prob: MIN_FAIR,
+    max_edge_cents: MAX_EDGE,
+    min_entry_margin_cents: MARGIN,
+  },
   live_reply_gate: live.gate_win_rate?.accepted_all_lanes ?? null,
   restored: rows,
   expected,
