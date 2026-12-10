@@ -1,0 +1,233 @@
+{
+  "generated_at": "2026-12-10T11:21:29.174Z",
+  "book": "fixtures/paper-book-1210.json",
+  "rule_file": "shared/arb-exit-bands.json",
+  "split": {
+    "method": "fills sorted by opened_at, first 70% tune, last 30% holdout",
+    "tune_fills": 168,
+    "tune_through": "2026-12-09T14:04:17.687Z",
+    "holdout_fills": 71,
+    "holdout_from": "2026-12-09T14:04:17.687Z"
+  },
+  "baseline": {
+    "tune": {
+      "fills": 168,
+      "wins": 77,
+      "losses": 91,
+      "win_rate_pct": 45.8,
+      "pnl_cents": -149
+    },
+    "holdout": {
+      "fills": 71,
+      "wins": 31,
+      "losses": 40,
+      "win_rate_pct": 43.7,
+      "pnl_cents": -364
+    }
+  },
+  "gates": [
+    {
+      "name": "price_floor",
+      "note": "entry price at or above 30c on every lane: a settlement-style hold wins about as often as its price",
+      "tune": {
+        "fills": 40,
+        "wins": 23,
+        "losses": 17,
+        "win_rate_pct": 57.5,
+        "pnl_cents": 94
+      },
+      "holdout": {
+        "fills": 44,
+        "wins": 23,
+        "losses": 21,
+        "win_rate_pct": 52.3,
+        "pnl_cents": -215
+      },
+      "tune_gain_pct": 11.7,
+      "holdout_gain_pct": 8.6,
+      "holds_out": true
+    },
+    {
+      "name": "price_floor_40",
+      "note": "entry price at or above 40c",
+      "tune": {
+        "fills": 14,
+        "wins": 9,
+        "losses": 5,
+        "win_rate_pct": 64.3,
+        "pnl_cents": -4
+      },
+      "holdout": {
+        "fills": 29,
+        "wins": 15,
+        "losses": 14,
+        "win_rate_pct": 51.7,
+        "pnl_cents": -101
+      },
+      "tune_gain_pct": 18.5,
+      "holdout_gain_pct": 8,
+      "holds_out": true
+    },
+    {
+      "name": "no_doubles",
+      "note": "skip doubles markets, which the singles model does not price",
+      "tune": {
+        "fills": 168,
+        "wins": 77,
+        "losses": 91,
+        "win_rate_pct": 45.8,
+        "pnl_cents": -149
+      },
+      "holdout": {
+        "fills": 64,
+        "wins": 31,
+        "losses": 33,
+        "win_rate_pct": 48.4,
+        "pnl_cents": -37
+      },
+      "tune_gain_pct": 0,
+      "holdout_gain_pct": 4.7,
+      "holds_out": false
+    },
+    {
+      "name": "no_challenger",
+      "note": "skip Challenger events",
+      "tune": {
+        "fills": 132,
+        "wins": 61,
+        "losses": 71,
+        "win_rate_pct": 46.2,
+        "pnl_cents": -156
+      },
+      "holdout": {
+        "fills": 60,
+        "wins": 30,
+        "losses": 30,
+        "win_rate_pct": 50,
+        "pnl_cents": -81
+      },
+      "tune_gain_pct": 0.4,
+      "holdout_gain_pct": 6.3,
+      "holds_out": false
+    },
+    {
+      "name": "arb_edge_cap",
+      "note": "arb fills only below 15c of model edge",
+      "tune": {
+        "fills": 168,
+        "wins": 77,
+        "losses": 91,
+        "win_rate_pct": 45.8,
+        "pnl_cents": -149
+      },
+      "holdout": {
+        "fills": 65,
+        "wins": 30,
+        "losses": 35,
+        "win_rate_pct": 46.2,
+        "pnl_cents": -172
+      },
+      "tune_gain_pct": 0,
+      "holdout_gain_pct": 2.5,
+      "holds_out": true
+    },
+    {
+      "name": "fair_below_60",
+      "note": "skip fills where the model claims 60% or more",
+      "tune": {
+        "fills": 162,
+        "wins": 73,
+        "losses": 89,
+        "win_rate_pct": 45.1,
+        "pnl_cents": -110
+      },
+      "holdout": {
+        "fills": 54,
+        "wins": 23,
+        "losses": 31,
+        "win_rate_pct": 42.6,
+        "pnl_cents": -245
+      },
+      "tune_gain_pct": -0.7,
+      "holdout_gain_pct": -1.1,
+      "holds_out": false
+    },
+    {
+      "name": "arb_rule_set",
+      "note": "the shipped arb rule: floor plus edge cap on the arb lane only",
+      "tune": {
+        "fills": 152,
+        "wins": 70,
+        "losses": 82,
+        "win_rate_pct": 46.1,
+        "pnl_cents": -63
+      },
+      "holdout": {
+        "fills": 60,
+        "wins": 29,
+        "losses": 31,
+        "win_rate_pct": 48.3,
+        "pnl_cents": -135
+      },
+      "tune_gain_pct": 0.3,
+      "holdout_gain_pct": 4.6,
+      "holds_out": false
+    }
+  ],
+  "shipped": {
+    "name": "price_floor",
+    "floor_cents": 30,
+    "note": "entry price at or above 30c on every lane: a settlement-style hold wins about as often as its price",
+    "holdout": {
+      "fills": 44,
+      "wins": 23,
+      "losses": 21,
+      "win_rate_pct": 52.3,
+      "pnl_cents": -215
+    },
+    "holdout_vs_baseline": {
+      "wins_before": 31,
+      "losses_before": 40,
+      "wins_after": 23,
+      "losses_after": 21,
+      "win_rate_before_pct": 43.7,
+      "win_rate_after_pct": 52.3
+    },
+    "overall_projected": {
+      "fills": 84,
+      "wins": 46,
+      "losses": 38,
+      "win_rate_pct": 54.8,
+      "pnl_cents": -121
+    },
+    "active_lane_projected": {
+      "fills": 43,
+      "wins": 23,
+      "losses": 20,
+      "win_rate_pct": 53.5,
+      "pnl_cents": -199
+    },
+    "reverted": [
+      "no_doubles",
+      "no_challenger",
+      "fair_below_60",
+      "arb_rule_set"
+    ],
+    "holds_but_not_shipped": [
+      "price_floor_40"
+    ],
+    "already_shipped": [
+      "arb_edge_cap"
+    ],
+    "already_shipped_failed": []
+  },
+  "checks": {
+    "holdout_beats_baseline": true,
+    "holdout_win_rate_above_45_4": true,
+    "overall_projected_above_45_4": true,
+    "holdout_pnl_not_worse": true,
+    "floor_read_from_shared_file": true,
+    "rule_block_matches_report": true
+  },
+  "run_passes": true
+}

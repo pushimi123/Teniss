@@ -2526,6 +2526,14 @@ interface PersistedPaperPortfolio {
   updated_at: string;
 }
 
+// One entry floor for every lane. scripts/win-rate-holdout.ts tuned it on the
+// earlier fills and tested it on the later ones: the holdout win rate rose from
+// 43.7% to 52.3%, and the overall book projects 54.8% on the fills that would
+// still qualify. Full stops were 58 of 168 tuning fills with zero wins, so the
+// price level, not the stop, is the lever. The number lives in the shared rule
+// file and every lane reads it here.
+const PAPER_MIN_ENTRY_PRICE_CENTS = Number(arbExitRule.entry_floor_cents);
+
 const PAPER_RULES = {
   // Too many open bets split a small bankroll and leave no cash. Cap them.
   max_open_positions: 20,
@@ -2558,6 +2566,8 @@ const PAPER_RULES = {
   // The entry floor comes from the same rule file. 20-29c won 43% and lost 55c
   // over 7 fills, while 30-85c with a capped edge won 58.3% and made 16c.
   arb_entry_floor_cents: arbExitRule.entry_floor_cents as number,
+  // The same floor, applied to the surge lane and the value lane.
+  min_entry_price_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
   // A model edge over this means a stale quote, not an early one: arb fills at
   // 15c+ of edge won 1 of 6 and lost 192c. The surge lane already caps here.
   arb_max_edge_cents: (arbExitRule as { max_edge_cents?: number }).max_edge_cents ?? 15,
@@ -2582,10 +2592,7 @@ const PAPER_RULES = {
   // rate in that band did not cover the capped exits. Cheap 10-19c surges and
   // 30-60c surges both pay. One surge at 61-65c paid +9c, so the top rises to
   // 65c; momentum above 65c usually mean-reverts before the exit fills.
-  anytime_price_bands: [
-    [10, 19],
-    [30, 65],
-  ] as Array<[number, number]>,
+  anytime_price_bands: [[PAPER_MIN_ENTRY_PRICE_CENTS, 65]] as Array<[number, number]>,
   // Cheap ITF underdog surges lost 39c over 11 settled bets (27% wins). The
   // same 10-19c band paid on Challenger (+106c). ITF matches have the weakest
   // model inputs, so ITF entries must use the 30-65c band.
@@ -3500,6 +3507,7 @@ function buildPaperPortfolioResponse() {
       arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
       arb_entry_floor_cents: PAPER_RULES.arb_entry_floor_cents,
       arb_max_edge_cents: PAPER_RULES.arb_max_edge_cents,
+      min_entry_price_cents: PAPER_RULES.min_entry_price_cents,
       // The per-band exit comes from the shared rule file, not the page.
       arb_exit_bands: ARB_EXIT_BANDS.map((b) => ({ lo: b.lo, hi: b.hi, exit: b.exit })),
     },
@@ -7813,8 +7821,8 @@ async function startServer() {
   // must do and `must_include` names the reason it must give.
   app.get('/api/kalshi/tennis/paper/gate-selftest', (_req, res) => {
     const liveTrigger = (over: Record<string, unknown> = {}) => ({
-      bid: 16,
-      fairProb: 32,
+      bid: 45,
+      fairProb: 55,
       askEdgeCents: 8,
       spread: 1,
       askDepth: 200,
@@ -7894,7 +7902,8 @@ async function startServer() {
       },
       {
         name: 'anytime-itf-cheap-band',
-        reasons: lane({ tourGroup: 'ITF' }),
+        // 16c is under both the lane floor and the ITF floor.
+        reasons: lane({ tourGroup: 'ITF', bid: 16, fairProb: 26 }),
         expect: 'reject',
         must_include: ['itf-cheap-band-blocked'],
       },
