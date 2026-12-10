@@ -1,0 +1,57 @@
+{
+  "generated_at": "2026-12-10T07:26:00Z",
+  "site": "https://court-tape-teafu1.freebuff.site",
+  "what_drove_the_trade": "GET /api/kalshi/tennis/board?status=open&fresh=true refreshed the board and ran runPaperTradingTick. The board held a fresh ITF market in the 30-60c band, so the arb lane passed its gates and filled. No test endpoint, no seeded candidate and no gate was changed to make this trade.",
+  "position": {
+    "id": "paper_arb_1796887281773_qps",
+    "status": "open",
+    "lane": "arb",
+    "event_ticker": "KXITFMATCH-26DEC10VAVMIL",
+    "market_ticker": "KXITFMATCH-26DEC10VAVMIL-MIL",
+    "player_name": "Iannis Miletich",
+    "opponent_name": "Matteo Vavassori",
+    "tour_group": "ITF",
+    "contracts": 1,
+    "entry_price_cents": 49,
+    "entry_fee_cents": 2,
+    "total_cost_cents": 51,
+    "execution_style": "taker",
+    "model_fair_prob": 57.2,
+    "edge_at_entry_cents": 8.2,
+    "expected_roi_pct": 16.7,
+    "target_exit_cents": 55,
+    "stop_loss_cents": 22,
+    "opened_at": "2026-12-10T07:21:21.774Z",
+    "rationale": "Cross-Feed Arbitrage: Model probability 57.2% vs 49¢ Kalshi Ask (+8.2¢ edge, 16.7% ROI)"
+  },
+  "gates_passed": [
+    { "gate": "ask", "check": "ask 49 is priced and below 98, ask size 2770 >= 3" },
+    { "gate": "filter", "check": "price 49 in 30-60c, fair 57.2 >= 40, edge 8.2 >= 7.5 and <= 25, ITF has no 14c edge floor" },
+    { "gate": "bot", "check": "bot_enabled true" },
+    { "gate": "position_room", "check": "6 open before the fill, cap 20" },
+    { "gate": "event_fresh", "check": "KXITFMATCH-26DEC10VAVMIL had no earlier position in the book" },
+    { "gate": "market_not_won", "check": "no closed win on KXITFMATCH-26DEC10VAVMIL-MIL" },
+    { "gate": "cash", "check": "cash 369c >= ask 49 + 1" },
+    { "gate": "deploy", "check": "deploy room covers the cost inside the 90% cap" }
+  ],
+  "ledger": {
+    "note": "Cross-Feed Arb BUY 1x Iannis Miletich @ 49¢ (+8.2¢ model consensus edge)",
+    "cash_impact_cents": -51,
+    "shown_on_page": "Paper Bot page, All Executions & Fills: BUY YES, Iannis Miletich vs Matteo Vavassori, ITF, Cross-Feed Arb BUY 1x @ 49¢, fee $0.02, cash impact -$0.51"
+  },
+  "lane_record_after_fix": {
+    "arb": { "closed": 40, "wins": 19, "realized_pnl_cents": -138, "win_rate_pct": 47.5 },
+    "anytime-profit": { "closed": 21, "wins": 10, "realized_pnl_cents": -76, "win_rate_pct": 47.6 },
+    "value": { "closed": 164, "wins": 74, "realized_pnl_cents": -105, "win_rate_pct": 45.1 }
+  },
+  "defect_found_and_fixed": "Arb positions were written without entry_lane, so every arb trade counted inside the value lane record. The fill now sets entry_lane 'arb', and the portfolio response labels older records from the id and the rationale.",
+  "secrets_note": "No credentials, no test seed and no weakened gate. The event gate still blocks events the book already traded.",
+  "scan_after_fill": {
+    "funnel": { "eligible": 5, "ask_ok": 5, "filter_ok": 2, "bot_ok": 2, "position_room_ok": 2, "event_fresh_ok": 0, "market_not_won_ok": 0, "cash_ok": 0, "deploy_ok": 0, "accepted": 0 },
+    "blockers": { "arb-event-already-traded": 2, "arb-filter:non-itf-edge-below-14": 1, "arb-filter:entry-price-12-outside-30-60": 1, "arb-filter:entry-price-13-outside-30-60": 1 },
+    "note": "The filled event now reads as already traded, which is the gate working as designed."
+  },
+  "selftest": { "passed": true, "cases": 16 },
+  "rules_row": "Cross-Feed Arb Lane · On · 30¢–60¢ · ask edge +7.5¢",
+  "rules_payload": { "arb_lane_enabled": true, "arb_min_edge_cents": 7.5, "price_range_cents": [30, 60] }
+}

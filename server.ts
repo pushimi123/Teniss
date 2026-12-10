@@ -2416,7 +2416,7 @@ interface PaperPosition {
   maker_fee_saved_cents?: number;
   spread_captured_cents?: number;
   // Which entry lane opened the position. Missing means the value lane.
-  entry_lane?: 'value' | 'momentum' | 'anytime-profit';
+  entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
   edge_at_entry_cents: number;
@@ -3215,15 +3215,26 @@ function markPaperPositions(events: Array<ReturnType<typeof normalizeEvent>>): v
   }
 }
 
-// Per-lane record, so the any-time lane is measured on its own instead of
-// hiding inside the value book.
+// Lane label for the per-lane record. Arb positions opened before the field
+// existed carry no label, so the id and the rationale identify them.
+function paperPositionLane(
+  p: PaperPosition
+): 'value' | 'momentum' | 'anytime-profit' | 'arb' {
+  if (p.entry_lane) return p.entry_lane;
+  if (String(p.id).startsWith('paper_arb')) return 'arb';
+  if ((p.rationale || '').includes('Cross-Feed Arbitrage')) return 'arb';
+  return 'value';
+}
+
+// Per-lane record, so each lane is measured on its own instead of hiding
+// inside the value book.
 function paperEntryLaneStats() {
   const lanes: Record<
     string,
     { lane: string; closed: number; wins: number; realized_pnl_cents: number }
   > = {};
   for (const p of [...paperPortfolio.closed_positions, ...paperPortfolio.open_positions]) {
-    const lane = p.entry_lane || 'value';
+    const lane = paperPositionLane(p);
     const row = (lanes[lane] ||= { lane, closed: 0, wins: 0, realized_pnl_cents: 0 });
     if (p.status === 'open') continue;
     row.closed += 1;
@@ -3333,8 +3344,16 @@ function buildPaperPortfolioResponse() {
       total_profit_cents: 0,
       active_opportunities: [],
     },
-    open_positions: paperPortfolio.open_positions,
-    closed_positions: paperPortfolio.closed_positions,
+    // Older positions carry no lane label; fill it in so every record states
+    // which lane opened it.
+    open_positions: paperPortfolio.open_positions.map((p) => ({
+      ...p,
+      entry_lane: paperPositionLane(p),
+    })),
+    closed_positions: paperPortfolio.closed_positions.map((p) => ({
+      ...p,
+      entry_lane: paperPositionLane(p),
+    })),
     trade_history: paperPortfolio.trade_history || [],
     archive_stats: {
       archived_positions: paperArchiveCounts.archived_positions,
@@ -4297,6 +4316,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
                   execution_style: 'taker',
                   maker_fee_saved_cents: 0,
                   spread_captured_cents: 0,
+                  entry_lane: 'arb',
                   model_fair_prob: modelProb,
                   kalshi_mid_at_entry: isA ? ap.player_a_kalshi : ap.player_b_kalshi,
                   edge_at_entry_cents: discrepancyCents,

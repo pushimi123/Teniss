@@ -677,7 +677,7 @@ export interface PaperPosition {
   maker_fee_saved_cents?: number;
   spread_captured_cents?: number;
   // Which entry lane opened the position. Missing means the value lane.
-  entry_lane?: 'value' | 'momentum' | 'anytime-profit';
+  entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
   edge_at_entry_cents: number;
