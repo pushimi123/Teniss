@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-10T12:55:29.188Z",
+  "book": "fixtures/paper-book-1210.json",
+  "cache": "fixtures/market-results-1210.json",
+  "rule": {
+    "entry_floor_cents": 30,
+    "max_edge_cents": 10,
+    "min_entry_margin_cents": 8
+  },
+  "coverage": {
+    "accepted_fills": 60,
+    "with_settlement_result": 58,
+    "without_result": 2
+  },
+  "kept": {
+    "fills": 31,
+    "settled": 30,
+    "settled_wins": 15,
+    "settled_losses": 15,
+    "settled_win_rate_pct": 50,
+    "recorded_wins": 21,
+    "recorded_win_rate_pct": 67.7,
+    "recorded_pnl_cents": 160,
+    "hold_pnl_cents": 186,
+    "tune": {
+      "fills": 11,
+      "settled": 11,
+      "settled_wins": 3,
+      "settled_losses": 8,
+      "settled_win_rate_pct": 27.3,
+      "recorded_wins": 7,
+      "recorded_win_rate_pct": 63.6,
+      "recorded_pnl_cents": 37,
+      "hold_pnl_cents": -146
+    },
+    "holdout": {
+      "fills": 20,
+      "settled": 19,
+      "settled_wins": 12,
+      "settled_losses": 7,
+      "settled_win_rate_pct": 63.2,
+      "recorded_wins": 14,
+      "recorded_win_rate_pct": 70,
+      "recorded_pnl_cents": 123,
+      "hold_pnl_cents": 332
+    }
+  },
+  "removed": {
+    "fills": 29,
+    "settled": 28,
+    "settled_wins": 15,
+    "settled_losses": 13,
+    "settled_win_rate_pct": 53.6,
+    "recorded_wins": 16,
+    "recorded_win_rate_pct": 55.2,
+    "recorded_pnl_cents": 8,
+    "hold_pnl_cents": 362,
+    "tune": {
+      "fills": 26,
+      "settled": 26,
+      "settled_wins": 15,
+      "settled_losses": 11,
+      "settled_win_rate_pct": 57.7,
+      "recorded_wins": 15,
+      "recorded_win_rate_pct": 57.7,
+      "recorded_pnl_cents": 73,
+      "hold_pnl_cents": 473
+    },
+    "holdout": {
+      "fills": 3,
+      "settled": 2,
+      "settled_wins": 0,
+      "settled_losses": 2,
+      "settled_win_rate_pct": 0,
+      "recorded_wins": 1,
+      "recorded_win_rate_pct": 33.3,
+      "recorded_pnl_cents": -65,
+      "hold_pnl_cents": -111
+    }
+  },
+  "compare": {
+    "settled_gap_pct": -3.6,
+    "recorded_gap_pct": 12.5,
+    "fisher_p_settled": 0.799,
+    "fisher_p_recorded": 0.427,
+    "exit_effect_kept_pct": 17.7,
+    "exit_effect_removed_pct": 1.6
+  },
+  "checks": {
+    "kept_settles_above_removed": false,
+    "kept_settles_above_half": true,
+    "enough_results": true,
+    "result_coverage_at_least_90pct": true
+  },
+  "run_passes": false
+}

@@ -37,7 +37,17 @@
       "fisher_exact_p_two_sided_holdout": 0.269,
       "fisher_exact_p_two_sided_overall": 0.427,
       "split_check": "The margin wins more than the floor+cap gate on the holdout at 50/50, 60/40, 70/30 and 80/20 splits, and on the tuning half at all four.",
-      "verdict": "The margin keeps 31 fills at 67.7% against 60 at 61.7% and holds +4.8 points on the holdout. With 31 fills the gap is not significant (Fisher p = 0.43 overall, 0.27 on the holdout), so it ships as the stronger half of the accepted set and the holdout script fails if a later book turns against it."
+      "verdict": "The margin keeps 31 fills at 67.7% against 60 at 61.7% and holds +4.8 points on the holdout. With 31 fills the gap is not significant (Fisher p = 0.43 overall, 0.27 on the holdout), so it ships as the stronger half of the accepted set and the holdout script fails if a later book turns against it.",
+      "settlement_test": {
+        "script": "scripts/margin-settlement-check.mjs",
+        "cache": "fixtures/market-results-1210.json",
+        "report": "out/margin-settlement-1210.json",
+        "kept": { "settled": 30, "wins": 15, "losses": 15, "win_rate_pct": 50, "recorded_win_rate_pct": 67.7, "exit_effect_pct": 17.7 },
+        "removed": { "settled": 28, "wins": 15, "losses": 13, "win_rate_pct": 53.6, "recorded_win_rate_pct": 55.2, "exit_effect_pct": 1.6 },
+        "settled_gap_pct": -3.6,
+        "fisher_exact_p_settled": 0.799,
+        "verdict": "The kept fills do not win more matches: 50.0% of 30 settled against 53.6% of 28 for the fills the margin drops (p = 0.80). The +12.5-point recorded gap is an exit effect: the kept fills turn 17.7 points of settled wins into recorded wins, the dropped fills only 1.6. The margin selects fills whose exit works better, not fills that win more. It is kept or reverted on the user's call."
+      }
     },
     "floor_compare": {
       "question": "Does a 35c floor beat a 30c floor on the holdout, or is the gap noise?",

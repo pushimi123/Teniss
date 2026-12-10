@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "seed:sync": "node scripts/sync-seed.mjs"
+    "seed:sync": "node scripts/sync-seed.mjs",
+    "margin:settlement": "node scripts/margin-settlement-check.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
