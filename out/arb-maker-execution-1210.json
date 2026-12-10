@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T08:52:06.824Z",
+  "generated_at": "2026-12-10T10:54:12.725Z",
   "fixture": "fixtures/arb-maker-recorded.json",
   "source": "shipped runPaperTradingTick, engine-placed entries, recorded quotes, recorded tick times",
   "rule_file": "shared/arb-exit-bands.json",
@@ -58,7 +58,7 @@
   "verdict_detail": "The engine stored the right cents. The earlier evidence printed a 2-contract entry fee next to a 1-contract reading of the exit, so +27 and +2 looked like +12 and +1. The rows below show contracts, both fees and both realized values.",
   "trades": [
     {
-      "position_id": "paper_arb_1796893200000_e8g",
+      "position_id": "paper_arb_1796893200000_e07",
       "event_ticker": "KXFIXTURE-MAKER-FILL",
       "player_name": "Fill Player",
       "exit_style": "maker",
@@ -92,7 +92,7 @@
       "reconciles": true
     },
     {
-      "position_id": "paper_arb_1796893200000_1ww",
+      "position_id": "paper_arb_1796893200000_aq9",
       "event_ticker": "KXFIXTURE-MAKER-TIMEOUT",
       "player_name": "Timeout Player",
       "exit_style": "maker",
@@ -126,7 +126,7 @@
       "reconciles": true
     },
     {
-      "position_id": "paper_arb_1796893200000_ue8",
+      "position_id": "paper_arb_1796893200000_6th",
       "event_ticker": "KXFIXTURE-SETTLEMENT",
       "player_name": "Settle Player",
       "exit_style": "settlement",
