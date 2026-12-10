@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-10T11:46:05.529Z",
+  "generated_at": "2026-12-10T12:47:33.088Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "8ba6010",
-    "built_at": "2026-12-10T11:45:18.094Z",
-    "code_hash": "b4e967470783",
-    "local_code_hash": "b4e967470783",
+    "commit": "752558a",
+    "built_at": "2026-12-10T12:46:26.911Z",
+    "code_hash": "67e600ae81fe",
+    "local_code_hash": "67e600ae81fe",
     "runtime_files": [
       "server.ts",
       "worker/entry.ts",
@@ -15,17 +15,44 @@
   "bands_read_by_runtime": {
     "entry_floor_cents": 30,
     "max_model_edge_cents": 10,
+    "min_entry_margin_cents": 8,
     "arb_min_edge_cents": 7.5,
     "anytime_max_ask_edge_cents": 10,
     "source": "shared/arb-exit-bands.json, bundled by worker/build.mjs"
   },
   "bands_source": "shared/arb-exit-bands.json, bundled by worker/build.mjs",
   "live_account": {
-    "cash_cents": 1062,
-    "open_cost_cents": 425,
-    "open_positions": 10,
-    "deploy_room_cents": 913,
+    "cash_cents": 926,
+    "open_cost_cents": 561,
+    "open_positions": 12,
+    "deploy_room_cents": 777,
     "open_holds": [
+      {
+        "event_ticker": "KXITFMATCH-26DEC10DUGRAY",
+        "player_name": "Amaury Raynel",
+        "lane": "anytime-profit",
+        "status": "open",
+        "entry_price_cents": 30,
+        "current_bid_cents": 22,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 60,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
+      {
+        "event_ticker": "KXITFWMATCH-26DEC10LANROJ",
+        "player_name": "Sofia Camila Rojas",
+        "lane": "arb",
+        "status": "open",
+        "entry_price_cents": 36,
+        "current_bid_cents": 0,
+        "stop_price_cents": null,
+        "contracts": 2,
+        "open_cost_cents": 76,
+        "payout_if_win_cents": 200,
+        "holds_to_settlement": null
+      },
       {
         "event_ticker": "KXITFWMATCH-26DEC10LUKGAS",
         "player_name": "Andre Lukosiute",
@@ -123,7 +150,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 48,
-        "current_bid_cents": 33,
+        "current_bid_cents": 70,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 50,
@@ -165,7 +192,67 @@
   },
   "verdicts": [
     {
-      "label": "open_1_Andre Lukosiute",
+      "label": "open_1_Amaury Raynel",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "fair-38.7-below-40"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 30,
+        "edge_cents": 8.7
+      }
+    },
+    {
+      "label": "open_2_Sofia Camila Rojas",
+      "why": "held position re-checked as a new arb entry under live cash",
+      "expect": "observe",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 30,
+        "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
+      "edge_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true,
+      "hold_state": {
+        "entry_price_cents": 36,
+        "edge_cents": 9.8
+      }
+    },
+    {
+      "label": "open_3_Andre Lukosiute",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -179,6 +266,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -196,7 +284,7 @@
       }
     },
     {
-      "label": "open_2_Seo Yun Choi",
+      "label": "open_4_Seo Yun Choi",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -206,6 +294,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -223,7 +312,7 @@
       }
     },
     {
-      "label": "open_3_Ferdinand Livet Novkirichka",
+      "label": "open_5_Ferdinand Livet Novkirichka",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -237,6 +326,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -254,7 +344,7 @@
       }
     },
     {
-      "label": "open_4_Diana-Ioana Simionescu",
+      "label": "open_6_Diana-Ioana Simionescu",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -268,6 +358,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -285,7 +376,7 @@
       }
     },
     {
-      "label": "open_5_Anais Gabriel",
+      "label": "open_7_Anais Gabriel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -295,6 +386,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -312,7 +404,7 @@
       }
     },
     {
-      "label": "open_6_Dragos Nicolae Madaras",
+      "label": "open_8_Dragos Nicolae Madaras",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -322,6 +414,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -339,7 +432,7 @@
       }
     },
     {
-      "label": "open_7_Kasidit Samrej",
+      "label": "open_9_Kasidit Samrej",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -355,6 +448,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -372,16 +466,21 @@
       }
     },
     {
-      "label": "open_8_Nicola Senn / Nicolas Ulrich",
+      "label": "open_10_Nicola Senn / Nicolas Ulrich",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
-      "admitted": true,
-      "rules_passed": true,
-      "reasons": [],
-      "failed_gates": [],
+      "admitted": false,
+      "rules_passed": false,
+      "reasons": [
+        "margin-below-8"
+      ],
+      "failed_gates": [
+        "filter"
+      ],
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -399,7 +498,7 @@
       }
     },
     {
-      "label": "open_9_Chen Dong / Lachlan Vickery",
+      "label": "open_11_Chen Dong / Lachlan Vickery",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": true,
@@ -409,6 +508,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -426,7 +526,7 @@
       }
     },
     {
-      "label": "open_10_Kayo Nishimura",
+      "label": "open_12_Kayo Nishimura",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
       "admitted": false,
@@ -440,6 +540,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -472,6 +573,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -499,6 +601,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -522,6 +625,7 @@
       "bands_seen": {
         "entry_floor_cents": 30,
         "max_model_edge_cents": 10,
+        "min_entry_margin_cents": 8,
         "arb_min_edge_cents": 7.5,
         "anytime_max_ask_edge_cents": 10,
         "arb_price_range_cents": [
@@ -540,6 +644,7 @@
     "deployed_code_hash_matches_committed": true,
     "health_floor_30": true,
     "health_edge_cap_10": true,
+    "health_margin_8": true,
     "health_arb_min_edge_7_5": true,
     "selftest_passes": true,
     "selftest_has_under_floor_case": true,
