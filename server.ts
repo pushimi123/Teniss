@@ -2562,15 +2562,23 @@ interface PersistedPaperPortfolio {
   updated_at: string;
 }
 
-// One entry floor for the model-driven lanes. The settlement scan (10 Dec)
-// scored every closed fill on the real match result, not on its exit. The 40c
-// floor won 32 of 46 settled fills (69.6%) against a 54.2% price baseline, but
-// its 40-49c half won 9 of 17 (52.9%) against 44.8%: that half is a coin flip.
-// The 50c-and-up set won 23 of 29 (79.3%) against a 59.8% baseline and made
-// +567c (+33% on cost), and it lifts both halves of the time split (tuning
-// 78.8% to 86.4%, holdout 46.2% to 57.1%). The arb and value lanes read the
-// number here; the surge lane keeps its own band floor below.
+// One entry floor for the model-driven lanes, plus one condition inside the
+// band under it. The settlement scan (10 Dec) scored every closed fill on the
+// real match result. The 40c floor holds up on the tuning half (76.2%) and not
+// on the holdout (57.1%, -59c). A 50c floor lifts the holdout but throws away
+// the profitable 40-44c picks and left a live scan with no bets. The rule that
+// holds on both halves keeps the floor at 40c and caps the model edge at 10c
+// under 50c: tuning 81.3%, holdout 64.7% with +35c, 33 of 42 picks kept.
 const PAPER_MIN_ENTRY_PRICE_CENTS = Number(arbExitRule.entry_floor_cents);
+// Under this price the model must sit close to the market. A 10c+ claimed gap
+// at an underdog price is model error, not value: the 40-49c picks over that
+// gap won 4 of 9, the picks at or under it won 5 of 8.
+const PAPER_BAND_EDGE_CAP = {
+  below_price_cents: Number(arbExitRule.band_edge_cap?.below_price_cents ?? 50),
+  max_edge_cents: Number(arbExitRule.band_edge_cap?.max_edge_cents ?? 10),
+};
+// The split that chose the rule reads the baseline gate at this floor.
+const PAPER_SPLIT_BASE_FLOOR_CENTS = Number(arbExitRule.split_base_floor_cents ?? 40);
 // The surge lane is measured on its trigger, not on the model price band, and
 // its 40-49c sample is 3 settled fills. It keeps the 40c band floor.
 const PAPER_ANYTIME_MIN_BID_CENTS = Number(arbExitRule.anytime_min_bid_cents ?? 40);
@@ -2634,7 +2642,10 @@ const PAPER_RULES = {
   min_entry_price_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
   // The floor that shipped before this change. The page and the live check read
   // it to show the two records side by side.
-  previous_entry_floor_cents: Number(arbExitRule.previous_entry_floor_cents ?? 40),
+  previous_entry_floor_cents: Number(arbExitRule.previous_entry_floor_cents ?? 50),
+  // The one condition inside the band under the floor's next step.
+  band_edge_cap: PAPER_BAND_EDGE_CAP,
+  split_base_floor_cents: PAPER_SPLIT_BASE_FLOOR_CENTS,
   // A model edge over this means a stale quote, not an early one: arb fills at
   // 15c+ of edge won 1 of 6 and lost 192c. The surge lane already caps here.
   arb_max_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
@@ -2779,6 +2790,15 @@ function paperEntryFilterIssues(input: {
   // model error: the model scores below the market's own favourite.
   if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
     reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
+  }
+  // Inside the band under 50c the gap must be small. This is the one condition
+  // the split kept: it holds on both halves and leaves the profitable 40-44c
+  // picks open.
+  if (
+    input.entryPriceCents < PAPER_BAND_EDGE_CAP.below_price_cents &&
+    input.edgeCents > PAPER_BAND_EDGE_CAP.max_edge_cents
+  ) {
+    reasons.push(`edge-above-band-cap-${PAPER_BAND_EDGE_CAP.max_edge_cents}`);
   }
   // The margin is 0 at the 40c floor: it did not win more settled matches. The
   // check stays so a future rule file can raise it without new code.
@@ -3599,23 +3619,28 @@ function buildPaperPortfolioResponse() {
   };
   // The gate reads the floor as an argument, so the page can show the record at
   // the floor that shipped before it next to the one that ships now.
-  const replayAcceptsAtFloor = (floorCents: number) => (p: PaperPosition) =>
+  // The band cap is a second switch so the split can score the bare 40c floor
+  // against the rule that adds the cap.
+  const replayAcceptsAtFloor = (floorCents: number, useBandCap = false) => (p: PaperPosition) =>
     p.entry_price_cents >= floorCents &&
     Number(p.model_fair_prob ?? 0) >= PAPER_RULES.min_model_fair_prob &&
     Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents &&
     Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= PAPER_RULES.min_entry_margin_cents &&
+    (!useBandCap ||
+      p.entry_price_cents >= PAPER_BAND_EDGE_CAP.below_price_cents ||
+      Number(p.edge_at_entry_cents ?? 0) <= PAPER_BAND_EDGE_CAP.max_edge_cents) &&
     (p.tour_group === 'ITF'
       ? Number(p.edge_at_entry_cents ?? 0) >= 5
       : Number(p.edge_at_entry_cents ?? 0) >= PAPER_ARB_MIN_EDGE_CENTS);
-  const replayAccepts = replayAcceptsAtFloor(PAPER_RULES.min_entry_price_cents);
+  const replayAccepts = replayAcceptsAtFloor(PAPER_RULES.min_entry_price_cents, true);
   const replayAccepted = paperPortfolio.closed_positions.filter(replayAccepts);
   // No lane split here: older rows carry no stored lane tag, and the response
   // mapper infers one for display. Price and edge are stored on every row.
 
   // Real match results, not a P&L replay. A settled row's stored result says
   // whether the side won; hold_pnl is the payout if the fill were held.
-  const settleStats = (keep: (p: PaperPosition) => boolean) => {
-    const rows = paperPortfolio.closed_positions.filter(keep);
+  // Row-level so the split can score a half of the record, not a predicate.
+  const settleRowStats = (rows: PaperPosition[]) => {
     const settled = rows
       .map((p) => ({ p, outcome: paperMatchOutcome(p) }))
       .filter((r): r is { p: PaperPosition; outcome: 'yes' | 'no' } => r.outcome !== null);
@@ -3641,6 +3666,28 @@ function buildPaperPortfolioResponse() {
       hold_pnl_cents: hold,
     };
   };
+  const settleStats = (keep: (p: PaperPosition) => boolean) =>
+    settleRowStats(paperPortfolio.closed_positions.filter(keep));
+  // The split the rule was chosen on: the settled picks that clear the 40c
+  // baseline gate, ordered by opened_at, cut in half. The page shows the tuning
+  // half and the holdout half for the baseline, the previous floor and the
+  // shipped rule, so a reader can see the choice was made out of sample.
+  const splitPool = [...paperPortfolio.closed_positions]
+    .filter(replayAcceptsAtFloor(PAPER_SPLIT_BASE_FLOOR_CENTS))
+    .filter((p) => paperMatchOutcome(p) !== null)
+    .sort((a, b) => Date.parse(a.opened_at) - Date.parse(b.opened_at));
+  const splitHalf = Math.floor(splitPool.length / 2);
+  const splitStats = (rows: PaperPosition[]) => ({
+    // The bare 40c floor, with no band cap: this is the rule the change is
+    // measured against on the same half.
+    baseline_40c: settleRowStats(rows.filter(replayAcceptsAtFloor(PAPER_SPLIT_BASE_FLOOR_CENTS))),
+    previous_floor: settleRowStats(
+      rows.filter(replayAcceptsAtFloor(PAPER_RULES.previous_entry_floor_cents))
+    ),
+    adopted: settleRowStats(rows.filter(replayAccepts)),
+  });
+  const splitTuningRows = splitPool.slice(0, splitHalf);
+  const splitHoldoutRows = splitPool.slice(splitHalf);
   const oldGateAccepts = (p: PaperPosition) =>
     p.entry_price_cents >= 30 &&
     Number(p.edge_at_entry_cents ?? 0) <= 10 &&
@@ -3671,7 +3718,7 @@ function buildPaperPortfolioResponse() {
       0
     ),
     gate_win_rate: {
-      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}`,
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less`,
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
       basis: 'closed positions in storage; a win is realized P&L above 0',
       all_fills: replayRows(paperPortfolio.closed_positions),
@@ -3686,6 +3733,20 @@ function buildPaperPortfolioResponse() {
         previous_floor: settleStats(
           replayAcceptsAtFloor(PAPER_RULES.previous_entry_floor_cents)
         ),
+        split: {
+          method: `settled picks that clear the ${PAPER_SPLIT_BASE_FLOOR_CENTS}c baseline gate, sorted by opened_at and cut in half before the rule was chosen; every rule reads entry-time fields only`,
+          base_floor_cents: PAPER_SPLIT_BASE_FLOOR_CENTS,
+          tuning: {
+            picks: splitTuningRows.length,
+            through: splitTuningRows[splitTuningRows.length - 1]?.opened_at ?? null,
+            ...splitStats(splitTuningRows),
+          },
+          holdout: {
+            picks: splitHoldoutRows.length,
+            from: splitHoldoutRows[0]?.opened_at ?? null,
+            ...splitStats(splitHoldoutRows),
+          },
+        },
         old_gate: settleStats(oldGateAccepts),
         all_fills: settleStats(() => true),
         note: 'Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result.',
@@ -8193,8 +8254,8 @@ async function startServer() {
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
     const valueBelowFloor = paperEntryFilterIssues({
-      entryPriceCents: 45,
-      fairProb: 53,
+      entryPriceCents: 35,
+      fairProb: 43,
       edgeCents: 8,
       isBigEdge: true,
       isMarginal: true,
@@ -8332,25 +8393,35 @@ async function startServer() {
         must_include: ['itf-edge-below-5'],
       },
       {
-        // 45c clears the 40c floor the gate used before this change and fails
-        // the 50c floor it uses now.
+        // 35c is under the 40c floor.
         name: 'value-lane-below-floor',
         reasons: valueBelowFloor,
         expect: 'reject',
         must_include: [
-          `entry-price-45-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
+          `entry-price-35-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
         ],
       },
       {
-        // The new floor in the arb lane: a 46c fill that clears fair and edge.
-        name: 'arb-gates-price-46-rejected',
-        ...arbGates({ entryPriceCents: 46, fairProb: 54, edgeCents: 8, tourGroup: 'ITF' }),
+        // The one condition inside the band: 46c with a 12c claimed gap is over
+        // the 10c band cap.
+        name: 'arb-gates-band-edge-cap',
+        ...arbGates({ entryPriceCents: 46, fairProb: 58, edgeCents: 12, tourGroup: 'ITF' }),
         expect: 'reject',
-        must_include: [
-          'arb-filter:',
-          `entry-price-46-outside-${PAPER_RULES.arb_entry_floor_cents}-${PAPER_RULES.arb_price_range_cents[1]}`,
-        ],
+        must_include: ['arb-filter:', `edge-above-band-cap-${PAPER_BAND_EDGE_CAP.max_edge_cents}`],
         must_fail_at: ['filter'],
+      },
+      {
+        // The same 46c price with a gap inside the cap is a valid entry: the
+        // band is not closed.
+        name: 'arb-gates-band-inside-cap',
+        ...arbGates({ entryPriceCents: 46, fairProb: 54, edgeCents: 8, tourGroup: 'ITF' }),
+        expect: 'accept',
+      },
+      {
+        // At 55c the band cap does not apply: a 12c gap is inside the 20c cap.
+        name: 'arb-gates-band-cap-not-above-50',
+        ...arbGates({ entryPriceCents: 55, fairProb: 67, edgeCents: 12, tourGroup: 'ITF' }),
+        expect: 'accept',
       },
       { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
       {

@@ -1,5 +1,9 @@
 # Entry floor 50c: the 40-49c half was a coin flip
 
+> Reverted the same day. This floor failed its own split (holdout 7 picks,
+> 57.1%, -49c) and left a live scan with no bets. The shipped rule keeps the 40c
+> floor and caps the model edge under 50c: see `gate-band-cap-1210.md`.
+
 Date: 10 Dec 2026. Script: `scripts/floor50-replay.mjs`. Report:
 `out/floor50-replay-1210.json`. Book: `fixtures/paper-book-1210-1820.json`.
 

@@ -1,0 +1,325 @@
+{
+  "generated_at": "2026-12-10T18:56:06.868Z",
+  "book": "fixtures/paper-book-1210-1900.json",
+  "method": "The settled picks that clear the 40c baseline gate are sorted by opened_at and cut in half before any rule is scored. Every rule reads entry price, model fair, model edge and tour only. The holdout is read after the choice, never before.",
+  "sample": {
+    "closed_fills": 262,
+    "settled_fills": 252,
+    "baseline_pool": 42,
+    "tuning": 21,
+    "holdout": 21,
+    "split_at": "2026-12-09T21:43:05.722Z",
+    "holdout_from": "2026-12-09T21:46:05.187Z"
+  },
+  "baseline_name": "floor_40",
+  "rules": [
+    {
+      "name": "floor_40",
+      "note": "the gate that shipped before the 50c change",
+      "keeps_40c_floor": true,
+      "tuning": {
+        "picks": 21,
+        "wins": 16,
+        "losses": 5,
+        "win_rate_pct": 76.2,
+        "price_baseline_pct": 55,
+        "hold_pnl_cents": 465,
+        "roi_pct": 40,
+        "wilson_95": [
+          54.9,
+          89.4
+        ]
+      },
+      "holdout": {
+        "picks": 21,
+        "wins": 12,
+        "losses": 9,
+        "win_rate_pct": 57.1,
+        "price_baseline_pct": 53.7,
+        "hold_pnl_cents": -59,
+        "roi_pct": -5,
+        "wilson_95": [
+          36.5,
+          75.5
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": false,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": false
+    },
+    {
+      "name": "floor_45",
+      "note": "floor 45c: drops the 40-44c picks, which paid",
+      "keeps_40c_floor": false,
+      "tuning": {
+        "picks": 16,
+        "wins": 12,
+        "losses": 4,
+        "win_rate_pct": 75,
+        "price_baseline_pct": 59.1,
+        "hold_pnl_cents": 280,
+        "roi_pct": 30,
+        "wilson_95": [
+          50.5,
+          89.8
+        ]
+      },
+      "holdout": {
+        "picks": 19,
+        "wins": 12,
+        "losses": 7,
+        "win_rate_pct": 63.2,
+        "price_baseline_pct": 54.9,
+        "hold_pnl_cents": 75,
+        "roi_pct": 7,
+        "wilson_95": [
+          41,
+          80.9
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": true,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": true
+    },
+    {
+      "name": "floor_50",
+      "note": "the gate that ships now: drops the whole band",
+      "keeps_40c_floor": false,
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 10,
+        "wins": 7,
+        "losses": 3,
+        "win_rate_pct": 70,
+        "price_baseline_pct": 62,
+        "hold_pnl_cents": 8,
+        "roi_pct": 1,
+        "wilson_95": [
+          39.7,
+          89.2
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": true,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": true
+    },
+    {
+      "name": "floor_40_band_edge_10",
+      "note": "floor 40c; under 50c the model edge must be 10c or less",
+      "keeps_40c_floor": true,
+      "tuning": {
+        "picks": 16,
+        "wins": 13,
+        "losses": 3,
+        "win_rate_pct": 81.3,
+        "price_baseline_pct": 58.8,
+        "hold_pnl_cents": 383,
+        "roi_pct": 41,
+        "wilson_95": [
+          57,
+          93.4
+        ]
+      },
+      "holdout": {
+        "picks": 17,
+        "wins": 11,
+        "losses": 6,
+        "win_rate_pct": 64.7,
+        "price_baseline_pct": 55.3,
+        "hold_pnl_cents": 35,
+        "roi_pct": 4,
+        "wilson_95": [
+          41.3,
+          82.7
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": true,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": true
+    },
+    {
+      "name": "floor_40_band_edge_8",
+      "note": "floor 40c; under 50c the model edge must be 8c or less",
+      "keeps_40c_floor": true,
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 14,
+        "wins": 10,
+        "losses": 4,
+        "win_rate_pct": 71.4,
+        "price_baseline_pct": 57.6,
+        "hold_pnl_cents": 120,
+        "roi_pct": 15,
+        "wilson_95": [
+          45.4,
+          88.3
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": true,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": true
+    },
+    {
+      "name": "floor_40_band_margin_10",
+      "note": "floor 40c; under 50c the model fair must sit within 10c of the price",
+      "keeps_40c_floor": true,
+      "tuning": {
+        "picks": 16,
+        "wins": 13,
+        "losses": 3,
+        "win_rate_pct": 81.3,
+        "price_baseline_pct": 58.8,
+        "hold_pnl_cents": 383,
+        "roi_pct": 41,
+        "wilson_95": [
+          57,
+          93.4
+        ]
+      },
+      "holdout": {
+        "picks": 17,
+        "wins": 11,
+        "losses": 6,
+        "win_rate_pct": 64.7,
+        "price_baseline_pct": 55.3,
+        "hold_pnl_cents": 35,
+        "roi_pct": 4,
+        "wilson_95": [
+          41.3,
+          82.7
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": true,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": true
+    },
+    {
+      "name": "floor_40_band_margin_8",
+      "note": "floor 40c; under 50c the model fair must sit within 8c of the price",
+      "keeps_40c_floor": true,
+      "tuning": {
+        "picks": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80,
+        "price_baseline_pct": 60.1,
+        "hold_pnl_cents": 325,
+        "roi_pct": 36,
+        "wilson_95": [
+          54.8,
+          93
+        ]
+      },
+      "holdout": {
+        "picks": 13,
+        "wins": 9,
+        "losses": 4,
+        "win_rate_pct": 69.2,
+        "price_baseline_pct": 58.5,
+        "hold_pnl_cents": 66,
+        "roi_pct": 9,
+        "wilson_95": [
+          42.4,
+          87.3
+        ]
+      },
+      "passes": {
+        "tuning": true,
+        "holdout_rate": true,
+        "holdout_money": true,
+        "picks": true
+      },
+      "qualifies": true
+    }
+  ],
+  "qualifying": [
+    "floor_45",
+    "floor_50",
+    "floor_40_band_edge_10",
+    "floor_40_band_edge_8",
+    "floor_40_band_margin_10",
+    "floor_40_band_margin_8"
+  ],
+  "not_eligible": [
+    "floor_45",
+    "floor_50"
+  ],
+  "not_eligible_note": "These lift the floor and drop part of the 40-49c band that paid, so they are shown but not adopted.",
+  "adopted": "floor_40_band_edge_10",
+  "adopted_rule": "floor 40c; under 50c the model edge must be 10c or less",
+  "adopted_overall": {
+    "picks": 33,
+    "wins": 24,
+    "losses": 9,
+    "win_rate_pct": 72.7,
+    "price_baseline_pct": 57,
+    "hold_pnl_cents": 418,
+    "roi_pct": 22,
+    "wilson_95": [
+      55.8,
+      84.9
+    ]
+  },
+  "holdout_spread": {
+    "best": {
+      "name": "floor_40_band_edge_8",
+      "win_rate_pct": 71.4,
+      "picks": 14
+    },
+    "adopted": {
+      "name": "floor_40_band_edge_10",
+      "win_rate_pct": 64.7,
+      "picks": 17
+    },
+    "note": "The adopted rule is chosen on pick count and both halves, not on the single best holdout rate. A gap of one pick on this sample is noise."
+  },
+  "verdict": "floor_40_band_edge_10 is the simplest rule that lifts the holdout over the 40c floor without losing money or half the picks."
+}

@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-10T18:46:15.106Z",
+  "generated_at": "2026-12-10T19:02:16.798Z",
   "base_url": "https://court-tape-teafu1.freebuff.site",
   "deployed": {
-    "commit": "f8406f2-dirty",
-    "built_at": "2026-12-10T18:44:32.823Z",
-    "code_hash": "fc7b1ecbed22",
-    "local_code_hash": "fc7b1ecbed22",
+    "commit": "bf8293e-dirty",
+    "built_at": "2026-12-10T19:00:34.345Z",
+    "code_hash": "0d5a88dba68f",
+    "local_code_hash": "0d5a88dba68f",
     "runtime_files": [
       "server.ts",
       "worker/entry.ts",
@@ -13,7 +13,7 @@
     ]
   },
   "bands_read_by_runtime": {
-    "entry_floor_cents": 50,
+    "entry_floor_cents": 40,
     "max_model_edge_cents": 20,
     "min_entry_margin_cents": 0,
     "min_model_fair_prob": 50,
@@ -25,6 +25,15 @@
   "settlement_gate": {
     "source": "stored result on each closed fill; the bundled result map fills rows that settled before the field existed",
     "new_gate": {
+      "fills": 39,
+      "settled": 33,
+      "wins": 24,
+      "losses": 9,
+      "win_rate_pct": 72.7,
+      "price_implied_pct": 57,
+      "hold_pnl_cents": 418
+    },
+    "previous_floor": {
       "fills": 30,
       "settled": 25,
       "wins": 19,
@@ -33,14 +42,71 @@
       "price_implied_pct": 60.8,
       "hold_pnl_cents": 333
     },
-    "previous_floor": {
-      "fills": 49,
-      "settled": 42,
-      "wins": 28,
-      "losses": 14,
-      "win_rate_pct": 66.7,
-      "price_implied_pct": 54.4,
-      "hold_pnl_cents": 406
+    "split": {
+      "method": "settled picks that clear the 40c baseline gate, sorted by opened_at and cut in half before the rule was chosen; every rule reads entry-time fields only",
+      "base_floor_cents": 40,
+      "tuning": {
+        "picks": 21,
+        "through": "2026-12-09T21:43:05.722Z",
+        "baseline_40c": {
+          "fills": 21,
+          "settled": 21,
+          "wins": 16,
+          "losses": 5,
+          "win_rate_pct": 76.2,
+          "price_implied_pct": 55,
+          "hold_pnl_cents": 465
+        },
+        "previous_floor": {
+          "fills": 15,
+          "settled": 15,
+          "wins": 12,
+          "losses": 3,
+          "win_rate_pct": 80,
+          "price_implied_pct": 60.1,
+          "hold_pnl_cents": 325
+        },
+        "adopted": {
+          "fills": 16,
+          "settled": 16,
+          "wins": 13,
+          "losses": 3,
+          "win_rate_pct": 81.3,
+          "price_implied_pct": 58.8,
+          "hold_pnl_cents": 383
+        }
+      },
+      "holdout": {
+        "picks": 21,
+        "from": "2026-12-09T21:46:05.187Z",
+        "baseline_40c": {
+          "fills": 21,
+          "settled": 21,
+          "wins": 12,
+          "losses": 9,
+          "win_rate_pct": 57.1,
+          "price_implied_pct": 53.7,
+          "hold_pnl_cents": -59
+        },
+        "previous_floor": {
+          "fills": 10,
+          "settled": 10,
+          "wins": 7,
+          "losses": 3,
+          "win_rate_pct": 70,
+          "price_implied_pct": 62,
+          "hold_pnl_cents": 8
+        },
+        "adopted": {
+          "fills": 17,
+          "settled": 17,
+          "wins": 11,
+          "losses": 6,
+          "win_rate_pct": 64.7,
+          "price_implied_pct": 55.3,
+          "hold_pnl_cents": 35
+        }
+      }
     },
     "old_gate": {
       "fills": 40,
@@ -63,8 +129,8 @@
     "note": "Real match results: a win is the stored result equal to the side. hold_pnl_cents is what the book paid if every settled fill were held to the result."
   },
   "settlement_new_gate_wilson_95": [
-    56.57,
-    88.5
+    55.78,
+    84.93
   ],
   "closed_rows_with_result": 252,
   "closed_rows": 262,
@@ -81,7 +147,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 71,
-        "current_bid_cents": 74,
+        "current_bid_cents": 73,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 71,
@@ -94,7 +160,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 46,
-        "current_bid_cents": 27,
+        "current_bid_cents": 21,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 46,
@@ -107,7 +173,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 63,
-        "current_bid_cents": 44,
+        "current_bid_cents": 49,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 63,
@@ -120,7 +186,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 62,
-        "current_bid_cents": 44,
+        "current_bid_cents": 47,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 64,
@@ -133,7 +199,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 59,
-        "current_bid_cents": 36,
+        "current_bid_cents": 51,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 61,
@@ -146,7 +212,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 45,
-        "current_bid_cents": 75,
+        "current_bid_cents": 36,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 45,
@@ -159,7 +225,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 49,
-        "current_bid_cents": 45,
+        "current_bid_cents": 47,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 49,
@@ -172,7 +238,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 52,
-        "current_bid_cents": 69,
+        "current_bid_cents": 99,
         "stop_price_cents": null,
         "contracts": 2,
         "open_cost_cents": 108,
@@ -185,7 +251,7 @@
         "lane": "value",
         "status": "open",
         "entry_price_cents": 72,
-        "current_bid_cents": 69,
+        "current_bid_cents": 70,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 72,
@@ -198,7 +264,7 @@
         "lane": "arb",
         "status": "open",
         "entry_price_cents": 43,
-        "current_bid_cents": 38,
+        "current_bid_cents": 44,
         "stop_price_cents": null,
         "contracts": 1,
         "open_cost_cents": 45,
@@ -248,7 +314,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -273,16 +339,12 @@
       "label": "open_2_James Connel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
-      "admitted": false,
-      "rules_passed": false,
-      "reasons": [
-        "entry-price-46-outside-50-85"
-      ],
-      "failed_gates": [
-        "filter"
-      ],
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -293,7 +355,7 @@
           85
         ]
       },
-      "floor_ok": false,
+      "floor_ok": true,
       "edge_ok": true,
       "fair_ok": true,
       "arb_min_edge_ok": false,
@@ -312,7 +374,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -342,7 +404,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -372,7 +434,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -397,16 +459,12 @@
       "label": "open_6_Hanna Chang",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
-      "admitted": false,
-      "rules_passed": false,
-      "reasons": [
-        "entry-price-45-outside-50-85"
-      ],
-      "failed_gates": [
-        "filter"
-      ],
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -417,7 +475,7 @@
           85
         ]
       },
-      "floor_ok": false,
+      "floor_ok": true,
       "edge_ok": true,
       "fair_ok": true,
       "arb_min_edge_ok": false,
@@ -431,16 +489,12 @@
       "label": "open_7_Rasheeda McAdoo",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
-      "admitted": false,
-      "rules_passed": false,
-      "reasons": [
-        "entry-price-49-outside-50-85"
-      ],
-      "failed_gates": [
-        "filter"
-      ],
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -451,7 +505,7 @@
           85
         ]
       },
-      "floor_ok": false,
+      "floor_ok": true,
       "edge_ok": true,
       "fair_ok": true,
       "arb_min_edge_ok": false,
@@ -470,7 +524,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -500,7 +554,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -525,16 +579,12 @@
       "label": "open_10_Anais Gabriel",
       "why": "held position re-checked as a new arb entry under live cash",
       "expect": "observe",
-      "admitted": false,
-      "rules_passed": false,
-      "reasons": [
-        "entry-price-43-outside-50-85"
-      ],
-      "failed_gates": [
-        "filter"
-      ],
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -545,7 +595,7 @@
           85
         ]
       },
-      "floor_ok": false,
+      "floor_ok": true,
       "edge_ok": true,
       "fair_ok": true,
       "arb_min_edge_ok": true,
@@ -562,14 +612,14 @@
       "admitted": false,
       "rules_passed": false,
       "reasons": [
-        "entry-price-31-outside-50-85",
+        "entry-price-31-outside-40-85",
         "fair-40.2-below-50"
       ],
       "failed_gates": [
         "filter"
       ],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -597,13 +647,13 @@
       "admitted": false,
       "rules_passed": false,
       "reasons": [
-        "entry-price-47-outside-50-85"
+        "edge-above-band-cap-10"
       ],
       "failed_gates": [
         "filter"
       ],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -614,7 +664,7 @@
           85
         ]
       },
-      "floor_ok": false,
+      "floor_ok": true,
       "edge_ok": true,
       "fair_ok": true,
       "arb_min_edge_ok": true,
@@ -626,19 +676,19 @@
     },
     {
       "label": "under_floor_25c",
-      "why": "below the 50c entry floor",
+      "why": "below the 40c entry floor",
       "expect": "reject",
       "admitted": false,
       "rules_passed": false,
       "reasons": [
-        "entry-price-25-outside-50-85",
+        "entry-price-25-outside-40-85",
         "fair-33-below-50"
       ],
       "failed_gates": [
         "filter"
       ],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -656,19 +706,19 @@
       "passed": true
     },
     {
-      "label": "under_new_floor_46c",
-      "why": "clears the old 40c floor and the 50c floor rejects it",
+      "label": "band_edge_cap_46c",
+      "why": "a 12c claimed gap at 46c is over the 10c band cap",
       "expect": "reject",
       "admitted": false,
       "rules_passed": false,
       "reasons": [
-        "entry-price-46-outside-50-85"
+        "edge-above-band-cap-10"
       ],
       "failed_gates": [
         "filter"
       ],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -679,7 +729,33 @@
           85
         ]
       },
-      "floor_ok": false,
+      "floor_ok": true,
+      "edge_ok": true,
+      "fair_ok": true,
+      "arb_min_edge_ok": true,
+      "passed": true
+    },
+    {
+      "label": "band_inside_cap_46c",
+      "why": "46c with an 8c gap keeps the band open under the adopted rule",
+      "expect": "admit",
+      "admitted": true,
+      "rules_passed": true,
+      "reasons": [],
+      "failed_gates": [],
+      "bands_seen": {
+        "entry_floor_cents": 40,
+        "max_model_edge_cents": 20,
+        "min_entry_margin_cents": 0,
+        "min_model_fair_prob": 50,
+        "arb_min_edge_cents": 7.5,
+        "anytime_max_ask_edge_cents": 10,
+        "arb_price_range_cents": [
+          20,
+          85
+        ]
+      },
+      "floor_ok": true,
       "edge_ok": true,
       "fair_ok": true,
       "arb_min_edge_ok": true,
@@ -698,7 +774,7 @@
         "filter"
       ],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -731,7 +807,7 @@
         "filter"
       ],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -757,7 +833,7 @@
       "reasons": [],
       "failed_gates": [],
       "bands_seen": {
-        "entry_floor_cents": 50,
+        "entry_floor_cents": 40,
         "max_model_edge_cents": 20,
         "min_entry_margin_cents": 0,
         "min_model_fair_prob": 50,
@@ -778,7 +854,7 @@
   "checks": {
     "deployed_commit_matches_selftest": true,
     "deployed_code_hash_matches_committed": true,
-    "health_floor_50": true,
+    "health_floor_40": true,
     "health_edge_cap_20": true,
     "health_margin_0": true,
     "health_fair_50": true,
@@ -788,7 +864,9 @@
     "selftest_has_under_floor_case": true,
     "selftest_has_over_cap_case": true,
     "under_floor_rejected": true,
-    "under_new_floor_rejected": true,
+    "band_edge_cap_rejected": true,
+    "band_inside_cap_admitted": true,
+    "selftest_has_band_cap_case": true,
     "near_miss_over_cap_rejected": true,
     "margin_below_zero_rejected": true,
     "in_band_admitted": true,
@@ -797,7 +875,10 @@
     "settlement_block_present": true,
     "settlement_new_gate_sample_25": true,
     "settlement_previous_floor_present": true,
-    "settlement_new_gate_beats_previous_floor": true,
+    "settlement_split_present": true,
+    "settlement_split_holdout_beats_baseline": true,
+    "settlement_split_holdout_money_not_worse": true,
+    "settlement_split_tuning_not_worse": true,
     "settlement_new_gate_beats_baseline": true,
     "settlement_old_gate_weaker": true,
     "settlement_backfill_complete": true

@@ -28,6 +28,9 @@ const MIN_FAIR = Number(rule.min_model_fair_prob ?? 0);
 // The gate also keeps a lane edge floor: 5c for ITF and the arb eligibility
 // floor for every other tour.
 const MIN_EDGE = Number(rule.arb_min_edge_cents ?? 7.5);
+// Under this price the model edge must be capped: the one condition the split
+// kept. The check reads it from the same file the runtime does.
+const BAND = rule.band_edge_cap ?? null;
 const accepted = live.closed_positions.filter((p) => {
   const edge = Number(p.edge_at_entry_cents ?? 0);
   const edgeFloor = p.tour_group === 'ITF' ? 5 : MIN_EDGE;
@@ -36,7 +39,8 @@ const accepted = live.closed_positions.filter((p) => {
     Number(p.model_fair_prob ?? 0) >= MIN_FAIR &&
     edge <= MAX_EDGE &&
     edge >= edgeFloor &&
-    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= MARGIN
+    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= MARGIN &&
+    (!BAND || p.entry_price_cents >= BAND.below_price_cents || edge <= BAND.max_edge_cents)
   );
 });
 const acceptedWins = accepted.filter((p) => (p.realized_pnl_cents ?? 0) > 0).length;

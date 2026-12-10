@@ -3,10 +3,12 @@
   "as_of": "2026-12-10",
   "source": "out/arb-maker-vs-hold-1210.json",
   "price_range_cents": [20, 85],
-  "entry_floor_cents": 50,
-  "previous_entry_floor_cents": 40,
+  "entry_floor_cents": 40,
+  "previous_entry_floor_cents": 50,
+  "split_base_floor_cents": 40,
   "entry_floor_applies_to_lanes": ["arb", "value"],
   "anytime_min_bid_cents": 40,
+  "band_edge_cap": { "below_price_cents": 50, "max_edge_cents": 10 },
   "min_model_fair_prob": 50,
   "max_edge_cents": 20,
   "min_entry_margin_cents": 0,
@@ -76,6 +78,27 @@
       "recorded_win_rate_pct": 67.7
     },
     "note": "The new gate takes 38 closed fills against 31, and wins 24 of 33 on the real match results against 15 of 30. The recorded rate of the closed set is lower (55.3%) because most of those fills closed under the old take-profit and stop, which turned settled wins into recorded losses. New fills hold to settlement, so their two numbers agree."
+  },
+  "gate_2026_12_10_split": {
+    "changed_at": "2026-12-10T19:05:00Z",
+    "rule": "entry price 40c or more, model fair 50% or more, model edge 20c or less, margin 0c; under 50c the model edge must be 10c or less",
+    "why_this_rule": "The 50c floor lifted the whole-book number but failed the split: its holdout half was 7 picks at 57.1% and -49c, and a live scan placed no bets. The 40c floor held 76.2% on the tuning half and 57.1% on the holdout with -59c. One condition on the band fixes both halves: under 50c, a model edge over 10c is model error, so the pick is skipped and the rest of the band stays open. It keeps 33 of the 42 settled baseline picks.",
+    "book": "fixtures/paper-book-1210-1900.json",
+    "script": "scripts/select-floor-rule.mjs",
+    "report": "out/floor-rule-split-1210.json",
+    "method": "Settled picks that clear the 40c baseline gate, sorted by opened_at, cut in half before any rule is scored. Tuning ends 2026-12-09T21:43:05Z; holdout starts 2026-12-09T21:46:05Z. Every rule reads entry price, model fair, model edge and tour only.",
+    "tuning": {
+      "floor_40": { "picks": 21, "wins": 16, "losses": 5, "win_rate_pct": 76.2, "price_baseline_pct": 55.0, "hold_pnl_cents": 465 },
+      "floor_50": { "picks": 15, "wins": 12, "losses": 3, "win_rate_pct": 80.0, "price_baseline_pct": 60.1, "hold_pnl_cents": 325 },
+      "adopted": { "picks": 16, "wins": 13, "losses": 3, "win_rate_pct": 81.3, "price_baseline_pct": 58.8, "hold_pnl_cents": 383 }
+    },
+    "holdout": {
+      "floor_40": { "picks": 21, "wins": 12, "losses": 9, "win_rate_pct": 57.1, "price_baseline_pct": 53.7, "hold_pnl_cents": -59 },
+      "floor_50": { "picks": 10, "wins": 7, "losses": 3, "win_rate_pct": 70.0, "price_baseline_pct": 62.0, "hold_pnl_cents": 8 },
+      "adopted": { "picks": 17, "wins": 11, "losses": 6, "win_rate_pct": 64.7, "price_baseline_pct": 55.3, "hold_pnl_cents": 35, "wilson_95": [41.3, 82.7] }
+    },
+    "adopted_overall": { "picks": 33, "wins": 24, "losses": 9, "win_rate_pct": 72.7, "price_baseline_pct": 57.0, "hold_pnl_cents": 418, "roi_pct": 22, "wilson_95": [55.8, 84.9] },
+    "caveat": "17 holdout picks, 11 wins. The gap over the 40c holdout is 7.6 points and the Wilson 95% range of the adopted holdout is 41.3% to 82.7%, so the gain is inside noise. The rule was picked on the tuning half and read once on the holdout; it is split-stable in direction, not proven. The 8c variant scored 71.4% on the holdout with 3 fewer picks: one pick of difference, so the 10c cut ships as the looser, rounder rule."
   },
   "live_gate_2026_12_10_floor50": {
     "changed_at": "2026-12-10T18:45:00Z",

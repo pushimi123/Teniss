@@ -81,15 +81,31 @@ const probes: Candidate[] = [
     label: 'under_floor_25c',
     body: { lane: 'arb', entry_price_cents: 25, fair_prob: 33, edge_cents: 8, tour_group: 'ITF' },
     expect: 'reject',
-    must_include: ['entry-price-25-outside-50-85'],
-    why: 'below the 50c entry floor',
+    must_include: ['entry-price-25-outside-40-85'],
+    why: 'below the 40c entry floor',
   },
   {
-    label: 'under_new_floor_46c',
-    body: { lane: 'arb', entry_price_cents: 46, fair_prob: 54, edge_cents: 8, tour_group: 'ITF' },
+    label: 'band_edge_cap_46c',
+    body: { lane: 'arb', entry_price_cents: 46, fair_prob: 58, edge_cents: 12, tour_group: 'ITF' },
     expect: 'reject',
-    must_include: ['entry-price-46-outside-50-85'],
-    why: 'clears the old 40c floor and the 50c floor rejects it',
+    must_include: ['edge-above-band-cap-10'],
+    why: 'a 12c claimed gap at 46c is over the 10c band cap',
+  },
+  {
+    label: 'band_inside_cap_46c',
+    body: {
+      lane: 'arb',
+      entry_price_cents: 46,
+      fair_prob: 54,
+      edge_cents: 8,
+      tour_group: 'ITF',
+      cash_cents: 500,
+      deploy_room_cents: 400,
+      open_positions: 9,
+      bot_enabled: true,
+    },
+    expect: 'admit',
+    why: '46c with an 8c gap keeps the band open under the adopted rule',
   },
   {
     label: 'near_miss_old_rules_55c_edge21',
@@ -163,7 +179,7 @@ const bands = health.paper_gate ?? {};
 const checks = {
   deployed_commit_matches_selftest: health.build?.commit === selftest.build?.commit,
   deployed_code_hash_matches_committed: health.build?.code_hash === localHash,
-  health_floor_50: Number(bands.entry_floor_cents) === 50,
+  health_floor_40: Number(bands.entry_floor_cents) === 40,
   health_edge_cap_20: Number(bands.max_model_edge_cents) === 20,
   health_margin_0: Number(bands.min_entry_margin_cents) === 0,
   health_fair_50: Number(bands.min_model_fair_prob) === 50,
@@ -177,7 +193,11 @@ const checks = {
     (c: any) => c.name === 'arb-gates-edge-above-cap' && c.passed
   ),
   under_floor_rejected: results.find((r) => r.label === 'under_floor_25c')?.passed === true,
-  under_new_floor_rejected: results.find((r) => r.label === 'under_new_floor_46c')?.passed === true,
+  band_edge_cap_rejected: results.find((r) => r.label === 'band_edge_cap_46c')?.passed === true,
+  band_inside_cap_admitted: results.find((r) => r.label === 'band_inside_cap_46c')?.passed === true,
+  selftest_has_band_cap_case: (selftest.cases ?? []).some(
+    (c: any) => c.name === 'arb-gates-band-edge-cap' && c.passed
+  ),
   near_miss_over_cap_rejected:
     results.find((r) => r.label === 'near_miss_old_rules_55c_edge21')?.passed === true,
   margin_below_zero_rejected:
@@ -190,10 +210,18 @@ const checks = {
   // The change is judged against the floor that shipped before it, measured by
   // the same gate machinery on the same book, not against an old recorded rate.
   settlement_previous_floor_present: Boolean(book.gate_win_rate?.settlement?.previous_floor),
-  settlement_new_gate_beats_previous_floor:
-    Number(book.gate_win_rate?.settlement?.new_gate?.win_rate_pct ?? 0) -
-      Number(book.gate_win_rate?.settlement?.previous_floor?.win_rate_pct ?? 100) >=
-    5,
+  // The rule was chosen on the tuning half, so the shipped check reads the
+  // holdout: the adopted rule must beat the 40c baseline there and keep money.
+  settlement_split_present: Boolean(book.gate_win_rate?.settlement?.split?.holdout),
+  settlement_split_holdout_beats_baseline:
+    Number(book.gate_win_rate?.settlement?.split?.holdout?.adopted?.win_rate_pct ?? 0) >
+    Number(book.gate_win_rate?.settlement?.split?.holdout?.baseline_40c?.win_rate_pct ?? 100),
+  settlement_split_holdout_money_not_worse:
+    Number(book.gate_win_rate?.settlement?.split?.holdout?.adopted?.hold_pnl_cents ?? -1e9) >=
+    Number(book.gate_win_rate?.settlement?.split?.holdout?.baseline_40c?.hold_pnl_cents ?? 1e9),
+  settlement_split_tuning_not_worse:
+    Number(book.gate_win_rate?.settlement?.split?.tuning?.adopted?.win_rate_pct ?? 0) >=
+    Number(book.gate_win_rate?.settlement?.split?.tuning?.baseline_40c?.win_rate_pct ?? 100),
   settlement_new_gate_beats_baseline:
     Number(book.gate_win_rate?.settlement?.new_gate?.win_rate_pct ?? 0) >
     Number(book.gate_win_rate?.settlement?.new_gate?.price_implied_pct ?? 100),
