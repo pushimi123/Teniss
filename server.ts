@@ -2711,6 +2711,9 @@ function paperEntryFilterIssues(input: {
   isMarginal: boolean;
   isSurgeOverride: boolean;
   isAnytimeProfit?: boolean;
+  // Momentum entries keep their old quality bar. A plain value fill does not:
+  // the price, fair and edge gate below is the rule it has to clear.
+  isMomentumEntry?: boolean;
   // Cross-feed arbitrage lane. It shares the value checks, but it uses its own
   // price band (see arb_price_range_cents).
   isArbLane?: boolean;
@@ -2734,7 +2737,15 @@ function paperEntryFilterIssues(input: {
   if (paperTopAngleIsPhysicalProfileOnly({ top_angle: input.topAngle ?? null })) {
     reasons.push('physical-profile-only');
   }
-  if (!input.isBigEdge && !input.isSurgeOverride && !input.isMarginal) {
+  // The old big-edge/marginal ROI bar is gone for a plain value fill: the gate
+  // below is stricter on price and fair, and the 5c ITF / 7.5c non-ITF edge
+  // floor is the edge rule. Momentum entries keep the bar because they lost.
+  if (
+    input.isMomentumEntry &&
+    !input.isBigEdge &&
+    !input.isSurgeOverride &&
+    !input.isMarginal
+  ) {
     reasons.push('no-edge-path');
   }
   // Every lane reads the same gate band and the same shared floor. The value
@@ -4541,6 +4552,7 @@ async function paperTradingTickCore(
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
             isAnytimeProfit: anytimeProfit,
+            isMomentumEntry: isMomentum,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
           });
@@ -7852,6 +7864,7 @@ async function startServer() {
             isMarginal: profitableSmallEdge,
             isSurgeOverride: surgeOverride,
             isAnytimeProfit: anytimeProfit,
+            isMomentumEntry: isMomentum,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
           });
