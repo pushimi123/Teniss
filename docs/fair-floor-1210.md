@@ -149,6 +149,39 @@ and the five-minute beat does not break. A pushed run that was waiting on the
 concurrency group (48654571477) was cancelled at 21:55:17, as the group
 describes, and did not interrupt the chain.
 
+### The lost first scan, and the fix
+
+At that 21:55 handover the child's first scan left no row. The scan route builds
+its `scan_history` row and saves the whole book outside the paper lock, so a
+parent instance still saving can overwrite the child's row even though the child
+answered HTTP 200. Separately, the worker's lock wait was about three seconds
+(`25 × 120 ms`), which is short while an instance is gzip-writing the book to D1.
+
+Two changes, both inside the repo:
+
+- `worker/entry.ts`: the lock wait is about twelve seconds (`40 × 300 ms`). A
+tick that meets a saving instance now waits instead of giving up silently.
+- `paper-loop.yml`: after each scan the workflow waits five seconds, reads the
+  newest row back through `?no_scan=1`, and repeats the scan once after fifteen
+  seconds if the row did not change. A missing row fails the step. The interval
+  stays at five minutes and the lock is untouched.
+
+The next handover ran the fixed workflow:
+
+| | parent | child |
+| --- | --- | --- |
+| run id | 48659554615 | 48662338117 |
+| trigger / actor | `workflow_dispatch` / `github-actions[bot]` | `workflow_dispatch` / `github-actions[bot]` |
+| created / started | 22:10:46Z | 22:26:18Z |
+| commit | `40a1733` | `cde2ded` |
+| last status write | 22:26:20Z (success) | running |
+
+The child started at 22:26:18, two seconds before the parent's final write, and
+its **first** scan wrote a book row at **22:26:28.757Z** — 11 seconds after it
+started and 11 seconds after the parent's last scan at 22:26:17.253Z. No retry
+row appears, so the first attempt wrote the row itself. Its second scan landed at
+22:31:39.353Z, 5 m 10 s later. Book after them: cash 1819c, 4 open, 274 closed.
+
 A first version of the loop dispatched its successor at the start of the run.
 That successor sat pending on the concurrency group and the next push cancelled
 it, so the design moved the dispatch to a final `if: always()` step. Now exactly
