@@ -819,6 +819,8 @@ export interface PaperPortfolioResponse {
     anytime_min_bid_edge_cents?: number;
     anytime_max_price_cents?: number;
     value_lane_enabled?: boolean;
+    arb_lane_enabled?: boolean;
+    arb_min_edge_cents?: number;
     anytime_enabled?: boolean;
     anytime_live_win_enabled?: boolean;
     anytime_max_spread_cents?: number;

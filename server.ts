@@ -3353,7 +3353,9 @@ function buildPaperPortfolioResponse() {
       profit_factor: profitFactor,
     },
     equity_curve: paperPortfolio.equity_curve,
-    rules: PAPER_RULES,
+    // The arb edge floor lives with the arb gate helper, so the page cannot
+    // show a stale number.
+    rules: { ...PAPER_RULES, arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
     entry_gates: PAPER_ENTRY_GATES,
     entry_lanes: paperEntryLaneStats(),
     last_tick_at: paperPortfolio.last_tick_at,

@@ -613,6 +613,16 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               </dd>
             </div>
             <div>
+              <dt className="text-slate-500">Cross-Feed Arb Lane</dt>
+              <dd className="font-mono font-semibold text-slate-900">
+                {portfolio.rules.arb_lane_enabled === false
+                  ? 'Off'
+                  : `On · ${portfolio.rules.price_range_cents[0]}¢–${portfolio.rules.price_range_cents[1]}¢ · ask edge +${
+                      portfolio.rules.arb_min_edge_cents ?? 7.5
+                    }¢`}
+              </dd>
+            </div>
+            <div>
               <dt className="text-slate-500">Any-Time Lane</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
@@ -630,7 +640,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: every entry now needs a fresh urgent surge, a tight spread and real Ask depth. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 30–60¢, plus a tight spread and real Ask depth. The value lane is off because the replay shows it lost money.
           </p>
         </div>
       </section>
