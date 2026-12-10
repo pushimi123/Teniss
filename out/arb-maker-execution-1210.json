@@ -1,90 +1,149 @@
 {
-  "generated_at": "2026-12-10T08:04:05.903Z",
-  "source": "recorded-quote fixture through runPaperTradingTick",
-  "entry": {
-    "market_ticker": "KXITFMATCH-26DEC10VAVMIL-MIL",
-    "entry_price_cents": 49,
-    "entry_fee_cents": 2,
-    "total_cost_cents": 51,
-    "target_exit_cents": 56,
-    "stop_loss_cents": 22,
-    "exit_style": "maker",
-    "note": "entry fields copied from the observed live arb fill paper_arb_1796887281773_qps"
-  },
-  "quotes": {
-    "fill_market": {
-      "bid": 56,
-      "ask": 57
+  "generated_at": "2026-12-10T08:16:59.465Z",
+  "source": "shipped runPaperTradingTick, engine-placed entries, recorded quotes",
+  "rule_file": "shared/arb-exit-bands.json",
+  "rule": [
+    {
+      "lo": 10,
+      "hi": 19,
+      "exit": "maker",
+      "settlement_pnl_cents": -170,
+      "maker_pnl_cents": -142,
+      "bets": 14
     },
-    "timeout_market": {
-      "bid": 47,
-      "ask": 48
+    {
+      "lo": 20,
+      "hi": 29,
+      "exit": "maker",
+      "settlement_pnl_cents": -100,
+      "maker_pnl_cents": -12,
+      "bets": 7
+    },
+    {
+      "lo": 30,
+      "hi": 60,
+      "exit": "settlement",
+      "settlement_pnl_cents": 224,
+      "maker_pnl_cents": -14,
+      "bets": 14
+    },
+    {
+      "lo": 61,
+      "hi": 85,
+      "exit": "settlement",
+      "settlement_pnl_cents": 59,
+      "maker_pnl_cents": -45,
+      "bets": 4
     }
+  ],
+  "floor": {
+    "shipped": true,
+    "maker_pnl_cents": -12,
+    "maker_bets": 7,
+    "settlement_pnl_cents": -100,
+    "settlement_bets": 7,
+    "note": "The user chose to open 20-29c so the maker rule can run. The 20-minute maker exit loses 12c over 7 bets; settlement loses 100c. The 30-85c bands pay and carry the lane."
   },
-  "closed": [
+  "entries": [
     {
-      "id": "paper_arb_fixture_timeout",
-      "status": "exited_timeout",
+      "event_ticker": "KXFIXTURE-MAKER-FILL",
+      "player_name": "Fill Player",
+      "entry_price_cents": 25,
+      "entry_fee_cents": 3,
+      "total_cost_cents": 53,
+      "target_exit_cents": 40,
+      "stop_loss_cents": 11,
       "exit_style": "maker",
-      "target_exit_cents": 56,
-      "exit_price_cents": 47,
-      "exit_fee_cents": 2,
-      "realized_pnl_cents": -6,
-      "closed_at": "2026-12-10T08:04:05.902Z",
-      "order_type": "market"
+      "status": "exited_tp"
     },
     {
-      "id": "paper_arb_fixture_fill",
-      "status": "exited_tp",
+      "event_ticker": "KXFIXTURE-MAKER-TIMEOUT",
+      "player_name": "Timeout Player",
+      "entry_price_cents": 26,
+      "entry_fee_cents": 3,
+      "total_cost_cents": 55,
+      "target_exit_cents": 41,
+      "stop_loss_cents": 12,
       "exit_style": "maker",
-      "target_exit_cents": 56,
-      "exit_price_cents": 56,
-      "exit_fee_cents": 0,
-      "realized_pnl_cents": 5,
-      "closed_at": "2026-12-10T08:04:05.902Z",
-      "order_type": "market"
+      "status": "exited_timeout"
+    },
+    {
+      "event_ticker": "KXFIXTURE-SETTLEMENT",
+      "player_name": "Settle Player",
+      "entry_price_cents": 35,
+      "entry_fee_cents": 4,
+      "total_cost_cents": 74,
+      "target_exit_cents": 44,
+      "stop_loss_cents": 16,
+      "exit_style": "settlement",
+      "status": "open"
     }
   ],
   "trades": [
     {
-      "position_id": "paper_arb_fixture_timeout",
-      "action": "TIMEOUT_EXIT",
-      "price_cents": 47,
-      "fee_cents": 2,
-      "net_cash_impact_cents": 45,
-      "realized_pnl_cents": -6,
-      "note": "Arb maker timeout exit @ 47¢ (resting Ask Sell at 56¢ did not fill in 20 min, sold at Bid, 2¢ fee)"
-    },
-    {
-      "position_id": "paper_arb_fixture_fill",
+      "position_id": "paper_arb_1796890617005_f4o",
       "action": "TAKE_PROFIT",
-      "price_cents": 56,
+      "price_cents": 40,
       "fee_cents": 0,
       "order_type": "resting_limit",
       "execution_style": "maker",
-      "net_cash_impact_cents": 56,
-      "realized_pnl_cents": 5,
-      "note": "Arb maker exit @ 56¢ (resting Ask Sell at fair-1 56¢, 0% fee, saved 2¢)"
+      "net_cash_impact_cents": 80,
+      "realized_pnl_cents": 27,
+      "note": "Arb maker exit @ 40¢ (resting Ask Sell at fair-1 40¢, 0% fee, saved 4¢)"
     },
     {
-      "position_id": "paper_arb_fixture_fill",
-      "action": "BUY",
-      "price_cents": 49,
-      "fee_cents": 2,
-      "net_cash_impact_cents": -51,
-      "realized_pnl_cents": null,
-      "note": "Cross-Feed Arbitrage: Model probability 56.6% vs 49¢ Kalshi Ask (+7.6¢ edge, 15.5% ROI) · maker exit at fair-1 (56¢)"
+      "position_id": "paper_arb_1796890617006_c6u",
+      "action": "TIMEOUT_EXIT",
+      "price_cents": 30,
+      "fee_cents": 3,
+      "order_type": "market",
+      "execution_style": "taker",
+      "net_cash_impact_cents": 57,
+      "realized_pnl_cents": 2,
+      "note": "Arb maker timeout exit @ 30¢ (resting Ask Sell at 41¢ did not fill in 20 min, sold at Bid, 3¢ fee)"
     },
     {
-      "position_id": "paper_arb_fixture_timeout",
+      "position_id": "paper_arb_1796890617006_xpq",
       "action": "BUY",
-      "price_cents": 49,
-      "fee_cents": 2,
-      "net_cash_impact_cents": -51,
+      "price_cents": 35,
+      "fee_cents": 4,
+      "order_type": "market",
+      "execution_style": "taker",
+      "net_cash_impact_cents": -74,
       "realized_pnl_cents": null,
-      "note": "Cross-Feed Arbitrage: Model probability 56.6% vs 49¢ Kalshi Ask (+7.6¢ edge, 15.5% ROI) · maker exit at fair-1 (56¢)"
+      "note": "Cross-Feed Arb BUY 2x Settle Player @ 35¢ (+10¢ model consensus edge)"
+    },
+    {
+      "position_id": "paper_arb_1796890617006_c6u",
+      "action": "BUY",
+      "price_cents": 26,
+      "fee_cents": 3,
+      "order_type": "market",
+      "execution_style": "taker",
+      "net_cash_impact_cents": -55,
+      "realized_pnl_cents": null,
+      "note": "Cross-Feed Arb BUY 2x Timeout Player @ 26¢ (+16¢ model consensus edge)"
+    },
+    {
+      "position_id": "paper_arb_1796890617005_f4o",
+      "action": "BUY",
+      "price_cents": 25,
+      "fee_cents": 3,
+      "order_type": "market",
+      "execution_style": "taker",
+      "net_cash_impact_cents": -53,
+      "realized_pnl_cents": null,
+      "note": "Cross-Feed Arb BUY 2x Fill Player @ 25¢ (+16¢ model consensus edge)"
     }
   ],
-  "cash_cents": 999,
-  "realized_pnl_cents": -1
+  "open_after": [
+    {
+      "event_ticker": "KXFIXTURE-SETTLEMENT",
+      "exit_style": "settlement",
+      "status": "open",
+      "target_exit_cents": 44
+    }
+  ],
+  "realized_pnl_cents": 29,
+  "cash_cents": 955
 }

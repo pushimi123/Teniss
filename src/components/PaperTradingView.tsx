@@ -579,7 +579,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             <div>
               <dt className="text-slate-500">Entry / Exit Pricing</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                Bid maker / Ask arb · maker target, arb holds to settlement
+                Bid maker / Ask arb · maker target, arb exit per band
               </dd>
             </div>
             <div>
@@ -627,7 +627,17 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                       (portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[1]
                     }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · ≤${
                       portfolio.rules.arb_max_spread_cents ?? 3
-                    }¢ spread · holds to settlement`}
+                    }¢ spread · maker ${
+                      (portfolio.rules.arb_exit_bands ?? [])
+                        .filter(
+                          (b) =>
+                            b.exit === 'maker' &&
+                            b.hi >= (portfolio.rules.arb_price_range_cents ?? [0, 100])[0] &&
+                            b.lo <= (portfolio.rules.arb_price_range_cents ?? [0, 100])[1]
+                        )
+                        .map((b) => `${b.lo}–${b.hi}¢`)
+                        .join(', ') || 'none'
+                    } / settlement elsewhere`}
               </dd>
             </div>
             <div>
@@ -648,7 +658,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 30–85¢, plus a tight spread and real Ask depth. The arb lane holds to settlement because the capped exit gave back the wins; the surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: an entry needs a fresh urgent surge or a cross-feed arb mispricing inside 20–85¢, plus a tight spread and real Ask depth. The arb exit comes from the per-band rule: a resting maker sell at fair − 1¢ in 20–29¢, settlement in 30–85¢. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
           </p>
         </div>
       </section>

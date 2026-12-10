@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "as_of": "2026-12-10",
+  "source": "out/arb-maker-vs-hold-1210.json",
+  "price_range_cents": [20, 85],
+  "entry_floor_cents": 20,
+  "floor_decision": {
+    "shipped": true,
+    "maker_pnl_cents": -12,
+    "maker_bets": 7,
+    "settlement_pnl_cents": -100,
+    "settlement_bets": 7,
+    "note": "The user chose to open 20-29c so the maker rule can run. The 20-minute maker exit loses 12c over 7 bets; settlement loses 100c. The 30-85c bands pay and carry the lane."
+  },
+  "bands": [
+    {
+      "lo": 10,
+      "hi": 19,
+      "exit": "maker",
+      "settlement_pnl_cents": -170,
+      "maker_pnl_cents": -142,
+      "bets": 14
+    },
+    {
+      "lo": 20,
+      "hi": 29,
+      "exit": "maker",
+      "settlement_pnl_cents": -100,
+      "maker_pnl_cents": -12,
+      "bets": 7
+    },
+    {
+      "lo": 30,
+      "hi": 60,
+      "exit": "settlement",
+      "settlement_pnl_cents": 224,
+      "maker_pnl_cents": -14,
+      "bets": 14
+    },
+    {
+      "lo": 61,
+      "hi": 85,
+      "exit": "settlement",
+      "settlement_pnl_cents": 59,
+      "maker_pnl_cents": -45,
+      "bets": 4
+    }
+  ]
+}

@@ -28,7 +28,11 @@ OUT = "out/arb-maker-vs-hold-1210.json"
 CANDLES = "out/arb-candles-1210.json"
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2/series/%s/markets/%s/candlesticks"
 TIMEOUTS = (10, 20, 30, 60)
-BANDS = ((10, 19), (20, 29), (30, 60), (61, 85))
+# The live entry path imports this same file, so the table and the runtime use
+# one rule. A mismatch below stops the script.
+RULE_FILE = "shared/arb-exit-bands.json"
+RULE = json.load(open(RULE_FILE))
+BANDS = tuple((b["lo"], b["hi"]) for b in RULE["bands"])
 
 
 def cents(v):
@@ -158,14 +162,25 @@ def main():
         makers["maker_rest"] = total("maker_rest", sel)
         settlement = total("stop_hold", sel)
         best_key = max(makers, key=lambda k: makers[k]["pnl"])
+        # The shipped maker exit uses the 20 minute timeout.
+        shipped_maker = makers["maker_20"]
         table[f"{lo}-{hi}"] = {
             "recorded": total("recorded", sel),
             "hold": total("hold", sel),
             "settlement_stop": settlement,
             **makers,
             "best_maker": {"exit": best_key, **makers[best_key]},
-            "choice": "maker" if makers[best_key]["pnl"] > settlement["pnl"] else "settlement",
+            "shipped_maker": {"exit": "maker_20", **shipped_maker},
+            "choice": "maker" if shipped_maker["pnl"] > settlement["pnl"] else "settlement",
         }
+    # The rule file and the table must agree on every band.
+    rule_choices = {f"{b['lo']}-{b['hi']}": b["exit"] for b in RULE["bands"]}
+    for name, row in table.items():
+        row["rule"] = rule_choices.get(name)
+        if row["rule"] != row["choice"]:
+            raise SystemExit(
+                f"rule/runtime mismatch for {name}: rule={row['rule']} table={row['choice']}"
+            )
     all_out = {
         "recorded": total("recorded", rows),
         "hold": total("hold", rows),
@@ -177,6 +192,9 @@ def main():
         "bets": len(rows),
         "timeouts_min": list(TIMEOUTS),
         "rule": "resting sell at fair-1c fills when the 1-min bid high reaches it; the stop is checked first at the bid low; the timeout sells at the bid with one taker fee.",
+        "rule_file": RULE_FILE,
+        "entry_floor_cents": RULE["entry_floor_cents"],
+        "floor_decision": RULE["floor_decision"],
         "bands": table,
         "all": all_out,
         "floor_20": {
@@ -189,7 +207,8 @@ def main():
     json.dump(report, open(OUT, "w"), indent=2)
     print("all", all_out)
     for name, row in table.items():
-        print(name, row)
+        print(name, "rule=", row["rule"], "choice=", row["choice"], row["settlement_stop"], row["shipped_maker"], "best", row["best_maker"])
+    print("floor", RULE["entry_floor_cents"], "decision", RULE["floor_decision"])
     print("rows without candles", sum(1 for r in rows if r["candles"] == 0))
     print("wrote", OUT, CANDLES)
 

@@ -303,12 +303,12 @@
       "avg_pnl_cents": 6.6
     }
   },
-  "arb_lane_30_85": {
+  "arb_lane_20_85": {
     "enabled": true,
     "cfg": {
       "bands": [
         [
-          30,
+          20,
           85
         ]
       ],
@@ -317,27 +317,27 @@
       "max_edge": 25,
       "non_itf_edge": 14,
       "max_spread": 3,
-      "exit": "hold to settlement, stop kept"
+      "exit": "per band: maker at fair-1 or settlement, from shared/arb-exit-bands.json"
     },
     "replay": {
-      "bets": 18,
+      "bets": 19,
       "wins": 10,
-      "win_rate_pct": 55.6,
-      "realized_pnl_cents": -19.0,
-      "contracts": 22,
-      "total_cost_cents": 1055.0,
-      "roi_pct": -1.8,
-      "avg_pnl_cents": -1.1
+      "win_rate_pct": 52.6,
+      "realized_pnl_cents": -54.0,
+      "contracts": 24,
+      "total_cost_cents": 1114.0,
+      "roi_pct": -4.8,
+      "avg_pnl_cents": -2.8
     },
     "early": {
-      "bets": 3,
+      "bets": 4,
       "wins": 2,
-      "win_rate_pct": 66.7,
-      "realized_pnl_cents": -14.0,
-      "contracts": 5,
-      "total_cost_cents": 258.0,
-      "roi_pct": -5.4,
-      "avg_pnl_cents": -4.7
+      "win_rate_pct": 50.0,
+      "realized_pnl_cents": -49.0,
+      "contracts": 7,
+      "total_cost_cents": 317.0,
+      "roi_pct": -15.5,
+      "avg_pnl_cents": -12.2
     },
     "late": {
       "bets": 15,
@@ -349,23 +349,23 @@
       "roi_pct": -0.6,
       "avg_pnl_cents": -0.3
     },
-    "settlement_exit": {
-      "bets": 18,
+    "shipped_exit": {
+      "bets": 19,
       "wins": 10,
-      "win_rate_pct": 55.6,
-      "realized_pnl_cents": 254.0,
-      "contracts": 22,
-      "total_cost_cents": 1055.0,
-      "roi_pct": 24.1,
-      "avg_pnl_cents": 14.1
+      "win_rate_pct": 52.6,
+      "realized_pnl_cents": 240.0,
+      "contracts": 24,
+      "total_cost_cents": 1114.0,
+      "roi_pct": 21.5,
+      "avg_pnl_cents": 12.6
     },
     "exit_analysis": "out/arb-exit-1210.json",
-    "mechanism": "The arb lane is not a value bet: it is a claim that the model is right, so the capped take-profit caps the wins. On 30-60c the cap paid +28c over 15; the same bets with the stop kept and settlement allowed pay +224c over 14. 61-85c paid +59c over 4 that way. 10-29c lost under both exits (14 bets -68c and 7 bets -55c), so the band starts at 30c and ends at 85c.",
-    "limits": "The book stores no bid path, so a resting sell at a new level cannot be replayed; settlement is the only exit the market can price. The 61-85c side has 4 bets."
+    "mechanism": "The exit is chosen per band from shared/arb-exit-bands.json. 20-29c rests a maker sell at fair-1c (-12c over 7 bets with the 20 minute timeout, -100c at settlement) because the model edge is thin and the market usually converges near fair. 30-85c holds to settlement because the model edge is real: +224c over 14 and +59c over 4. The 20c floor opened at the user's request so the maker band can run.",
+    "limits": "The book stores no bid path, so the maker exit is priced on 1-minute Kalshi candles (out/arb-maker-vs-hold-1210.json). The 61-85c side has 4 bets and 20-29c has 7."
   },
   "historical_blocker_replay": {
-    "bets": 42,
-    "accepted": 41,
+    "bets": 43,
+    "accepted": 42,
     "rejected": 1,
     "blocker_counts": {
       "market-already-won": 1
@@ -386,24 +386,24 @@
   },
   "new_ruleset": {
     "replay": {
-      "bets": 42,
+      "bets": 43,
       "wins": 28,
-      "win_rate_pct": 66.7,
-      "realized_pnl_cents": 542.0,
-      "contracts": 50,
-      "total_cost_cents": 1943.0,
-      "roi_pct": 27.9,
-      "avg_pnl_cents": 12.9
+      "win_rate_pct": 65.1,
+      "realized_pnl_cents": 528.0,
+      "contracts": 52,
+      "total_cost_cents": 2002.0,
+      "roi_pct": 26.4,
+      "avg_pnl_cents": 12.3
     },
     "early": {
-      "bets": 11,
+      "bets": 12,
       "wins": 8,
-      "win_rate_pct": 72.7,
-      "realized_pnl_cents": 351.0,
-      "contracts": 13,
-      "total_cost_cents": 447.0,
-      "roi_pct": 78.5,
-      "avg_pnl_cents": 31.9
+      "win_rate_pct": 66.7,
+      "realized_pnl_cents": 337.0,
+      "contracts": 15,
+      "total_cost_cents": 506.0,
+      "roi_pct": 66.6,
+      "avg_pnl_cents": 28.1
     },
     "late": {
       "bets": 31,
@@ -415,7 +415,7 @@
       "roi_pct": 12.8,
       "avg_pnl_cents": 6.2
     },
-    "roi_per_bet_cents": 12.9,
+    "roi_per_bet_cents": 12.3,
     "baseline_recorded_book": {
       "bets": 225,
       "wins": 103,

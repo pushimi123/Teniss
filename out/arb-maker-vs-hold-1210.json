@@ -8,6 +8,16 @@
     60
   ],
   "rule": "resting sell at fair-1c fills when the 1-min bid high reaches it; the stop is checked first at the bid low; the timeout sells at the bid with one taker fee.",
+  "rule_file": "shared/arb-exit-bands.json",
+  "entry_floor_cents": 20,
+  "floor_decision": {
+    "shipped": true,
+    "maker_pnl_cents": -12,
+    "maker_bets": 7,
+    "settlement_pnl_cents": -100,
+    "settlement_bets": 7,
+    "note": "The user chose to open 20-29c so the maker rule can run. The 20-minute maker exit loses 12c over 7 bets; settlement loses 100c. The 30-85c bands pay and carry the lane."
+  },
   "bands": {
     "10-19": {
       "recorded": {
@@ -56,7 +66,14 @@
         "pnl": -115,
         "wins": 4
       },
-      "choice": "maker"
+      "shipped_maker": {
+        "exit": "maker_20",
+        "bets": 14,
+        "pnl": -142,
+        "wins": 1
+      },
+      "choice": "maker",
+      "rule": "maker"
     },
     "20-29": {
       "recorded": {
@@ -105,7 +122,14 @@
         "pnl": -9,
         "wins": 5
       },
-      "choice": "maker"
+      "shipped_maker": {
+        "exit": "maker_20",
+        "bets": 7,
+        "pnl": -12,
+        "wins": 3
+      },
+      "choice": "maker",
+      "rule": "maker"
     },
     "30-60": {
       "recorded": {
@@ -154,7 +178,14 @@
         "pnl": 25,
         "wins": 11
       },
-      "choice": "settlement"
+      "shipped_maker": {
+        "exit": "maker_20",
+        "bets": 15,
+        "pnl": -14,
+        "wins": 9
+      },
+      "choice": "settlement",
+      "rule": "settlement"
     },
     "61-85": {
       "recorded": {
@@ -203,7 +234,14 @@
         "pnl": -3,
         "wins": 2
       },
-      "choice": "settlement"
+      "shipped_maker": {
+        "exit": "maker_20",
+        "bets": 4,
+        "pnl": -45,
+        "wins": 0
+      },
+      "choice": "settlement",
+      "rule": "settlement"
     }
   },
   "all": {
@@ -268,7 +306,7 @@
       "recorded": -37,
       "hold": null,
       "stop_hold": -37,
-      "candles": 41,
+      "candles": 48,
       "maker_10": -37,
       "maker_10_reason": "stop",
       "maker_10_price": 12,
@@ -295,7 +333,7 @@
       "recorded": 5,
       "hold": null,
       "stop_hold": null,
-      "candles": 75,
+      "candles": 82,
       "maker_10": 6,
       "maker_10_reason": "maker_fill",
       "maker_10_price": 46,
@@ -322,7 +360,7 @@
       "recorded": -43,
       "hold": null,
       "stop_hold": -43,
-      "candles": 74,
+      "candles": 83,
       "maker_10": -43,
       "maker_10_reason": "stop",
       "maker_10_price": 13,

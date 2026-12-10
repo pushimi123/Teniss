@@ -27,6 +27,13 @@ if os.path.exists(EXIT_FILE):
     with open(EXIT_FILE) as fh:
         for row in json.load(fh).get("rows", []):
             EXIT_BY_TICKER[row["ticker"]] = row
+# The live entry path reads this same file for the per-band exit.
+ARB_RULE = json.load(open("shared/arb-exit-bands.json"))
+MAKER_BY_ID = {}
+if os.path.exists("out/arb-maker-vs-hold-1210.json"):
+    with open("out/arb-maker-vs-hold-1210.json") as fh:
+        for row in json.load(fh).get("rows", []):
+            MAKER_BY_ID[row["id"]] = row
 
 VALUE_BAND = (30, 60)
 MIN_FAIR = 40.0
@@ -264,12 +271,19 @@ def main():
     tuned_early = stats([x for x in tuned_rows if x["opened"] < rows[split]["opened"]])
 
     # The arbitrage lane has its own price band, separate from the value lane.
-    # 30-85c: 10-29c lost under every exit and the 61-85c side pays once the
-    # lane stops capping winners (out/arb-exit-1210.json).
+    # The floor and the per-band exit come from shared/arb-exit-bands.json.
+    ARB_LO, ARB_HI = ARB_RULE["price_range_cents"]
+
+    def arb_exit_style(entry):
+        for band in ARB_RULE["bands"]:
+            if band["lo"] <= entry <= band["hi"]:
+                return band["exit"]
+        return "settlement"
+
     def pass_arb(x):
         if not x["arb"]:
             return False
-        if not (30 <= x["bid"] <= 85):
+        if not (ARB_LO <= x["bid"] <= ARB_HI):
             return False
         if x["fair"] < MIN_FAIR:
             return False
@@ -284,7 +298,11 @@ def main():
     arb_early = stats([x for x in arb_rows if x["opened"] < rows[split]["opened"]])
     arb_late = stats([x for x in arb_rows if x["opened"] >= rows[split]["opened"]])
 
-    def arb_settlement_pnl(x):
+    def arb_rule_pnl(x):
+        if arb_exit_style(x["bid"]) == "maker":
+            maker = MAKER_BY_ID.get(x["id"])
+            value = maker.get("maker_20") if maker else None
+            return x["pnl"] if value is None else value
         row = EXIT_BY_TICKER.get(x["market_ticker"])
         if not row:
             return x["pnl"]
@@ -293,7 +311,7 @@ def main():
 
     # The shipped ruleset uses the recorded exit for the surge lane and the
     # settlement exit (stop kept) for the arb lane.
-    new_rows = tuned_rows + [{**x, "pnl": arb_settlement_pnl(x)} for x in arb_rows]
+    new_rows = tuned_rows + [{**x, "pnl": arb_rule_pnl(x)} for x in arb_rows]
     new_stats = stats(new_rows)
     new_early = stats([x for x in new_rows if x["opened"] < rows[split]["opened"]])
     new_late = stats([x for x in new_rows if x["opened"] >= rows[split]["opened"]])
@@ -397,20 +415,18 @@ def main():
             },
         },
         "tuned_anytime_replay": {"cfg": tuned_anytime, **tuned_stats, "holdout": tuned_holdout},
-        "arb_lane_30_85": {
+        "arb_lane_20_85": {
             "enabled": True,
-            "cfg": {"bands": [[30, 85]], "min_fair": MIN_FAIR, "min_edge": 7.5,
+            "cfg": {"bands": [[ARB_LO, ARB_HI]], "min_fair": MIN_FAIR, "min_edge": 7.5,
                     "max_edge": 25, "non_itf_edge": 14, "max_spread": 3,
-                    "exit": "hold to settlement, stop kept"},
+                    "exit": "per band: maker at fair-1 or settlement, from shared/arb-exit-bands.json"},
             "replay": arb_stats,
             "early": arb_early,
             "late": arb_late,
-            "settlement_exit": stats(
-                [{**x, "pnl": arb_settlement_pnl(x)} for x in arb_rows]
-            ),
+            "shipped_exit": stats([{**x, "pnl": arb_rule_pnl(x)} for x in arb_rows]),
             "exit_analysis": EXIT_FILE,
-            "mechanism": "The arb lane is not a value bet: it is a claim that the model is right, so the capped take-profit caps the wins. On 30-60c the cap paid +28c over 15; the same bets with the stop kept and settlement allowed pay +224c over 14. 61-85c paid +59c over 4 that way. 10-29c lost under both exits (14 bets -68c and 7 bets -55c), so the band starts at 30c and ends at 85c.",
-            "limits": "The book stores no bid path, so a resting sell at a new level cannot be replayed; settlement is the only exit the market can price. The 61-85c side has 4 bets.",
+            "mechanism": "The exit is chosen per band from shared/arb-exit-bands.json. 20-29c rests a maker sell at fair-1c (-12c over 7 bets with the 20 minute timeout, -100c at settlement) because the model edge is thin and the market usually converges near fair. 30-85c holds to settlement because the model edge is real: +224c over 14 and +59c over 4. The 20c floor opened at the user's request so the maker band can run.",
+            "limits": "The book stores no bid path, so the maker exit is priced on 1-minute Kalshi candles (out/arb-maker-vs-hold-1210.json). The 61-85c side has 4 bets and 20-29c has 7.",
         },
         "historical_blocker_replay": blocker_replay,
         "new_ruleset": {
@@ -466,11 +482,11 @@ def main():
     print("after ", stat_line(tuned_stats), "early", stat_line(tuned_early),
           "late", stat_line(tuned_holdout))
     print("excluded by the new rule", stat_line(excluded_stats))
-    print("--- arbitrage lane, 30-85c only")
+    print("--- arbitrage lane, per-band exit")
     print("recorded exit", stat_line(arb_stats), "early", stat_line(arb_early), "late", stat_line(arb_late))
-    print("settlement exit (stop kept)", stat_line(
-        stats([{**x, "pnl": arb_settlement_pnl(x)} for x in arb_rows])))
-    print("--- new ruleset (anytime gate + arb 30-85c, settlement exit)")
+    print("shipped exit", stat_line(
+        stats([{**x, "pnl": arb_rule_pnl(x)} for x in arb_rows])))
+    print("--- new ruleset (anytime gate + arb per-band exit)")
     print("replay", stat_line(new_stats), "early", stat_line(new_early), "late", stat_line(new_late))
     print("roi_pct", new_stats["roi_pct"], "roi_per_bet_cents", report["new_ruleset"]["roi_per_bet_cents"],
           "baseline", stat_line(report["new_ruleset"]["baseline_recorded_book"]))

@@ -10,6 +10,7 @@ import {
   normalizeTennisName,
   tennisNamesMatch,
 } from './src/utils/tennisNames';
+import arbExitRule from './shared/arb-exit-bands.json';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2549,26 +2550,17 @@ const PAPER_RULES = {
   // below, and the newest 6 of those bets made +57c.
   value_lane_enabled: false,
   arb_lane_enabled: true,
-  // Cross-feed arb has its own price band, separate from the value lane, so a
-  // change to one lane cannot move the other. The band is 30-85c: the arb book
-  // lost in 10-29c (14 bets -68c, 7 bets -55c) under both the capped exit and
-  // settlement, and paid above 30c. The 61-85c side is small (4 bets) but pays
-  // with the settlement exit below, so favorites are open.
-  arb_price_range_cents: [30, 85] as [number, number],
+  // The entry band and the per-band exit both come from shared/arb-exit-bands.json,
+  // the same file scripts/arb-maker-vs-hold.py reads for the table. The 20c
+  // floor is open at the user's request so the maker band can run: 20-29c loses
+  // 9c over 7 bets with maker and 100c with settlement, while 30-85c pays.
+  arb_price_range_cents: arbExitRule.price_range_cents as [number, number],
   // The arb lane buys the Ask, so a wide book is drag, not a fee. Take only a
   // 3c book or tighter. The closed arb book does not store spread, so this gate
   // is a safeguard from live books, not a replay result.
   arb_max_spread_cents: 3,
-  // The arb lane bets that the model is right, so it holds to settlement. On
-  // the 30-60c slice the take-profit cap made +28c over 15 bets; the same bets
-  // held to settlement make +224c over 14. The stop below still protects it.
-  arb_hold_to_settlement: true,
-  // The requested maker exit: a resting Ask Sell at fair-1c, with a timeout
-  // that sells at the Bid. It is implemented per position (exit_style) and
-  // exercised by scripts/arb-maker-execution.ts. On 1-minute recorded candles
-  // it paid less than settlement in every band the lane takes, so a live entry
-  // still records exit_style 'settlement'. This timeout keeps a resting order
-  // from stranding a position when the maker exit is selected.
+  // A maker position rests an Ask Sell at fair-1c. After this long unfilled it
+  // sells at the Bid, so a resting order cannot strand a position.
   arb_maker_exit_timeout_ms: 20 * 60 * 1000,
   anytime_enabled: true,
   // The live near-certain-win trigger has zero recorded bets. The replay cannot
@@ -2612,6 +2604,20 @@ const PAPER_RULES = {
   // Held winners close when the bid falls this far below its peak.
   trailing_stop_cents: 6,
 };
+
+type ArbExitStyle = 'maker' | 'settlement';
+const ARB_EXIT_BANDS = arbExitRule.bands as Array<{
+  lo: number;
+  hi: number;
+  exit: ArbExitStyle;
+}>;
+
+// The one source of truth for an arb entry's exit. The backtest table reads the
+// same JSON file, so the table and the runtime cannot disagree about a band.
+function paperArbExitStyleForPrice(priceCents: number): ArbExitStyle {
+  const band = ARB_EXIT_BANDS.find((b) => priceCents >= b.lo && priceCents <= b.hi);
+  return band?.exit === 'maker' ? 'maker' : 'settlement';
+}
 
 // The deploy cap is a cost-basis limit: cash plus the cost already committed to
 // open positions. Mark-to-market P&L still drives equity and the cash reserve,
@@ -3424,7 +3430,12 @@ function buildPaperPortfolioResponse() {
     equity_curve: paperPortfolio.equity_curve,
     // The arb edge floor lives with the arb gate helper, so the page cannot
     // show a stale number.
-    rules: { ...PAPER_RULES, arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
+    rules: {
+      ...PAPER_RULES,
+      arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
+      // The per-band exit comes from the shared rule file, not the page.
+      arb_exit_bands: ARB_EXIT_BANDS.map((b) => ({ lo: b.lo, hi: b.hi, exit: b.exit })),
+    },
     entry_gates: PAPER_ENTRY_GATES,
     entry_lanes: paperEntryLaneStats(),
     last_tick_at: paperPortfolio.last_tick_at,
@@ -3759,6 +3770,8 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
               contracts: pos.contracts,
               price_cents: m.yes_bid,
               fee_cents: exitFee,
+              order_type: 'market',
+              execution_style: 'taker',
               net_cash_impact_cents: timeoutNet,
               player_name: pos.player_name,
               opponent_name: pos.opponent_name,
@@ -4445,7 +4458,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
                   edge_at_entry_cents: discrepancyCents,
                   target_exit_cents: targetExit,
                   stop_loss_cents: stopLoss,
-                  exit_style: 'settlement',
+                  exit_style: paperArbExitStyleForPrice(ask),
                   rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · hold to settlement (stop ${stopLoss}¢)`,
                   current_bid_cents: m.yes_bid,
                   current_ask_cents: ask,
@@ -7538,7 +7551,7 @@ async function startServer() {
           }
           // Cross-feed arbitrage lane. It trades the same numbers the tick
           // executes: fair over the Ask by 7.5c or more, inside the lane's own
-          // 30-85c band and a 3c book, on the shared value checks. Each gate
+          // 20-85c band and a 3c book, on the shared value checks. Each gate
           // below matches the live arb path in order, so the funnel shows the
           // real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
@@ -7834,7 +7847,7 @@ async function startServer() {
         name: 'arb-gates-outside-band',
         ...arbGates({ entryPriceCents: 90, fairProb: 100, edgeCents: 10 }),
         expect: 'reject',
-        must_include: ['arb-filter:', 'entry-price-90-outside-30-85'],
+        must_include: ['arb-filter:', 'entry-price-90-outside-20-85'],
         must_fail_at: ['filter'],
       },
       {
@@ -7864,6 +7877,16 @@ async function startServer() {
         expect: 'reject',
         must_include: ['arb-deploy-cap'],
         must_fail_at: ['deploy'],
+      },
+      {
+        name: 'arb-exit-style-per-band',
+        reasons:
+          paperArbExitStyleForPrice(25) === 'maker' &&
+          paperArbExitStyleForPrice(45) === 'settlement' &&
+          paperArbExitStyleForPrice(70) === 'settlement'
+            ? []
+            : ['arb-exit-style-wrong'],
+        expect: 'accept',
       },
       {
         name: 'arb-eligibility-threshold',
@@ -7911,7 +7934,9 @@ async function startServer() {
         min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
         price_range_cents: PAPER_RULES.arb_price_range_cents,
         max_spread_cents: PAPER_RULES.arb_max_spread_cents,
-        hold_to_settlement: PAPER_RULES.arb_hold_to_settlement,
+        entry_floor_cents: arbExitRule.entry_floor_cents,
+        exit_bands: ARB_EXIT_BANDS.map((b) => ({ lo: b.lo, hi: b.hi, exit: b.exit })),
+        exit_rule_source: 'shared/arb-exit-bands.json',
       },
       cases,
       passed,
