@@ -2770,6 +2770,9 @@ function paperEntryFilterIssues(input: {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
   }
   if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
+  // The lane edge floor applies to every plain fill, not only a marginal one.
+  // Without it the filter accepted a 0c and a -3c ITF fill.
+  if (input.tourGroup === 'ITF' && input.edgeCents < 5) reasons.push('itf-edge-below-5');
   // A non-ITF entry must still clear the arb eligibility floor. The old 14c
   // floor now contradicts the 10c model-edge cap: a bigger gap is model error,
   // not confidence, so the floor follows the eligibility threshold.
@@ -3269,6 +3272,38 @@ function paperMatchOutcome(p: PaperPosition): 'yes' | 'no' | null {
   return r === 'yes' || r === 'no' ? r : null;
 }
 paperBackfillMatchResults(paperPortfolio);
+// One-time correction: for three minutes the value filter had no ITF edge
+// floor, and it opened three fills under 5c of edge. They are not gate fills:
+// refund the cost and drop the position and its trades.
+function paperVoidBrokenFilterFills(book: PersistedPaperPortfolio): number {
+  const from = Date.parse('2026-12-10T14:26:00.000Z');
+  const to = Date.parse('2026-12-10T14:29:00.000Z');
+  const voided = new Set<string>();
+  book.open_positions = book.open_positions.filter((p) => {
+    const t = Date.parse(p.opened_at);
+    const edge = Number(p.edge_at_entry_cents ?? 0);
+    const floorOk = p.tour_group === 'ITF' ? edge >= 5 : edge >= PAPER_ARB_MIN_EDGE_CENTS;
+    if (paperPositionLane(p) === 'value' && t >= from && t <= to && !floorOk) {
+      book.cash_cents += p.total_cost_cents;
+      voided.add(p.id);
+      return false;
+    }
+    return true;
+  });
+  if (voided.size > 0) {
+    book.trade_history = (book.trade_history ?? []).filter(
+      (t) => !voided.has(t.position_id)
+    );
+  }
+  return voided.size;
+}
+// The void runs on the first book read, after the whole module is initialized.
+let paperFilterFixApplied = false;
+function paperApplyPendingFilterFix() {
+  if (paperFilterFixApplied) return;
+  paperFilterFixApplied = true;
+  if (paperVoidBrokenFilterFills(paperPortfolio)) savePaperPortfolio(true);
+}
 
 // The Worker entry holds a D1 lock around each tick, reloads the stored book
 // and then calls this hook. One copy of the book is in charge at a time, so a
@@ -3429,6 +3464,7 @@ function paperEntryLaneStats() {
 }
 
 function buildPaperPortfolioResponse() {
+  paperApplyPendingFilterFix();
   const openMarketValue = paperPortfolio.open_positions.reduce(
     (sum, p) => sum + computePositionMarkValueCents(p),
     0
@@ -3546,7 +3582,10 @@ function buildPaperPortfolioResponse() {
     p.entry_price_cents >= PAPER_RULES.min_entry_price_cents &&
     Number(p.model_fair_prob ?? 0) >= PAPER_RULES.min_model_fair_prob &&
     Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents &&
-    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= PAPER_RULES.min_entry_margin_cents;
+    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= PAPER_RULES.min_entry_margin_cents &&
+    (p.tour_group === 'ITF'
+      ? Number(p.edge_at_entry_cents ?? 0) >= 5
+      : Number(p.edge_at_entry_cents ?? 0) >= PAPER_ARB_MIN_EDGE_CENTS);
   const replayAccepted = paperPortfolio.closed_positions.filter(replayAccepts);
   // No lane split here: older rows carry no stored lane tag, and the response
   // mapper infers one for display. Price and edge are stored on every row.
@@ -8094,6 +8133,18 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    // A plain value fill needs 5c of ITF edge even when it is not marginal.
+    const itfThinEdge = paperEntryFilterIssues({
+      entryPriceCents: 60,
+      fairProb: 62,
+      edgeCents: 2,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
     // The arb gate list: one healthy entry, then one broken number per gate.
     const arbBase: PaperArbGateInput = {
       entryPriceCents: 45,
@@ -8203,6 +8254,12 @@ async function startServer() {
         name: 'value-lane-gate-pass',
         reasons: valueControl,
         expect: 'accept',
+      },
+      {
+        name: 'itf-edge-below-5',
+        reasons: itfThinEdge,
+        expect: 'reject',
+        must_include: ['itf-edge-below-5'],
       },
       {
         // 35c is under the shared floor even though it is inside the old
