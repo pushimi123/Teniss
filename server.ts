@@ -2540,16 +2540,17 @@ interface PersistedPaperPortfolio {
 }
 
 // One entry floor for every lane. scripts/win-rate-holdout.ts tuned it on the
-// earlier fills and tested it on the later ones: the holdout win rate rose from
-// 43.7% to 52.3%, and the overall book projects 54.8% on the fills that would
-// still qualify. Full stops were 58 of 168 tuning fills with zero wins, so the
-// price level, not the stop, is the lever. The number lives in the shared rule
-// file and every lane reads it here.
+// earlier fills and tested it on the later ones: with the 10c edge cap it takes
+// 60 of the 239 closed fills, and they won 61.7% (37W-23L) and made 168c; the
+// holdout alone won 65.2% of 23. A 35c floor was tried and reverted: it won
+// 64.7% of 17 on the holdout, a one-fill gap with Fisher p = 1.0, so it was
+// noise and the larger 30c set stays. The number lives in the shared rule file
+// and every lane reads it here.
 const PAPER_MIN_ENTRY_PRICE_CENTS = Number(arbExitRule.entry_floor_cents);
 // A model edge over this is model error, not value. The model ledger scores 73%
 // on its per-match pick and the market favourite scores 74.1%, so the model has
-// no edge over the price. Fills at 15c+ of edge won 2 of 11; capping at 10c and
-// keeping the 30c floor raised the holdout win rate to 65.2%.
+// no edge over the price. Fills at 15c+ of edge won 2 of 11; capping at 10c on
+// the 30c floor raised the holdout win rate to 65.2% (15W-8L).
 const PAPER_MAX_MODEL_EDGE_CENTS = Number(arbExitRule.max_edge_cents);
 
 const PAPER_RULES = {

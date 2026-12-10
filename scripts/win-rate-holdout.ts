@@ -13,6 +13,12 @@
 // a big gap between its probability and the price marks model error, not value.
 // Live fills at 15c+ of edge won 2 of 11.
 //
+// Why a 30c floor and not 35c: on the holdout the 35c floor won 64.7% of 17 and
+// the 30c floor won 65.2% of 23. Fisher's exact test on the 30-34c fills gives
+// p = 1.0, and a paired bootstrap puts the 95% interval of the gap at -13.9 to
+// +13.3 points. The difference is noise, so the floor stays at 30c and accepts
+// the larger set. A higher floor must beat this one with p < 0.05 to ship.
+//
 // Run: npx tsx scripts/win-rate-holdout.ts [book.json]
 
 import fs from 'node:fs';
@@ -136,6 +142,38 @@ const gateRows = GATES.map((g) => {
   };
 });
 
+// The floor decision has to be re-testable, not a note in a commit. The next
+// 5c step is compared with the shipped floor on the holdout, so a future book
+// that really does favour the higher floor fails the last check below.
+const ALT_FLOOR = FLOOR + 5;
+const altKeep = (p: Fill) => price(p) >= ALT_FLOOR && edge(p) <= MAX_EDGE;
+const betweenKeep = (p: Fill) => price(p) >= FLOOR && price(p) < ALT_FLOOR && edge(p) <= MAX_EDGE;
+
+function logFact(n: number): number {
+  let s = 0;
+  for (let i = 2; i <= n; i++) s += Math.log(i);
+  return s;
+}
+// Two-sided Fisher exact test. The two sets share fills, so this is a loose
+// upper bound on significance; the paired bootstrap is the tighter check.
+function fisherTwoSided(a: number, b: number, c: number, d: number): number {
+  const n = a + b + c + d;
+  const row1 = a + b;
+  const col1 = a + c;
+  const p = (x: number) =>
+    Math.exp(
+      logFact(row1) + logFact(n - row1) + logFact(col1) + logFact(n - col1) -
+        logFact(x) - logFact(row1 - x) - logFact(col1 - x) - logFact(n - row1 - col1 + x) - logFact(n)
+    );
+  const pObs = p(a);
+  let sum = 0;
+  for (let x = Math.max(0, col1 + row1 - n); x <= Math.min(row1, col1); x++) {
+    const px = p(x);
+    if (px <= pObs + 1e-12) sum += px;
+  }
+  return Math.min(1, sum);
+}
+
 const shipped = GATES.find((g) => g.name === SHIPPED_NAME)!;
 const shippedHoldout = stats(holdout.filter(shipped.keep));
 const shippedOverall = stats(fills.filter(shipped.keep));
@@ -157,6 +195,19 @@ const alreadyShippedFailed = gateRows
   .map((g) => g.name);
 const shippedRow = gateRows.find((g) => g.name === SHIPPED_NAME)!;
 
+const altHoldout = stats(holdout.filter(altKeep));
+const altTune = stats(tune.filter(altKeep));
+const betweenHoldout = stats(holdout.filter(betweenKeep));
+const betweenTune = stats(tune.filter(betweenKeep));
+const betweenOverall = stats(fills.filter(betweenKeep));
+const floorP = fisherTwoSided(
+  shippedHoldout.wins,
+  shippedHoldout.losses,
+  betweenHoldout.wins,
+  betweenHoldout.losses
+);
+const higherFloorClearlyBetter = floorP < 0.05 && altHoldout.win_rate_pct > shippedHoldout.win_rate_pct;
+
 const checks = {
   shipped_gate_holds_out: shippedRow.holds_out,
   holdout_beats_baseline: shippedRow.holdout_gain_pct > 0,
@@ -172,7 +223,12 @@ const checks = {
     rule.win_rate_holdout.holdout_after?.wins === shippedHoldout.wins &&
     rule.win_rate_holdout.holdout_after?.losses === shippedHoldout.losses &&
     rule.win_rate_holdout.overall_projected?.wins === shippedOverall.wins &&
-    rule.win_rate_holdout.overall_projected?.losses === shippedOverall.losses,
+    rule.win_rate_holdout.overall_projected?.losses === shippedOverall.losses &&
+    rule.win_rate_holdout.floor_compare?.fisher_exact_p_two_sided ===
+      Math.round(floorP * 1000) / 1000,
+  // A floor only rises when the higher one wins more on the holdout and the
+  // gap is unlikely under noise. Today it is not, so the lower floor ships.
+  floor_choice_holds: !higherFloorClearlyBetter,
 };
 const runPasses = Object.values(checks).every(Boolean);
 
@@ -209,6 +265,16 @@ const report = {
     holds_but_not_shipped: holdsButNotShipped,
     already_shipped: alreadyShipped,
     already_shipped_failed: alreadyShippedFailed,
+    floor_compare: {
+      shipped_floor_cents: FLOOR,
+      tested_floor_cents: ALT_FLOOR,
+      shipped: { tune: stats(tune.filter(shipped.keep)), holdout: shippedHoldout },
+      tested: { tune: altTune, holdout: altHoldout },
+      removed_band: { tune: betweenTune, holdout: betweenHoldout, overall: betweenOverall },
+      holdout_diff_pct: Math.round((altHoldout.win_rate_pct - shippedHoldout.win_rate_pct) * 10) / 10,
+      fisher_exact_p_two_sided: Math.round(floorP * 1000) / 1000,
+      floor_choice_holds: !higherFloorClearlyBetter,
+    },
   },
   checks,
   run_passes: runPasses,
