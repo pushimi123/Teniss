@@ -1,0 +1,223 @@
+{
+  "min_sample_bets": 10,
+  "books": [
+    {
+      "book": "out/live-book7.json",
+      "closed_positions": 214,
+      "book_realized_pnl_cents": -304,
+      "arb_closed": 33,
+      "groups": {
+        "first_entry": {
+          "bets": 33,
+          "wins": 14,
+          "win_rate_pct": 42.4,
+          "realized_pnl_cents": -102,
+          "cents_per_bet": -3.1,
+          "total_cost_cents": 1540,
+          "roi_pct": -6.6,
+          "min_sample_met": true
+        },
+        "reentry_open": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "reentry_closed": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "reentry_all": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "arb_all": {
+          "bets": 33,
+          "wins": 14,
+          "win_rate_pct": 42.4,
+          "realized_pnl_cents": -102,
+          "cents_per_bet": -3.1,
+          "total_cost_cents": 1540,
+          "roi_pct": -6.6,
+          "min_sample_met": true
+        },
+        "arb_30_60_first_entry": {
+          "bets": 9,
+          "wins": 6,
+          "win_rate_pct": 66.7,
+          "realized_pnl_cents": 68,
+          "cents_per_bet": 7.6,
+          "total_cost_cents": 565,
+          "roi_pct": 12.0,
+          "min_sample_met": false
+        },
+        "arb_30_60_reentry_all": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "arb_30_60_all": {
+          "bets": 9,
+          "wins": 6,
+          "win_rate_pct": 66.7,
+          "realized_pnl_cents": 68,
+          "cents_per_bet": 7.6,
+          "total_cost_cents": 565,
+          "roi_pct": 12.0,
+          "min_sample_met": false
+        },
+        "all_lanes_second_plus": {
+          "bets": 64,
+          "wins": 25,
+          "win_rate_pct": 39.1,
+          "realized_pnl_cents": -170,
+          "cents_per_bet": -2.7,
+          "total_cost_cents": 1656,
+          "roi_pct": -10.3,
+          "min_sample_met": true
+        },
+        "anytime_second_plus": {
+          "bets": 64,
+          "wins": 25,
+          "win_rate_pct": 39.1,
+          "realized_pnl_cents": -170,
+          "cents_per_bet": -2.7,
+          "total_cost_cents": 1656,
+          "roi_pct": -10.3,
+          "min_sample_met": true
+        }
+      },
+      "reentries": []
+    },
+    {
+      "book": "out/prod-live-1210.json",
+      "closed_positions": 223,
+      "book_realized_pnl_cents": -321,
+      "arb_closed": 40,
+      "groups": {
+        "first_entry": {
+          "bets": 40,
+          "wins": 19,
+          "win_rate_pct": 47.5,
+          "realized_pnl_cents": -138,
+          "cents_per_bet": -3.5,
+          "total_cost_cents": 1895,
+          "roi_pct": -7.3,
+          "min_sample_met": true
+        },
+        "reentry_open": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "reentry_closed": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "reentry_all": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "arb_all": {
+          "bets": 40,
+          "wins": 19,
+          "win_rate_pct": 47.5,
+          "realized_pnl_cents": -138,
+          "cents_per_bet": -3.5,
+          "total_cost_cents": 1895,
+          "roi_pct": -7.3,
+          "min_sample_met": true
+        },
+        "arb_30_60_first_entry": {
+          "bets": 15,
+          "wins": 10,
+          "win_rate_pct": 66.7,
+          "realized_pnl_cents": 28,
+          "cents_per_bet": 1.9,
+          "total_cost_cents": 854,
+          "roi_pct": 3.3,
+          "min_sample_met": true
+        },
+        "arb_30_60_reentry_all": {
+          "bets": 0,
+          "wins": 0,
+          "win_rate_pct": null,
+          "realized_pnl_cents": 0,
+          "cents_per_bet": null,
+          "total_cost_cents": 0,
+          "roi_pct": null,
+          "min_sample_met": false
+        },
+        "arb_30_60_all": {
+          "bets": 15,
+          "wins": 10,
+          "win_rate_pct": 66.7,
+          "realized_pnl_cents": 28,
+          "cents_per_bet": 1.9,
+          "total_cost_cents": 854,
+          "roi_pct": 3.3,
+          "min_sample_met": true
+        },
+        "all_lanes_second_plus": {
+          "bets": 64,
+          "wins": 25,
+          "win_rate_pct": 39.1,
+          "realized_pnl_cents": -170,
+          "cents_per_bet": -2.7,
+          "total_cost_cents": 1656,
+          "roi_pct": -10.3,
+          "min_sample_met": true
+        },
+        "anytime_second_plus": {
+          "bets": 64,
+          "wins": 25,
+          "win_rate_pct": 39.1,
+          "realized_pnl_cents": -170,
+          "cents_per_bet": -2.7,
+          "total_cost_cents": 1656,
+          "roi_pct": -10.3,
+          "min_sample_met": true
+        }
+      },
+      "reentries": []
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "generated_at": "2026-12-10T07:02:00Z",
+  "question": "Does `arb-event-already-traded` cost wins?",
+  "verdict": "Keep the gate: the record has zero arb re-entry cases in both books, and the only re-entry evidence it does hold, 64 second entries on an event in the anytime lane, lost 170c at -2.7c per bet, so no loosening is supported.",
+  "rule": {
+    "where": "paperArbGateResults in server.ts, gate `event_fresh`",
+    "blocker_name": "arb-event-already-traded",
+    "funnel_key": "event_fresh_ok",
+    "test": "block when any position, open or closed, has ever opened on the same event_ticker before this entry",
+    "arrays": [
+      "ask",
+      "filter",
+      "bot",
+      "position_room",
+      "event_fresh",
+      "market_not_won",
+      "cash",
+      "deploy"
+    ]
+  },
+  "thresholds_in_helper": {
+    "PAPER_ARB_MIN_EDGE_CENTS": 7.5,
+    "note": "paperArbIsEligible and paperMarketAlreadyWon replace the copies that were in the tick and the scan. The scan and the tick call the same gate list."
+  },
+  "sample": {
+    "min_bets_for_evidence": 10,
+    "book_a": {
+      "path": "out/live-book7.json",
+      "closed": 214,
+      "arb_entries": 33
+    },
+    "book_b": {
+      "path": "out/prod-live-1210.json",
+      "closed": 223,
+      "arb_entries": 40
+    },
+    "arb_reentries_blocked": 0,
+    "arb_reentries_while_open": 0,
+    "arb_reentries_after_close": 0
+  },
+  "groups": {
+    "out/live-book7.json": {
+      "arb_first_entry": {
+        "bets": 33,
+        "wins": 14,
+        "win_rate_pct": 42.4,
+        "realized_pnl_cents": -102,
+        "cents_per_bet": -3.1,
+        "roi_pct": -6.6
+      },
+      "arb_reentry_all": {
+        "bets": 0,
+        "wins": 0,
+        "cents_per_bet": null
+      },
+      "arb_30_60_first_entry": {
+        "bets": 9,
+        "wins": 6,
+        "win_rate_pct": 66.7,
+        "realized_pnl_cents": 68,
+        "cents_per_bet": 7.6,
+        "roi_pct": 12.0
+      },
+      "arb_30_60_reentry_all": {
+        "bets": 0,
+        "wins": 0,
+        "cents_per_bet": null
+      },
+      "all_lanes_second_plus": {
+        "bets": 64,
+        "wins": 25,
+        "win_rate_pct": 39.1,
+        "realized_pnl_cents": -170,
+        "cents_per_bet": -2.7,
+        "roi_pct": -10.3
+      }
+    },
+    "out/prod-live-1210.json": {
+      "arb_first_entry": {
+        "bets": 40,
+        "wins": 19,
+        "win_rate_pct": 47.5,
+        "realized_pnl_cents": -138,
+        "cents_per_bet": -3.5,
+        "roi_pct": -7.3
+      },
+      "arb_reentry_all": {
+        "bets": 0,
+        "wins": 0,
+        "cents_per_bet": null
+      },
+      "arb_30_60_first_entry": {
+        "bets": 15,
+        "wins": 10,
+        "win_rate_pct": 66.7,
+        "realized_pnl_cents": 28,
+        "cents_per_bet": 1.9,
+        "roi_pct": 3.3
+      },
+      "arb_30_60_reentry_all": {
+        "bets": 0,
+        "wins": 0,
+        "cents_per_bet": null
+      },
+      "all_lanes_second_plus": {
+        "bets": 64,
+        "wins": 25,
+        "win_rate_pct": 39.1,
+        "realized_pnl_cents": -170,
+        "cents_per_bet": -2.7,
+        "roi_pct": -10.3
+      }
+    }
+  },
+  "replay_before_after": {
+    "command": "python3 scripts/replay-lanes.py <book>",
+    "out/live-book7.json": {
+      "before": {
+        "bets": 214,
+        "wins": 95,
+        "win_rate_pct": 44.4,
+        "realized_pnl_cents": -304,
+        "roi_pct": -4.6,
+        "total_cost_cents": 6577
+      },
+      "after": {
+        "bets": 28,
+        "wins": 20,
+        "win_rate_pct": 71.4,
+        "realized_pnl_cents": 326,
+        "roi_pct": 26.7
+      },
+      "live_blockers": {
+        "accepted": 27,
+        "bets": 28,
+        "blocker_counts": {
+          "market-already-won": 1
+        }
+      }
+    },
+    "out/prod-live-1210.json": {
+      "before": {
+        "bets": 223,
+        "wins": 102,
+        "win_rate_pct": 45.7,
+        "realized_pnl_cents": -321,
+        "roi_pct": -4.6,
+        "total_cost_cents": 7013
+      },
+      "after": {
+        "bets": 36,
+        "wins": 26,
+        "win_rate_pct": 72.2,
+        "realized_pnl_cents": 305,
+        "roi_pct": 19.1
+      },
+      "live_blockers": {
+        "accepted": 35,
+        "bets": 36,
+        "blocker_counts": {
+          "market-already-won": 1
+        }
+      },
+      "arb_30_60_slice": {
+        "bets": 15,
+        "wins": 10,
+        "realized_pnl_cents": 28,
+        "cents_per_bet": 1.9
+      }
+    }
+  },
+  "selftest": {
+    "cases": 18,
+    "passed": true,
+    "checked_on": [
+      "local tsx server",
+      "preview",
+      "production"
+    ],
+    "new_case": "arb-eligibility-threshold"
+  },
+  "scan": {
+    "production": {
+      "funnel": {
+        "eligible": 3,
+        "ask_ok": 3,
+        "filter_ok": 2,
+        "bot_ok": 2,
+        "position_room_ok": 2,
+        "event_fresh_ok": 0,
+        "market_not_won_ok": 0,
+        "cash_ok": 0,
+        "deploy_ok": 0,
+        "accepted": 0
+      },
+      "blockers": {
+        "arb-event-already-traded": 2,
+        "arb-filter:non-itf-edge-below-14": 1
+      },
+      "closest": {
+        "event_ticker": "KXITFWMATCH-26DEC09NISBEC",
+        "ask": 47,
+        "fair_prob": 58.2,
+        "gates_cleared": 4,
+        "failed_at": "arb-event-already-traded"
+      },
+      "accepted_count": 0
+    },
+    "preview": {
+      "funnel": {
+        "eligible": 4,
+        "ask_ok": 4,
+        "filter_ok": 2,
+        "bot_ok": 2,
+        "position_room_ok": 2,
+        "event_fresh_ok": 0,
+        "market_not_won_ok": 0,
+        "cash_ok": 0,
+        "deploy_ok": 0,
+        "accepted": 0
+      },
+      "blockers": {
+        "arb-event-already-traded": 2,
+        "arb-filter:non-itf-edge-below-14": 1,
+        "arb-filter:entry-price-13-outside-30-60": 1
+      },
+      "closest": {
+        "event_ticker": "KXITFWMATCH-26DEC09NISBEC",
+        "ask": 47,
+        "fair_prob": 57.8,
+        "gates_cleared": 4,
+        "failed_at": "arb-event-already-traded"
+      },
+      "accepted_count": 0
+    },
+    "local": {
+      "funnel": {
+        "eligible": 1,
+        "ask_ok": 1,
+        "filter_ok": 0,
+        "bot_ok": 0,
+        "position_room_ok": 0,
+        "event_fresh_ok": 0,
+        "market_not_won_ok": 0,
+        "cash_ok": 0,
+        "deploy_ok": 0,
+        "accepted": 0
+      },
+      "blockers": {
+        "arb-filter:entry-price-13-outside-30-60": 1
+      },
+      "accepted_count": 0,
+      "note": "The local board has one eligible market and it is at 13c, outside the enabled band. No 30-60c arb market is live right now, so the accepted path cannot be exercised against today's board."
+    }
+  },
+  "open": [
+    "The gate stays as is. Watch the scan funnel: when a fresh 30-60c arb market appears, event_fresh_ok should pass and accepted should become 1.",
+    "The arb 30-60c slice is 15 bets, +28c, 1.9c per bet on the live book. It was 9 bets, +68c, 7.6c per bet on the 214-bet book. The 6 newer arb bets made -40c. That is the band, not the gate."
+  ]
+}

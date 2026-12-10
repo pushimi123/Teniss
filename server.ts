@@ -2696,6 +2696,22 @@ export interface PaperArbGateResult {
   detail: string | null;
 }
 
+// The arb lane trades when the model fair is this far over the Ask. The tick and
+// the scan both read this constant, so eligibility cannot drift.
+const PAPER_ARB_MIN_EDGE_CENTS = 7.5;
+
+function paperArbIsEligible(edgeCents: number): boolean {
+  return edgeCents >= PAPER_ARB_MIN_EDGE_CENTS;
+}
+
+// Shared "do not chase a market that already paid its target" test. The arb
+// gate and the main entry path both use it.
+function paperMarketAlreadyWon(marketTicker: string): boolean {
+  return paperPortfolio.closed_positions.some(
+    (p) => p.market_ticker === marketTicker && (p.realized_pnl_cents ?? 0) > 0
+  );
+}
+
 // Shared arb entry gate. Both the live tick and the dry-run scan call this, so
 // a change to one check or its order reaches both paths.
 function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResult[] {
@@ -4191,7 +4207,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
 
           // If consensus model probability significantly exceeds Kalshi ask (e.g. model says 72% vs Kalshi ask 58%), that is an arbitrage mispricing
           const discrepancyCents = Math.round((modelProb - ask) * 10) / 10;
-          if (discrepancyCents >= 7.5) {
+          if (paperArbIsEligible(discrepancyCents)) {
             detectedArbCount += 1;
             const arbId = `arb_${eventTicker}_${m.ticker}_${Date.now()}`;
             const expectedRoi = Math.round((discrepancyCents / ask) * 1000) / 10;
@@ -4240,9 +4256,7 @@ async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalize
               eventAlreadyTraded: alreadyTradedEvents.has(eventTicker),
               // Same rule as the main entry path: do not chase a market that
               // already paid its target.
-              marketAlreadyWon: paperPortfolio.closed_positions.some(
-                (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
-              ),
+              marketAlreadyWon: paperMarketAlreadyWon(m.ticker),
               cashCents: paperPortfolio.cash_cents,
               deployRoomCents: arbMaxDeploy - currentOpenCost,
             });
@@ -7372,11 +7386,7 @@ async function startServer() {
           ) {
             blockers.push('reentry-cooldown');
           }
-          if (
-            paperPortfolio.closed_positions.some(
-              (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
-            )
-          ) {
+          if (paperMarketAlreadyWon(m.ticker)) {
             blockers.push('market-already-won');
           }
           // Cross-feed arbitrage lane. It trades the same numbers the tick
@@ -7384,7 +7394,7 @@ async function startServer() {
           // band, on the shared value checks. Each gate below matches the
           // live arb path in order, so the funnel shows the real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
-          if (arbDiscrepancy >= 7.5) {
+          if (paperArbIsEligible(arbDiscrepancy)) {
             arbEligible += 1;
             arbFunnel.eligible += 1;
             let reached = 0;
@@ -7405,9 +7415,7 @@ async function startServer() {
               botEnabled: paperPortfolio.bot_enabled,
               openPositions: openPositions.length,
               eventAlreadyTraded: tradedEventTickers.has(ev.event_ticker),
-              marketAlreadyWon: paperPortfolio.closed_positions.some(
-                (p) => p.market_ticker === m.ticker && (p.realized_pnl_cents ?? 0) > 0
-              ),
+              marketAlreadyWon: paperMarketAlreadyWon(m.ticker),
               cashCents: paperPortfolio.cash_cents,
               deployRoomCents: deployRoom,
             });
@@ -7630,6 +7638,8 @@ async function startServer() {
     const arbGateNoCash = paperArbGateResults({ ...arbGateBase, cashCents: 20 });
     const arbGateNoDeploy = paperArbGateResults({ ...arbGateBase, deployRoomCents: 30 });
     const arbGateOrder = PAPER_ARB_GATES.map((g) => g.name);
+    const arbAtEligible = paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS);
+    const arbBelowEligible = paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS - 0.1);
     const cases = [
       {
         name: 'anytime-valid-surge',
@@ -7733,6 +7743,12 @@ async function startServer() {
         reasons: arbGateNoDeploy.filter((g) => !g.passed).map((g) => g.name),
         accepted: arbGateNoDeploy.every((g) => g.passed),
       },
+      {
+        name: 'arb-eligibility-threshold',
+        numbers: { min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
+        reasons: arbAtEligible && !arbBelowEligible ? [] : ['arb-eligibility-wrong'],
+        accepted: arbAtEligible && !arbBelowEligible,
+      },
     ];
     const passed =
       validLane.length === 0 &&
@@ -7756,7 +7772,9 @@ async function startServer() {
       arbGateNoCash.filter((g) => !g.passed).length === 1 &&
       arbGateNoCash.find((g) => !g.passed)?.reason === 'arb-cash-reserve' &&
       arbGateNoDeploy.filter((g) => !g.passed).length === 1 &&
-      arbGateNoDeploy.find((g) => !g.passed)?.reason === 'arb-deploy-cap';
+      arbGateNoDeploy.find((g) => !g.passed)?.reason === 'arb-deploy-cap' &&
+      arbAtEligible &&
+      !arbBelowEligible;
     return res.json({
       generated_at: new Date().toISOString(),
       entry_gates: PAPER_ENTRY_GATES,
@@ -7774,6 +7792,7 @@ async function startServer() {
         anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
       },
       arb_gates: PAPER_ARB_GATES.map((g) => ({ name: g.name, funnel_key: g.funnel_key })),
+      arb_rules: { min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS },
       cases,
       passed,
     });
