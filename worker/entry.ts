@@ -3,7 +3,7 @@
 // 2. Start the existing Express app on top of small shims.
 // 3. Serve assets, route /api/* to the app, save changed files after the reply.
 
-import { collectDirty, getText, hydrate } from './shims/fs';
+import { collectDirty, getText, hydrate, setText } from './shims/fs';
 import * as expressShim from './shims/express';
 import seed from './seed.json';
 
@@ -14,6 +14,12 @@ const FILES = [
   'paper_archive.jsonl',
   'prediction_archive.jsonl',
 ];
+const PAPER_KEY = DATA_PREFIX + 'paper_portfolio.json';
+const PAPER_ROW = 'paper_portfolio.json';
+const LOCK_NAME = 'paper_portfolio_tick';
+// A tick takes well under a second. The short lease lets a crashed instance
+// hand the book back without a manual repair.
+const LOCK_LEASE_MS = 20_000;
 
 let bootPromise: Promise<any> | null = null;
 let saveChain: Promise<void> = Promise.resolve();
@@ -43,6 +49,9 @@ async function gunzipText(encoded: string): Promise<string> {
 async function ensureTable(env: any): Promise<void> {
   await env.DB.prepare(
     'CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, data TEXT NOT NULL)'
+  ).run();
+  await env.DB.prepare(
+    'CREATE TABLE IF NOT EXISTS book_locks (name TEXT PRIMARY KEY, owner TEXT NOT NULL, expires_at INTEGER NOT NULL)'
   ).run();
 }
 
@@ -131,11 +140,85 @@ async function boot(env: any): Promise<any> {
   const app = expressShim.currentApp;
   if (!app) throw new Error('CourtTape app did not start.');
 
+  // The app asks for this before every live tick.
+  (globalThis as any).__courtTapePaperLock = (fn: () => Promise<void>) => withPaperLock(env, fn);
+
   if (toSeed.length) {
     saveChain = saveChain.then(() => saveFiles(env, toSeed)).catch(() => {});
     await saveChain;
   }
   return app;
+}
+
+// D1 is the only place every Worker instance can meet. One row names the
+// instance that may trade the book; the UPDATE only fires when the lease is
+// free or expired, so two instances cannot both win.
+async function acquirePaperLock(env: any, owner: string): Promise<boolean> {
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO book_locks (name, owner, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT(name) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at
+     WHERE book_locks.expires_at < ?`
+  )
+    .bind(LOCK_NAME, owner, now + LOCK_LEASE_MS, now)
+    .run();
+  const row = await env.DB.prepare('SELECT owner FROM book_locks WHERE name = ?')
+    .bind(LOCK_NAME)
+    .first();
+  return Boolean(row && row.owner === owner);
+}
+
+async function releasePaperLock(env: any, owner: string): Promise<void> {
+  await env.DB.prepare('DELETE FROM book_locks WHERE name = ? AND owner = ?')
+    .bind(LOCK_NAME, owner)
+    .run();
+}
+
+async function waitForPaperLock(env: any, owner: string): Promise<boolean> {
+  // Wait up to about three seconds for a running tick, then skip this one.
+  for (let i = 0; i < 25; i += 1) {
+    if (await acquirePaperLock(env, owner)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+  return false;
+}
+
+async function readPaperBookRow(env: any): Promise<string | undefined> {
+  const row = await env.DB.prepare('SELECT data FROM files WHERE name = ?')
+    .bind(PAPER_ROW)
+    .first();
+  const data = row && typeof row.data === 'string' ? row.data : undefined;
+  if (data === undefined) return undefined;
+  try {
+    return await gunzipText(data);
+  } catch {
+    return undefined;
+  }
+}
+
+// Put the stored book in the virtual file system and in the app's own memory.
+// Without this a second instance would keep trading the copy it booted with.
+async function refreshPaperBook(env: any): Promise<void> {
+  const text = await readPaperBookRow(env);
+  if (text === undefined) return;
+  setText(PAPER_KEY, text);
+  const reload = (globalThis as any).__courtTapeReloadPaperBook;
+  if (typeof reload === 'function') reload();
+}
+
+async function withPaperLock(env: any, fn: () => Promise<void>): Promise<boolean> {
+  const owner = crypto.randomUUID();
+  if (!(await waitForPaperLock(env, owner))) return false;
+  try {
+    await refreshPaperBook(env);
+    await fn();
+    // Write the new book before the next instance can take the lock.
+    const keys = collectDirty();
+    if (keys.length) await saveFiles(env, keys);
+    return true;
+  } finally {
+    await releasePaperLock(env, owner);
+  }
 }
 
 function scheduleSave(env: any): void {
@@ -173,13 +256,40 @@ export default {
       if (url.pathname.startsWith('/api/') || apiPathname !== url.pathname) {
         const body =
           request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.text();
-        const result = await app.handle({
-          method: request.method,
-          pathname: apiPathname,
-          searchParams: url.searchParams,
-          headers: request.headers,
-          body,
-        });
+        const handle = () =>
+          app.handle({
+            method: request.method,
+            pathname: apiPathname,
+            searchParams: url.searchParams,
+            headers: request.headers,
+            body,
+          });
+        // A paper read answers from the stored book, not from whatever copy
+        // this instance booted with.
+        if (request.method === 'GET' && apiPathname === '/api/kalshi/tennis/paper') {
+          await refreshPaperBook(env);
+        }
+        // Pause and reset rewrite the whole book, so they take the same lock.
+        const isPaperBookWrite =
+          request.method === 'POST' &&
+          (apiPathname === '/api/kalshi/tennis/paper/toggle' ||
+            apiPathname === '/api/kalshi/tennis/paper/reset');
+        let result: any;
+        if (isPaperBookWrite) {
+          let handled: any = null;
+          await withPaperLock(env, async () => {
+            handled = await handle();
+          });
+          result = handled;
+        } else {
+          result = await handle();
+        }
+        if (!result) {
+          return new Response(JSON.stringify({ error: 'Paper book is busy. Try again.' }), {
+            status: 503,
+            headers: { 'content-type': 'application/json; charset=utf-8' },
+          });
+        }
         if (result.file) {
           return env.ASSETS.fetch(new Request(new URL('/' + result.file, url), request));
         }

@@ -32,6 +32,14 @@ export function getText(key: string): string | undefined {
   return files.get(key);
 }
 
+// Replace one file with the durable copy. The dirty flag is cleared because the
+// new text already matches what the database holds.
+export function setText(key: string, value: string): void {
+  files.set(key, value);
+  dirty.delete(key);
+  stamps.set(key, Date.now());
+}
+
 export function hasText(key: string): boolean {
   return files.has(key);
 }

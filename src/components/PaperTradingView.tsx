@@ -641,6 +641,25 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               </dd>
             </div>
             <div>
+              <dt className="text-slate-500">Settlement Arb Fills</dt>
+              <dd className="font-mono font-semibold text-slate-900">
+                {portfolio.arb_exit_tags?.first_settlement ? (
+                  <>
+                    {portfolio.arb_exit_tags.first_settlement.market_ticker} @{' '}
+                    {portfolio.arb_exit_tags.first_settlement.entry_price_cents}¢ ·{' '}
+                    {formatShortDateTime(portfolio.arb_exit_tags.first_settlement.opened_at)}
+                  </>
+                ) : (
+                  <>
+                    None tagged yet · {portfolio.arb_exit_tags?.settlement_count ?? 0} tagged settlement /{' '}
+                    {portfolio.arb_exit_tags?.maker_count ?? 0} maker /{' '}
+                    {portfolio.arb_exit_tags?.legacy_settlement_count ?? 0} older arb fills held to
+                    settlement
+                  </>
+                )}
+              </dd>
+            </div>
+            <div>
               <dt className="text-slate-500">Any-Time Lane</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.anytime_enabled === false
@@ -883,6 +902,23 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                             <span className="px-1.5 py-0.5 text-[10px] font-medium bg-slate-100 text-slate-700 rounded">
                               {pos.tour_group}
                             </span>
+                            {pos.entry_lane === 'arb' && (
+                              <span
+                                className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${
+                                  pos.exit_style === 'settlement'
+                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                    : pos.exit_style === 'maker'
+                                      ? 'bg-violet-50 text-violet-700 border-violet-200'
+                                      : 'bg-white text-slate-500 border-slate-200'
+                                }`}
+                              >
+                                {pos.exit_style === 'settlement'
+                                  ? 'ARB · settlement hold'
+                                  : pos.exit_style === 'maker'
+                                    ? 'ARB · maker exit 20m'
+                                    : 'ARB · exit untagged'}
+                              </span>
+                            )}
                             <span className="text-xs text-slate-500 truncate">
                               vs {pos.opponent_name}
                             </span>
@@ -918,7 +954,11 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                               <span className="text-slate-400">/</span>{' '}
                               <span className="text-emerald-700">{pos.target_exit_cents}¢</span>{' '}
                               <span className="text-slate-400">/</span>{' '}
-                              <span className="text-amber-700">{pos.stop_loss_cents}¢</span>
+                              <span className="text-amber-700">
+                                {pos.entry_lane === 'arb' && pos.exit_style === 'settlement'
+                                  ? 'none'
+                                  : `${pos.stop_loss_cents}¢`}
+                              </span>
                             </div>
                           </div>
 
@@ -1086,7 +1126,9 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                                     <div>
                                       <div className="text-slate-500">Target / Stop-Loss</div>
                                       <div className="font-mono font-semibold text-slate-900">
-                                        {pos.target_exit_cents}¢ / {pos.stop_loss_cents}¢
+                                        {pos.entry_lane === 'arb' && pos.exit_style === 'settlement'
+                                          ? 'none — holds to the result'
+                                          : `${pos.target_exit_cents}¢ / ${pos.stop_loss_cents}¢`}
                                       </div>
                                     </div>
                                     <div>
@@ -1100,6 +1142,18 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                                       <div className="text-slate-500">Order / Fill style</div>
                                       <div className="font-mono font-semibold text-slate-900">
                                         {pos.order_type || '—'} · {pos.execution_style || '—'}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-slate-500">Arb exit plan</div>
+                                      <div className="font-mono font-semibold text-slate-900">
+                                        {pos.entry_lane === 'arb'
+                                          ? pos.exit_style === 'settlement'
+                                            ? 'settlement · hold to result'
+                                            : pos.exit_style === 'maker'
+                                              ? 'maker · sell at fair − 1¢ · 20m timeout'
+                                              : 'untagged (pre-rule entry)'
+                                          : 'n/a'}
                                       </div>
                                     </div>
                                     <div>

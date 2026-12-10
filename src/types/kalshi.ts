@@ -790,6 +790,28 @@ export interface PaperPortfolioResponse {
     total_profit_cents: number;
     active_opportunities: CrossFeedArbitrageOpportunity[];
   };
+  // Per-band exit tags on arb fills. first_settlement stays null until a live
+  // entry priced 30¢ or higher lands.
+  arb_exit_tags?: {
+    arb_positions: number;
+    settlement_count: number;
+    maker_count: number;
+    // Rows opened before the rule kept no tag. They are included in
+    // settlement_count and are managed as settlement holds.
+    legacy_settlement_count?: number;
+    untagged_count: number;
+    first_settlement: {
+      market_ticker: string;
+      event_ticker: string;
+      player_name: string;
+      entry_price_cents: number;
+      contracts: number;
+      exit_style: 'settlement' | 'maker';
+      opened_at: string;
+      status: string;
+      realized_pnl_cents: number | null;
+    } | null;
+  };
   open_positions: PaperPosition[];
   closed_positions: PaperPosition[];
   trade_history: PaperTradeExecution[];

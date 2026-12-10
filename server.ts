@@ -3158,6 +3158,15 @@ initPaperArchiveCounts();
 
 let paperPortfolio: PersistedPaperPortfolio = loadPaperPortfolio();
 
+// The Worker entry holds a D1 lock around each tick, reloads the stored book
+// and then calls this hook. One copy of the book is in charge at a time, so a
+// second instance can no longer trade from a stale copy and overwrite the
+// fills the first one saved.
+(globalThis as any).__courtTapeReloadPaperBook = () => {
+  paperPortfolio = loadPaperPortfolio();
+  lastPaperDiskSaveMs = 0;
+};
+
 // Backfill so closed history that predates the archive file (or a missing line) is kept.
 for (const pos of [...paperPortfolio.closed_positions].reverse()) {
   if (!archivedPositionIds.has(pos.id)) appendPaperArchive('position', pos);
@@ -3372,6 +3381,41 @@ function buildPaperPortfolioResponse() {
     }
   }
 
+  // The per-band exit rule is only real when a live entry carries the tag.
+  // Count tagged arb fills and name the first settlement one, so the operator
+  // can find it in one request instead of reading every position.
+  const allPositions = [...paperPortfolio.open_positions, ...paperPortfolio.closed_positions];
+  const arbPositions = allPositions.filter((p) => paperPositionLane(p) === 'arb');
+  // Proof anchor: the oldest fill that actually stored the settlement tag.
+  // A legacy row is managed as settlement, but it is not evidence of the rule.
+  const taggedSettlementArb = arbPositions
+    .filter((p) => p.exit_style === 'settlement')
+    .sort((a, b) => Date.parse(a.opened_at) - Date.parse(b.opened_at));
+  const firstSettlementArb = taggedSettlementArb[0];
+  const legacySettlementCount = arbPositions.filter((p) => !p.exit_style).length;
+  const arbExitTags = {
+    arb_positions: arbPositions.length,
+    settlement_count: taggedSettlementArb.length,
+    maker_count: arbPositions.filter((p) => p.exit_style === 'maker').length,
+    // Rows opened before the rule kept no tag. The engine holds them to
+    // settlement, so they are counted here but kept out of the proof anchor.
+    legacy_settlement_count: legacySettlementCount,
+    untagged_count: legacySettlementCount,
+    first_settlement: firstSettlementArb
+      ? {
+          market_ticker: firstSettlementArb.market_ticker,
+          event_ticker: firstSettlementArb.event_ticker,
+          player_name: firstSettlementArb.player_name,
+          entry_price_cents: firstSettlementArb.entry_price_cents,
+          contracts: firstSettlementArb.contracts,
+          exit_style: firstSettlementArb.exit_style,
+          opened_at: firstSettlementArb.opened_at,
+          status: firstSettlementArb.status,
+          realized_pnl_cents: firstSettlementArb.realized_pnl_cents,
+        }
+      : null,
+  };
+
   return {
     bot_enabled: paperPortfolio.bot_enabled,
     execution_mode: 'resting_limit_maker' as const,
@@ -3400,15 +3444,24 @@ function buildPaperPortfolioResponse() {
       total_profit_cents: 0,
       active_opportunities: [],
     },
+    arb_exit_tags: arbExitTags,
     // Older positions carry no lane label; fill it in so every record states
     // which lane opened it.
     open_positions: paperPortfolio.open_positions.map((p) => ({
       ...p,
       entry_lane: paperPositionLane(p),
+      // An old arb row has no tag. Report the exit the engine applies to it,
+      // so the badge and the rule cannot disagree.
+      ...(paperPositionLane(p) === 'arb' && !p.exit_style
+        ? { exit_style: paperPositionExitStyle(p) }
+        : {}),
     })),
     closed_positions: paperPortfolio.closed_positions.map((p) => ({
       ...p,
       entry_lane: paperPositionLane(p),
+      ...(paperPositionLane(p) === 'arb' && !p.exit_style
+        ? { exit_style: paperPositionExitStyle(p) }
+        : {}),
     })),
     trade_history: paperPortfolio.trade_history || [],
     archive_stats: {
@@ -3503,7 +3556,7 @@ function paperHoldReason(
   return null;
 }
 
-export async function runPaperTradingTick(
+async function paperTradingTickCore(
   openEvents: Array<ReturnType<typeof normalizeEvent>>,
   options: { recordedTickAt?: number } = {}
 ) {
@@ -3699,8 +3752,10 @@ export async function runPaperTradingTick(
             continue;
           }
 
-          // Stop loss at real live yes_bid (guarded against empty/wide book gaps)
+          // Stop loss at real live yes_bid (guarded against empty/wide book gaps).
+          // A settlement arb holds to the result, so this stop must not fire.
           if (
+            !holdsToSettlement &&
             m.yes_bid <= pos.stop_loss_cents &&
             m.yes_bid >= 2 &&
             (liveSpread === null || liveSpread <= 12)
@@ -3810,7 +3865,10 @@ export async function runPaperTradingTick(
           !paperPositionHoldsToSettlement(pos) &&
           storedBid > 0 &&
           storedBid >= pos.target_exit_cents;
-        const storedSl = storedBid > 0 && storedBid <= pos.stop_loss_cents;
+        const storedSl =
+          !paperPositionHoldsToSettlement(pos) &&
+          storedBid > 0 &&
+          storedBid <= pos.stop_loss_cents;
         if (storedTp || storedSl) {
           const exitFee = paperPositionMakerExit(pos)
             ? 0
@@ -3892,7 +3950,9 @@ export async function runPaperTradingTick(
             pos.unrealized_pnl_cents = netLiquidation - pos.total_cost_cents;
             const tpHit =
               !paperPositionHoldsToSettlement(pos) && norm.yes_bid >= pos.target_exit_cents;
-            const stopHit = norm.yes_bid <= pos.stop_loss_cents;
+            const stopHit =
+              !paperPositionHoldsToSettlement(pos) &&
+              norm.yes_bid <= pos.stop_loss_cents;
             if (tpHit || stopHit) {
               pos.status = tpHit ? 'exited_tp' : 'exited_sl';
               pos.exit_price_cents = norm.yes_bid;
@@ -4439,6 +4499,15 @@ export async function runPaperTradingTick(
                 const targetExit = Math.min(99, Math.max(entryPrice + 1, Math.round(modelProb - 1)));
                 const stopLoss = Math.max(2, Math.round(entryPrice * 0.45));
                 const entryIso = new Date(tickNow + 1).toISOString();
+                const arbExitStyle = paperArbExitStyleForPrice(ask);
+                // Name the exit the rule chose, so the record cannot say
+                // "hold to settlement" on a position the engine sells at 20m.
+                const arbExitPlan =
+                  arbExitStyle === 'maker'
+                    ? `resting Ask Sell at fair-1¢, ${Math.round(
+                        PAPER_RULES.arb_maker_exit_timeout_ms / 60000
+                      )}m timeout, stop ${stopLoss}¢`
+                    : 'hold to settlement, no stop before the result';
 
                 const arbPos: PaperPosition = {
                   id: `paper_arb_${tickNow}_${Math.random().toString(36).slice(2, 5)}`,
@@ -4464,8 +4533,8 @@ export async function runPaperTradingTick(
                   edge_at_entry_cents: discrepancyCents,
                   target_exit_cents: targetExit,
                   stop_loss_cents: stopLoss,
-                  exit_style: paperArbExitStyleForPrice(ask),
-                  rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · hold to settlement (stop ${stopLoss}¢)`,
+                  exit_style: arbExitStyle,
+                  rationale: `Cross-Feed Arbitrage: Model probability ${modelProb}% vs ${entryPrice}¢ Kalshi Ask (+${discrepancyCents}¢ edge, ${expectedRoi}% ROI) · ${arbExitPlan}`,
                   current_bid_cents: m.yes_bid,
                   current_ask_cents: ask,
                   unrealized_pnl_cents: contracts * (m.yes_bid || entryPrice) - totalCost,
@@ -4735,6 +4804,23 @@ export async function runPaperTradingTick(
   } finally {
     paperTickRunning = false;
   }
+}
+
+// Every live tick runs inside the Worker's single-writer lock: it reloads the
+// stored book, trades from that copy and writes it back before the lock is
+// released. A recorded replay has no Worker entry, so it runs the tick direct.
+export async function runPaperTradingTick(
+  openEvents: Array<ReturnType<typeof normalizeEvent>>,
+  options: { recordedTickAt?: number } = {}
+) {
+  const withLock = (globalThis as any).__courtTapePaperLock as
+    | ((fn: () => Promise<void>) => Promise<boolean>)
+    | undefined;
+  if (typeof withLock === 'function') {
+    await withLock(() => paperTradingTickCore(openEvents, options));
+    return;
+  }
+  return paperTradingTickCore(openEvents, options);
 }
 
 function applyOnlineLearningStep(record: TrackedPredictionRecord, actualAWon: boolean) {
@@ -7768,6 +7854,8 @@ async function startServer() {
       name: string;
       reasons: string[];
       failed_gates?: string[];
+      // The live response prints what a new entry at each price would store.
+      exit_styles?: Record<number, ArbExitStyle>;
       expect: 'accept' | 'reject';
       must_include?: string[];
       must_fail_at?: string[];
@@ -7887,11 +7975,23 @@ async function startServer() {
       {
         name: 'arb-exit-style-per-band',
         reasons:
+          paperArbExitStyleForPrice(20) === 'maker' &&
           paperArbExitStyleForPrice(25) === 'maker' &&
+          paperArbExitStyleForPrice(29) === 'maker' &&
+          paperArbExitStyleForPrice(30) === 'settlement' &&
           paperArbExitStyleForPrice(45) === 'settlement' &&
-          paperArbExitStyleForPrice(70) === 'settlement'
+          paperArbExitStyleForPrice(60) === 'settlement' &&
+          paperArbExitStyleForPrice(61) === 'settlement' &&
+          paperArbExitStyleForPrice(85) === 'settlement'
             ? []
             : ['arb-exit-style-wrong'],
+        // The live response prints what a new entry at each price would store.
+        exit_styles: Object.fromEntries(
+          [20, 25, 29, 30, 45, 60, 61, 70, 85].map((price) => [
+            price,
+            paperArbExitStyleForPrice(price),
+          ])
+        ),
         expect: 'accept',
       },
       {
