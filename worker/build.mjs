@@ -19,7 +19,13 @@ function buildStamp() {
   let dirty = '';
   try {
     commit = execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim();
-    if (execSync('git status --porcelain', { cwd: root }).toString().trim()) dirty = '-dirty';
+    if (
+      execSync(`git status --porcelain -- ${RUNTIME_FILES.join(' ')}`, { cwd: root })
+        .toString()
+        .trim()
+    ) {
+      dirty = '-dirty';
+    }
   } catch {
     // A source archive without git still builds; the stamp says unknown.
   }
@@ -66,6 +72,11 @@ await build({
     '@google/genai': shim('genai.ts'),
   },
   loader: { '.json': 'json' },
+  define: {
+    __BUILD_COMMIT__: JSON.stringify(stamp.commit),
+    __BUILD_TIME__: JSON.stringify(stamp.builtAt),
+    __BUILD_CODE_HASH__: JSON.stringify(stamp.codeHash),
+  },
   logLevel: 'info',
 });
 
