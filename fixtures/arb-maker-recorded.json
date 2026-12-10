@@ -1,0 +1,72 @@
+{
+  "fixture": "arb-maker-recorded",
+  "recorded_on": "2026-12-10",
+  "note": "Fixed quote recording. Each snapshot carries its own recorded tick time; the tick reads no wall clock. Snapshot 2 is 21 recorded minutes after snapshot 1, so the 20-minute maker fallback fires from recorded time passing.",
+  "rules_file": "shared/arb-exit-bands.json",
+  "snapshots": [
+    {
+      "tick_at": "2026-12-10T09:00:00.000Z",
+      "events": [
+        {
+          "event_ticker": "KXFIXTURE-MAKER-FILL",
+          "tour_group": "ITF",
+          "fair_prob": 41,
+          "markets": [
+            { "name": "Fill Player", "bid": 24, "ask": 25 },
+            { "name": "Other One", "bid": 75, "ask": 76 }
+          ]
+        },
+        {
+          "event_ticker": "KXFIXTURE-MAKER-TIMEOUT",
+          "tour_group": "ITF",
+          "fair_prob": 42,
+          "markets": [
+            { "name": "Timeout Player", "bid": 25, "ask": 26 },
+            { "name": "Other Two", "bid": 74, "ask": 75 }
+          ]
+        },
+        {
+          "event_ticker": "KXFIXTURE-SETTLEMENT",
+          "tour_group": "ITF",
+          "fair_prob": 45,
+          "markets": [
+            { "name": "Settle Player", "bid": 34, "ask": 35 },
+            { "name": "Other Three", "bid": 65, "ask": 66 }
+          ]
+        }
+      ]
+    },
+    {
+      "tick_at": "2026-12-10T09:21:00.000Z",
+      "events": [
+        {
+          "event_ticker": "KXFIXTURE-MAKER-FILL",
+          "tour_group": "ITF",
+          "fair_prob": 41,
+          "markets": [
+            { "name": "Fill Player", "bid": 40, "ask": 41 },
+            { "name": "Other One", "bid": 59, "ask": 60 }
+          ]
+        },
+        {
+          "event_ticker": "KXFIXTURE-MAKER-TIMEOUT",
+          "tour_group": "ITF",
+          "fair_prob": 42,
+          "markets": [
+            { "name": "Timeout Player", "bid": 30, "ask": 31 },
+            { "name": "Other Two", "bid": 69, "ask": 70 }
+          ]
+        },
+        {
+          "event_ticker": "KXFIXTURE-SETTLEMENT",
+          "tour_group": "ITF",
+          "fair_prob": 45,
+          "markets": [
+            { "name": "Settle Player", "bid": 40, "ask": 41 },
+            { "name": "Other Three", "bid": 59, "ask": 60 }
+          ]
+        }
+      ]
+    }
+  ]
+}

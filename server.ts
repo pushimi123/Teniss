@@ -3503,10 +3503,16 @@ function paperHoldReason(
   return null;
 }
 
-export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof normalizeEvent>>) {
+export async function runPaperTradingTick(
+  openEvents: Array<ReturnType<typeof normalizeEvent>>,
+  options: { recordedTickAt?: number } = {}
+) {
   if (paperTickRunning) return;
   paperTickRunning = true;
-  const nowIso = new Date().toISOString();
+  // A recorded replay passes each snapshot's own tick time. Live callers omit
+  // it, so every time check in this tick reads one clock.
+  const tickNow = options.recordedTickAt ?? Date.now();
+  const nowIso = new Date(tickNow).toISOString();
   let mutated = false;
   const actions: string[] = [];
 
@@ -3594,7 +3600,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
             paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
             const trailTrade: PaperTradeExecution = {
-              id: `trade_${pos.id}_exit_${Date.now()}`,
+              id: `trade_${pos.id}_exit_${tickNow}`,
               position_id: pos.id,
               ts: nowIso,
               action: 'TRAILING_STOP',
@@ -3658,7 +3664,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
             paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
             const exitTrade: PaperTradeExecution = {
-              id: `trade_${pos.id}_exit_${Date.now()}`,
+              id: `trade_${pos.id}_exit_${tickNow}`,
               position_id: pos.id,
               ts: nowIso,
               action: 'TAKE_PROFIT',
@@ -3711,7 +3717,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
             paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
             const exitTrade: PaperTradeExecution = {
-              id: `trade_${pos.id}_exit_${Date.now()}`,
+              id: `trade_${pos.id}_exit_${tickNow}`,
               position_id: pos.id,
               ts: nowIso,
               action: 'STOP_LOSS',
@@ -3746,7 +3752,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
           // first, so it wins when both trigger on the same tick.
           if (
             makerArb &&
-            Date.now() - Date.parse(pos.opened_at) >= PAPER_RULES.arb_maker_exit_timeout_ms &&
+            tickNow - Date.parse(pos.opened_at) >= PAPER_RULES.arb_maker_exit_timeout_ms &&
             m.yes_bid >= 2 &&
             (liveSpread === null || liveSpread <= 12)
           ) {
@@ -3762,7 +3768,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
             paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
             const timeoutTrade: PaperTradeExecution = {
-              id: `trade_${pos.id}_exit_${Date.now()}`,
+              id: `trade_${pos.id}_exit_${tickNow}`,
               position_id: pos.id,
               ts: nowIso,
               action: 'TIMEOUT_EXIT',
@@ -3822,7 +3828,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
           paperPortfolio.closed_positions.unshift(pos);
           appendPaperArchive('position', pos);
           const exitTrade: PaperTradeExecution = {
-            id: `trade_${pos.id}_exit_${Date.now()}`,
+            id: `trade_${pos.id}_exit_${tickNow}`,
             position_id: pos.id,
             ts: nowIso,
             action: storedTp ? 'TAKE_PROFIT' : 'STOP_LOSS',
@@ -3857,11 +3863,11 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
         // Otherwise check exact Kalshi settlement status.
         // Poll quickly while it is live, but back off to an API check every 15s.
         const lastSettlementCheck = paperSettlementCheckedAt.get(pos.market_ticker) || 0;
-        if (Date.now() - lastSettlementCheck < 15000) {
+        if (tickNow - lastSettlementCheck < 15000) {
           remainingOpen.push(pos);
           continue;
         }
-        paperSettlementCheckedAt.set(pos.market_ticker, Date.now());
+        paperSettlementCheckedAt.set(pos.market_ticker, tickNow);
         try {
           const detail = await fetchKalshiJson<{ market: RawKalshiMarket }>(
             `/markets/${pos.market_ticker}`
@@ -3899,7 +3905,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
               paperPortfolio.closed_positions.unshift(pos);
               appendPaperArchive('position', pos);
               const exitTrade: PaperTradeExecution = {
-                id: `trade_${pos.id}_exit_${Date.now()}`,
+                id: `trade_${pos.id}_exit_${tickNow}`,
                 position_id: pos.id,
                 ts: nowIso,
                 action: tpHit ? 'TAKE_PROFIT' : 'STOP_LOSS',
@@ -3938,7 +3944,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
             const settlementIso = new Date(
               Number.isFinite(settlementMs)
                 ? Math.max(settlementMs, Date.parse(pos.opened_at))
-                : Date.now()
+                : tickNow
             ).toISOString();
             if (norm.result === 'yes') {
               const payout = pos.contracts * 100;
@@ -3954,7 +3960,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
               paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
               const exitTradeWin: PaperTradeExecution = {
-                id: `trade_${pos.id}_exit_${Date.now()}`,
+                id: `trade_${pos.id}_exit_${tickNow}`,
                 position_id: pos.id,
                 ts: settlementIso,
                 action: 'SETTLED_WIN',
@@ -3994,7 +4000,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
               paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
               const exitTradeLoss: PaperTradeExecution = {
-                id: `trade_${pos.id}_exit_${Date.now()}`,
+                id: `trade_${pos.id}_exit_${tickNow}`,
                 position_id: pos.id,
                 ts: settlementIso,
                 action: 'SETTLED_LOSS',
@@ -4036,7 +4042,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
               paperPortfolio.closed_positions.unshift(pos);
             appendPaperArchive('position', pos);
               const exitTradeVoid: PaperTradeExecution = {
-                id: `trade_${pos.id}_exit_${Date.now()}`,
+                id: `trade_${pos.id}_exit_${tickNow}`,
                 position_id: pos.id,
                 ts: settlementIso,
                 action: 'VOID_REFUND',
@@ -4274,7 +4280,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
           // The cooldown applies to every bet, not only momentum bets.
           if (lastClosedMs !== null) {
             const cooledDown =
-              Date.now() - lastClosedMs >= PAPER_RULES.reentry_cooldown_ms;
+              tickNow - lastClosedMs >= PAPER_RULES.reentry_cooldown_ms;
             if (!cooledDown) continue;
           }
 
@@ -4366,7 +4372,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
           const discrepancyCents = Math.round((modelProb - ask) * 10) / 10;
           if (paperArbIsEligible(discrepancyCents)) {
             detectedArbCount += 1;
-            const arbId = `arb_${eventTicker}_${m.ticker}_${Date.now()}`;
+            const arbId = `arb_${eventTicker}_${m.ticker}_${tickNow}`;
             const expectedRoi = Math.round((discrepancyCents / ask) * 1000) / 10;
             const oppItem: CrossFeedArbitrageOpportunity = {
               id: arbId,
@@ -4432,10 +4438,10 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
                 // settlement, so this level is information, not an exit order.
                 const targetExit = Math.min(99, Math.max(entryPrice + 1, Math.round(modelProb - 1)));
                 const stopLoss = Math.max(2, Math.round(entryPrice * 0.45));
-                const entryIso = new Date(Date.now() + 1).toISOString();
+                const entryIso = new Date(tickNow + 1).toISOString();
 
                 const arbPos: PaperPosition = {
-                  id: `paper_arb_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                  id: `paper_arb_${tickNow}_${Math.random().toString(36).slice(2, 5)}`,
                   event_ticker: eventTicker,
                   series_ticker: seriesTicker,
                   market_ticker: m.ticker,
@@ -4604,10 +4610,10 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
             const stopLoss = Math.max(2, Math.round(entryPrice * 0.5));
             const estExitFeeNow = 0; // maker exit fee is also 0
             const initUnrealized = contracts * c.bid - estExitFeeNow - totalCost;
-            const entryIso = new Date(Date.now() + 1).toISOString();
+            const entryIso = new Date(tickNow + 1).toISOString();
 
             const newPos: PaperPosition = {
-              id: `paper_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              id: `paper_${tickNow}_${Math.random().toString(36).slice(2, 7)}`,
               event_ticker: c.event.event_ticker,
               series_ticker: c.event.series_ticker,
               market_ticker: c.market.ticker,
@@ -4704,7 +4710,7 @@ export async function runPaperTradingTick(openEvents: Array<ReturnType<typeof no
     const shouldAppendPoint =
       mutated ||
       !lastEq ||
-      Date.now() - Date.parse(lastEq.ts) >= 60 * 1000 ||
+      tickNow - Date.parse(lastEq.ts) >= 60 * 1000 ||
       Math.abs(lastEq.equity_cents - finalEquity) >= 2;
 
     if (shouldAppendPoint) {

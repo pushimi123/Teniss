@@ -1,83 +1,100 @@
-// Observed execution of the arb exit rule with real elapsed time.
+// Recorded-quote replay of the arb exit rule.
 //
-// The driver starts from an empty paper book and runs the shipped
-// runPaperTradingTick in two processes:
-//   1. entry  three recorded-quote markets. The engine crosses each Ask,
-//             pays the taker fee and sets exit_style from
-//             shared/arb-exit-bands.json.
-//   2. exit   after the real clock has passed the 20 minute fallback, the
-//             engine sees the same book. The 20-29c positions rest an Ask
-//             Sell at fair-1c: one fills as a maker order, the other misses
-//             and times out at the Bid. The 30-60c position stays settlement.
-// No position is injected or edited. The only thing the driver writes is the
-// empty book at the start; every position below comes from an engine tick.
+// The fixture (fixtures/arb-maker-recorded.json) holds fixed Bid/Ask/fair
+// snapshots and each snapshot's own tick time. Its two ticks are 21 recorded
+// minutes apart, so the 20-minute maker fallback fires because recorded time
+// passes, not because a wall clock waited or an opened_at was rewritten.
 //
-// The report prints contracts, notional, fees and the arithmetic per trade,
-// then checks that every realized value recomputes and that their sum equals
-// the realized total the engine reports.
+// The run starts from an empty book and calls the shipped runPaperTradingTick
+// once per snapshot, passing the snapshot's recorded time. No position is
+// injected, hand-built or edited. Every entry comes from the engine crossing
+// the Ask and paying the taker fee; every exit_style comes from
+// shared/arb-exit-bands.json.
+//
+// The money is computed a second time here from the documented Kalshi fee
+// schedule and the raw fill prices, with no call to the engine's helpers.
+// Each trade must agree to the cent with the engine's stored realized P&L, and
+// the rows must sum to the engine's realized total, or the run exits 1.
 //
 // Run: npx tsx scripts/arb-maker-execution.ts
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+
+process.env.PORT = process.env.PORT || '3917';
+process.env.PAPER_FIXTURE = '1';
 
 const root = process.cwd();
 const portfolioPath = path.join(root, 'data/paper_portfolio.json');
 const archivePath = path.join(root, 'data/paper_archive.jsonl');
-const outputPath = path.join(root, 'out/arb-maker-execution-1210.json');
+const fixturePath = path.join(root, 'fixtures/arb-maker-recorded.json');
 const rulePath = path.join(root, 'shared/arb-exit-bands.json');
-const rule = JSON.parse(fs.readFileSync(rulePath, 'utf8'));
+const outputPath = path.join(root, 'out/arb-maker-execution-1210.json');
 
-// The fallback is 20 minutes. Wait a little past it so the exit tick is
-// unambiguously after the deadline.
-const WAIT_MS = 21 * 60 * 1000;
+type SnapshotMarket = { name: string; bid: number; ask: number };
+type SnapshotEvent = {
+  event_ticker: string;
+  tour_group: string;
+  fair_prob: number;
+  markets: [SnapshotMarket, SnapshotMarket];
+};
+type Snapshot = { tick_at: string; events: SnapshotEvent[] };
 
-const SPECS = [
-  { key: 'fill', event: 'KXFIXTURE-MAKER-FILL', a: 'Fill Player', b: 'Other One', fair: 41, ask: 25, bid: 24, exitBid: 40 },
-  { key: 'timeout', event: 'KXFIXTURE-MAKER-TIMEOUT', a: 'Timeout Player', b: 'Other Two', fair: 42, ask: 26, bid: 25, exitBid: 30 },
-  { key: 'settlement', event: 'KXFIXTURE-SETTLEMENT', a: 'Settle Player', b: 'Other Three', fair: 45, ask: 35, bid: 34, exitBid: 40 },
-];
+const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as {
+  snapshots: Snapshot[];
+};
+const rule = JSON.parse(fs.readFileSync(rulePath, 'utf8')) as {
+  bands: Array<{ lo: number; hi: number; exit: 'maker' | 'settlement' }>;
+  floor_decision: Record<string, unknown>;
+};
 
-function market(event: string, name: string, bid: number, ask: number) {
-  return {
-    ticker: `${event}-${name.split(' ')[0].toUpperCase()}`,
-    event_ticker: event,
+// Kalshi's documented fee schedule: a taker pays
+//   ceil(0.07 * contracts * P * (1 - P))
+// with P in dollars. A maker order pays 0. This code stands apart from the
+// engine's fee helper so the two can be compared.
+const TAKER_FEE_COEFFICIENT = 0.07;
+function independentTakerFeeCents(contracts: number, priceCents: number): number {
+  const p = priceCents / 100;
+  return Math.ceil(TAKER_FEE_COEFFICIENT * contracts * p * (1 - p) * 100);
+}
+
+// Read the exit straight from the rule file, not from the engine.
+function ruleExitForPrice(priceCents: number): 'maker' | 'settlement' | null {
+  const band = rule.bands.find((b) => priceCents >= b.lo && priceCents <= b.hi);
+  return band ? band.exit : null;
+}
+
+function buildEvent(spec: SnapshotEvent) {
+  const [a, b] = spec.markets;
+  const market = (name: string, m: SnapshotMarket, suffix: string) => ({
+    ticker: `${spec.event_ticker}-${suffix}`,
+    event_ticker: spec.event_ticker,
     series_ticker: 'KXITFMATCH',
     title: name,
     yes_sub_title: name,
-    yes_bid: bid,
-    yes_ask: ask,
+    yes_bid: m.bid,
+    yes_ask: m.ask,
     yes_bid_size: 40,
     yes_ask_size: 50,
-    last_price: bid,
+    last_price: m.bid,
     price_delta: 0,
     volume: 1200,
     status: 'open',
-  };
-}
-
-function event(spec: (typeof SPECS)[number], exit: boolean) {
-  const aBid = exit ? spec.exitBid : spec.bid;
-  const bAsk = 100 - spec.bid;
+  });
   return {
-    event_ticker: spec.event,
+    event_ticker: spec.event_ticker,
     series_ticker: 'KXITFMATCH',
-    tour_group: 'ITF',
-    title: `${spec.a} vs ${spec.b}`,
+    tour_group: spec.tour_group,
+    title: `${a.name} vs ${b.name}`,
     total_volume_24h: 5000,
-    markets: [
-      market(spec.event, spec.a, aBid, aBid + 1),
-      market(spec.event, spec.b, bAsk - 1, bAsk),
-    ],
+    markets: [market(a.name, a, 'A'), market(b.name, b, 'B')],
     auto_prediction: {
-      player_a_name: spec.a,
-      player_b_name: spec.b,
-      player_a_prob: spec.fair,
-      player_b_prob: 100 - spec.fair,
-      player_a_kalshi: spec.ask,
-      player_b_kalshi: 100 - spec.ask,
+      player_a_name: a.name,
+      player_b_name: b.name,
+      player_a_prob: spec.fair_prob,
+      player_b_prob: 100 - spec.fair_prob,
+      player_a_kalshi: a.ask,
+      player_b_kalshi: b.ask,
       top_angle: 'Kalshi W-L Form (2W-0L vs 1W-1L)',
       match_state: null,
       live_score: null,
@@ -103,76 +120,92 @@ function event(spec: (typeof SPECS)[number], exit: boolean) {
   };
 }
 
-const phase = process.env.ARB_FIXTURE_PHASE;
-
-async function runPhase() {
-  const server = await import('../server.ts');
-  const events = SPECS.map((s) => event(s, phase === 'exit'));
-  await server.runPaperTradingTick(events as never);
-  process.exit(0);
-}
-
-function readState() {
-  return JSON.parse(fs.readFileSync(portfolioPath, 'utf8'));
-}
-
-function child(phaseName: 'entry' | 'exit') {
-  execFileSync('npx', ['tsx', fileURLToPath(import.meta.url)], {
-    cwd: root,
-    env: {
-      ...process.env,
-      PORT: '0',
-      PAPER_FIXTURE: '1',
-      ARB_FIXTURE_PHASE: phaseName,
-    },
-    stdio: 'inherit',
-  });
-}
-
-function tradeRow(p: Record<string, any>) {
+function tradeRow(p: Record<string, any>, exits: Map<string, Record<string, any>>) {
   const contracts = Number(p.contracts);
   const entryPrice = Number(p.entry_price_cents);
-  const entryFee = Number(p.entry_fee_cents);
   const entryNotional = contracts * entryPrice;
-  const totalCost = Number(p.total_cost_cents);
+  const entryFee = independentTakerFeeCents(contracts, entryPrice);
+  const totalCost = entryNotional + entryFee;
   const open = p.status === 'open';
+  const exit = exits.get(String(p.id));
   const exitPrice = open ? null : Number(p.exit_price_cents);
-  const exitFee = open ? null : Number(p.exit_fee_cents);
   const exitNotional = open ? null : contracts * exitPrice!;
+  const exitFee = open
+    ? null
+    : exit?.execution_style === 'maker'
+      ? 0
+      : independentTakerFeeCents(contracts, exitPrice!);
+  const independentRealized = open ? null : exitNotional! - exitFee! - totalCost;
   const engineRealized = open ? null : Number(p.realized_pnl_cents);
-  const recomputed = open ? null : exitNotional! - exitFee! - totalCost;
+  const ruleExit = ruleExitForPrice(entryPrice);
+  const entryChecks = {
+    entry_fee_matches: entryFee === Number(p.entry_fee_cents),
+    total_cost_matches: totalCost === Number(p.total_cost_cents),
+    exit_style_matches_rule: p.exit_style === ruleExit,
+  };
+  const exitChecks = open
+    ? { exit_fee_matches: true, realized_matches_engine: true }
+    : {
+        exit_fee_matches: exitFee === Number(p.exit_fee_cents),
+        realized_matches_engine: independentRealized === engineRealized,
+      };
   return {
     position_id: p.id,
     event_ticker: p.event_ticker,
     player_name: p.player_name,
     exit_style: p.exit_style,
+    exit_style_source: 'shared/arb-exit-bands.json',
     status: p.status,
+    opened_at: p.opened_at,
+    closed_at: p.closed_at ?? null,
+    age_ms: p.closed_at ? Date.parse(p.closed_at) - Date.parse(p.opened_at) : null,
     contracts,
     entry_price_cents: entryPrice,
-    entry_fee_cents: entryFee,
     entry_notional_cents: entryNotional,
+    entry_fee_cents: entryFee,
+    entry_fee_engine_cents: Number(p.entry_fee_cents),
     total_cost_cents: totalCost,
-    total_cost_reconciles: entryNotional + entryFee === totalCost,
+    total_cost_engine_cents: Number(p.total_cost_cents),
+    exit_action: exit?.action ?? null,
+    execution_style: exit?.execution_style ?? null,
     exit_price_cents: exitPrice,
-    exit_fee_cents: exitFee,
     exit_notional_cents: exitNotional,
+    exit_fee_cents: exitFee,
+    exit_fee_engine_cents: open ? null : Number(p.exit_fee_cents),
     engine_realized_pnl_cents: engineRealized,
-    recomputed_realized_pnl_cents: recomputed,
-    reconciles: open ? true : engineRealized === recomputed,
+    independent_realized_pnl_cents: independentRealized,
+    difference_cents: open ? null : engineRealized! - independentRealized!,
     formula: open
       ? 'open'
-      : `${contracts} x ${exitPrice} - ${exitFee} - (${contracts} x ${entryPrice} + ${entryFee}) = ${recomputed}`,
+      : `${contracts} x ${exitPrice} - ${exitFee} - (${contracts} x ${entryPrice} + ${entryFee}) = ${independentRealized}`,
+    ...entryChecks,
+    ...exitChecks,
+    reconciles:
+      entryChecks.entry_fee_matches &&
+      entryChecks.total_cost_matches &&
+      entryChecks.exit_style_matches_rule &&
+      exitChecks.exit_fee_matches &&
+      exitChecks.realized_matches_engine,
   };
 }
 
-async function driver() {
+async function main() {
   const backupPortfolio = fs.existsSync(portfolioPath)
     ? fs.readFileSync(portfolioPath, 'utf8')
     : null;
   const backupArchive = fs.existsSync(archivePath) ? fs.readFileSync(archivePath, 'utf8') : null;
 
   try {
-    const nowIso = new Date().toISOString();
+    const first = Date.parse(fixture.snapshots[0].tick_at);
+    const last = Date.parse(fixture.snapshots[fixture.snapshots.length - 1].tick_at);
+    const spanMs = last - first;
+    if (!(spanMs > 20 * 60 * 1000)) {
+      throw new Error(`fixture timestamps span ${spanMs} ms, not over 20 minutes`);
+    }
+    if (fixture.snapshots.some((s) => !Number.isFinite(Date.parse(s.tick_at)))) {
+      throw new Error('fixture snapshot has an invalid tick_at');
+    }
+
     const empty = {
       version: 1,
       bot_enabled: true,
@@ -186,73 +219,109 @@ async function driver() {
       equity_curve: [],
       last_tick_at: null,
       last_action_summary: null,
-      updated_at: nowIso,
+      updated_at: new Date(0).toISOString(),
     };
     fs.mkdirSync(path.dirname(portfolioPath), { recursive: true });
     fs.writeFileSync(portfolioPath, JSON.stringify(empty, null, 2), 'utf8');
     if (fs.existsSync(archivePath)) fs.rmSync(archivePath);
 
-    child('entry');
-    const afterEntry = readState();
-    if (afterEntry.open_positions.length !== 3) {
-      throw new Error(`entry phase opened ${afterEntry.open_positions.length} positions, expected 3`);
-    }
-    const entryTickAt = afterEntry.last_tick_at as string;
-    const waitMs = Date.parse(entryTickAt) + WAIT_MS - Date.now();
-    console.log(`entry tick ${entryTickAt}; waiting ${Math.ceil(waitMs / 1000)}s for the 20 minute fallback`);
-    if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
-
-    child('exit');
-    const final = readState();
-    const exitTickAt = final.last_tick_at as string;
-    const elapsedMs = Date.parse(exitTickAt) - Date.parse(entryTickAt);
-    if (elapsedMs <= 20 * 60 * 1000) {
-      throw new Error(`tick span ${elapsedMs} ms is not over 20 minutes`);
+    const server = await import('../server.ts');
+    const tickTimes: string[] = [];
+    for (const snap of fixture.snapshots) {
+      const tickAt = Date.parse(snap.tick_at);
+      await server.runPaperTradingTick(
+        snap.events.map(buildEvent) as never,
+        { recordedTickAt: tickAt }
+      );
+      tickTimes.push(new Date(tickAt).toISOString());
     }
 
-    const fixtureIds = new Set(SPECS.map((s) => s.event));
-    const positions = [...final.closed_positions, ...final.open_positions].filter((p: Record<string, unknown>) =>
-      fixtureIds.has(String(p.event_ticker))
+    const final = JSON.parse(fs.readFileSync(portfolioPath, 'utf8'));
+    const fixtureEvents = new Set(fixture.snapshots.flatMap((s) => s.events.map((e) => e.event_ticker)));
+    const positions = [...final.closed_positions, ...final.open_positions].filter((p: Record<string, any>) =>
+      fixtureEvents.has(String(p.event_ticker))
     );
-    const rows = positions.map((p) => tradeRow(p));
+    if (positions.length !== 3) {
+      throw new Error(`engine opened ${positions.length} fixture positions, expected 3`);
+    }
+    const exits = new Map<string, Record<string, any>>();
+    for (const t of final.trade_history) {
+      if (t.action !== 'BUY') exits.set(String(t.position_id), t);
+    }
+
+    const rows = positions.map((p) => tradeRow(p, exits));
     const closed = rows.filter((r) => r.status !== 'open');
-    const sumRealized = closed.reduce((sum, r) => sum + (r.engine_realized_pnl_cents ?? 0), 0);
+    const mismatches = rows.filter((r) => !r.reconciles);
+    const sumEngine = closed.reduce((s, r) => s + (r.engine_realized_pnl_cents ?? 0), 0);
+    const sumIndependent = closed.reduce((s, r) => s + (r.independent_realized_pnl_cents ?? 0), 0);
     const engineRealized = Number(final.realized_pnl_cents);
-    const allReconcile = rows.every((r) => r.reconciles && r.total_cost_reconciles);
+    const entryFees = rows.reduce((s, r) => s + r.entry_fee_cents, 0);
+    const exitFees = closed.reduce((s, r) => s + (r.exit_fee_cents ?? 0), 0);
+    const makerTrades = rows.filter((r) => r.exit_style === 'maker');
+    const settlementTrades = rows.filter((r) => r.exit_style === 'settlement');
+    // Every entry was stamped by the engine from the first recorded tick.
+    const openedFromRecordedTick = positions.every((p) => {
+      const t = Date.parse(p.opened_at);
+      return t >= first && t <= first + 5;
+    });
+    const timeoutRow = rows.find((r) => r.status === 'exited_timeout');
+    const allChecks =
+      mismatches.length === 0 &&
+      openedFromRecordedTick &&
+      sumEngine === engineRealized &&
+      sumIndependent === engineRealized &&
+      makerTrades.length > 0 &&
+      settlementTrades.length > 0;
+
+    const verdict =
+      mismatches.length === 0
+        ? 'evidence reporting, not engine accounting'
+        : 'wrong engine accounting';
+    const verdictDetail =
+      mismatches.length === 0
+        ? 'The engine stored the right cents. The earlier evidence printed a 2-contract entry fee next to a 1-contract reading of the exit, so +27 and +2 looked like +12 and +1. The rows below show contracts, both fees and both realized values.'
+        : `${mismatches.length} trade(s) disagree with the documented fee schedule. The engine is the side to correct.`;
 
     const report = {
       generated_at: new Date().toISOString(),
-      source: 'shipped runPaperTradingTick, engine-placed entries, recorded quotes, real elapsed time',
+      fixture: 'fixtures/arb-maker-recorded.json',
+      source: 'shipped runPaperTradingTick, engine-placed entries, recorded quotes, recorded tick times',
       rule_file: 'shared/arb-exit-bands.json',
-      rule: rule.bands,
-      floor: rule.floor_decision,
+      rule_bands: rule.bands,
+      floor_decision: rule.floor_decision,
       timing: {
-        entry_tick_at: entryTickAt,
-        exit_tick_at: exitTickAt,
-        elapsed_ms: elapsedMs,
-        over_20_min: elapsedMs > 20 * 60 * 1000,
+        tick_times: tickTimes,
+        span_ms: spanMs,
+        over_20_min: spanMs > 20 * 60 * 1000,
+        clock: 'each snapshot recorded tick_at; no sleep, no opened_at rewrite',
       },
+      verdict,
+      verdict_detail: verdictDetail,
       trades: rows,
       checks: {
-        all_rows_reconcile: allReconcile,
-        sum_trade_realized_cents: sumRealized,
+        all_rows_reconcile: mismatches.length === 0,
+        mismatch_count: mismatches.length,
+        sum_engine_realized_cents: sumEngine,
+        sum_independent_realized_cents: sumIndependent,
         engine_realized_cents: engineRealized,
-        sum_matches_engine: sumRealized === engineRealized,
-        entry_fees_paid_cents: rows.reduce((s, r) => s + r.entry_fee_cents, 0),
-        exit_fees_paid_cents: closed.reduce((s, r) => s + (r.exit_fee_cents ?? 0), 0),
+        sum_matches_engine: sumEngine === engineRealized && sumIndependent === engineRealized,
+        entry_fees_engine_cents: entryFees,
+        exit_fees_engine_cents: exitFees,
+        total_fees_engine_cents: entryFees + exitFees,
+        engine_total_fees_cents: Number(final.total_fees_cents),
+        total_fees_match: entryFees + exitFees === Number(final.total_fees_cents),
+        maker_trades: makerTrades.length,
+        settlement_trades: settlementTrades.length,
+        opened_at_from_recorded_tick: openedFromRecordedTick,
+        timeout_age_ms: timeoutRow?.age_ms ?? null,
+        timeout_over_20_min: (timeoutRow?.age_ms ?? 0) > 20 * 60 * 1000,
+        run_passes: allChecks,
       },
-      open_after: final.open_positions.map((p: Record<string, unknown>) => ({
-        event_ticker: p.event_ticker,
-        exit_style: p.exit_style,
-        status: p.status,
-      })),
       cash_cents: final.cash_cents,
     };
     fs.writeFileSync(outputPath, JSON.stringify(report, null, 2), 'utf8');
     console.log(JSON.stringify(report, null, 2));
-    if (!allReconcile || sumRealized !== engineRealized) {
-      throw new Error('reconciliation failed');
-    }
+    if (!allChecks) throw new Error('reconciliation failed');
   } finally {
     if (backupPortfolio !== null) fs.writeFileSync(portfolioPath, backupPortfolio, 'utf8');
     if (backupArchive !== null) fs.writeFileSync(archivePath, backupArchive, 'utf8');
@@ -260,14 +329,11 @@ async function driver() {
   }
 }
 
-if (phase === 'entry' || phase === 'exit') {
-  runPhase().catch((err) => {
+// Exit only after main's finally has restored the real portfolio and archive.
+main().then(
+  () => process.exit(0),
+  (err) => {
     console.error(err);
     process.exit(1);
-  });
-} else {
-  driver().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-}
+  }
+);
