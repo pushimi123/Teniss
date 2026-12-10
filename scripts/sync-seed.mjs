@@ -107,7 +107,7 @@ console.log(
   [
     `sync-seed: ${BOOK_URL}`,
     `open ${prevOpen} -> ${nextOpen}, closed ${prevClosed} -> ${nextClosed}, cash ${previous.cash_cents} -> ${next.cash_cents}c`,
-    `gate ${gate.wins ?? '?'}W-${gate.losses ?? '?'}L (${gate.win_rate_pct ?? '?'}%, ${gate.fills ?? '?'} fills)`,
+    `live build gate ${gate.wins ?? '?'}W-${gate.losses ?? '?'}L (${gate.win_rate_pct ?? '?'}%, ${gate.fills ?? '?'} fills); the restore check recomputes it with the local rule file`,
     `stored ${path.relative(root, storedPath)}, snapshot ${path.relative(root, snapshotPath)}`,
   ].join('\n')
 );

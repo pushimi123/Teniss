@@ -862,6 +862,8 @@ export interface PaperPortfolioResponse {
     arb_max_edge_cents?: number;
     arb_price_range_cents?: [number, number];
     arb_max_spread_cents?: number;
+    // Minimum gap between the model fair and the entry price.
+    min_entry_margin_cents?: number;
     arb_exit_bands?: Array<{ lo: number; hi: number; exit: 'maker' | 'settlement' }>;
     anytime_enabled?: boolean;
     anytime_live_win_enabled?: boolean;

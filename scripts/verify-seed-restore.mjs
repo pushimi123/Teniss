@@ -9,10 +9,34 @@
 //   node scripts/verify-seed-restore.mjs [live-book.json]
 
 import fs from 'node:fs';
+// boot() replaces globalThis.process with a stub, so keep the real exit here.
+const realExit = process.exit.bind(process);
 import worker from '../worker/dist/entry.js';
 
 const livePath = process.argv[2] ?? 'out/live-book-1210b.json';
 const live = JSON.parse(fs.readFileSync(livePath, 'utf8'));
+
+// The gate block in a live reply is computed by the deployed build, which can
+// be one rule change behind the working tree. Recompute the expected gate from
+// the live closed positions with the shared rule file, so the check tests the
+// book itself and not the age of the deployed build.
+const rule = JSON.parse(fs.readFileSync(new URL('../shared/arb-exit-bands.json', import.meta.url), 'utf8'));
+const FLOOR = Number(rule.entry_floor_cents);
+const MAX_EDGE = Number(rule.max_edge_cents);
+const MARGIN = Number(rule.min_entry_margin_cents);
+const accepted = live.closed_positions.filter(
+  (p) =>
+    p.entry_price_cents >= FLOOR &&
+    Number(p.edge_at_entry_cents ?? 0) <= MAX_EDGE &&
+    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= MARGIN
+);
+const acceptedWins = accepted.filter((p) => (p.realized_pnl_cents ?? 0) > 0).length;
+const expectedGate = {
+  fills: accepted.length,
+  wins: acceptedWins,
+  losses: accepted.length - acceptedWins,
+  win_rate_pct: accepted.length ? Math.round((1000 * acceptedWins) / accepted.length) / 10 : 0,
+};
 
 // The worker only touches D1 through this small surface: CREATE TABLE once,
 // SELECT/INSERT on files, and the paper lock table. Anything else is a bug in
@@ -105,11 +129,10 @@ const expected = {
   starting_bankroll_cents: live.starting_bankroll_cents,
   closed_positions: live.closed_positions.length,
   deposits: live.deposits?.length,
-  gate_fills: live.gate_win_rate.accepted_all_lanes.fills,
-  gate_wins: live.gate_win_rate.accepted_all_lanes.wins,
-  gate_losses: live.gate_win_rate.accepted_all_lanes.losses,
-  gate_win_rate_pct: live.gate_win_rate.accepted_all_lanes.win_rate_pct,
-  gate_rule: live.gate_win_rate.rule,
+  gate_fills: expectedGate.fills,
+  gate_wins: expectedGate.wins,
+  gate_losses: expectedGate.losses,
+  gate_win_rate_pct: expectedGate.win_rate_pct,
 };
 
 const mismatches = Object.keys(expected).filter((k) => rows[k] !== expected[k]);
@@ -119,6 +142,8 @@ const openIdsLost = live.open_positions.map((p) => p.id).filter((id) => !openIds
 const report = {
   live_book: livePath,
   seed_source: 'data/paper_portfolio.json, baked into worker/seed.json',
+  gate_rule_file: { entry_floor_cents: FLOOR, max_edge_cents: MAX_EDGE, min_entry_margin_cents: MARGIN },
+  live_reply_gate: live.gate_win_rate?.accepted_all_lanes ?? null,
   restored: rows,
   expected,
   open_ids_missing: openIdsLost,
@@ -126,4 +151,4 @@ const report = {
   passed: mismatches.length === 0 && openIdsLost.length === 0,
 };
 console.log(JSON.stringify(report, null, 2));
-process.exit(report.passed ? 0 : 1);
+realExit(report.passed ? 0 : 1);

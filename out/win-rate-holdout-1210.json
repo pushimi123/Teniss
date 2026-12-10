@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T12:32:21.635Z",
+  "generated_at": "2026-12-10T12:43:34.008Z",
   "book": "fixtures/paper-book-1210.json",
   "rule_file": "shared/arb-exit-bands.json",
   "split": {
@@ -72,6 +72,29 @@
       },
       "tune_gain_pct": 13.7,
       "holdout_gain_pct": 21.5,
+      "holds_out": true
+    },
+    {
+      "name": "floor_edge_margin",
+      "note": "entry price at or above 30c, model edge at or below 10c, and the model fair at least 8c above the entry price",
+      "tune": {
+        "fills": 11,
+        "wins": 7,
+        "losses": 4,
+        "win_rate_pct": 63.6,
+        "full_stops": 3,
+        "pnl_cents": 37
+      },
+      "holdout": {
+        "fills": 20,
+        "wins": 14,
+        "losses": 6,
+        "win_rate_pct": 70,
+        "full_stops": 4,
+        "pnl_cents": 123
+      },
+      "tune_gain_pct": 17.8,
+      "holdout_gain_pct": 26.3,
       "holds_out": true
     },
     {
@@ -191,59 +214,46 @@
     }
   ],
   "shipped": {
-    "name": "floor_and_edge_cap",
+    "name": "floor_edge_margin",
     "floor_cents": 30,
     "max_edge_cents": 10,
-    "note": "entry price at or above 30c and model edge at or below 10c on every lane",
+    "note": "entry price at or above 30c, model edge at or below 10c, and the model fair at least 8c above the entry price",
     "holdout": {
-      "fills": 23,
-      "wins": 15,
-      "losses": 8,
-      "win_rate_pct": 65.2,
-      "full_stops": 6,
-      "pnl_cents": 58
+      "fills": 20,
+      "wins": 14,
+      "losses": 6,
+      "win_rate_pct": 70,
+      "full_stops": 4,
+      "pnl_cents": 123
     },
     "holdout_vs_baseline": {
       "wins_before": 31,
       "losses_before": 40,
-      "wins_after": 15,
-      "losses_after": 8,
+      "wins_after": 14,
+      "losses_after": 6,
       "win_rate_before_pct": 43.7,
-      "win_rate_after_pct": 65.2
+      "win_rate_after_pct": 70
     },
     "overall_projected": {
-      "fills": 60,
-      "wins": 37,
-      "losses": 23,
-      "win_rate_pct": 61.7,
-      "full_stops": 18,
-      "pnl_cents": 168
+      "fills": 31,
+      "wins": 21,
+      "losses": 10,
+      "win_rate_pct": 67.7,
+      "full_stops": 7,
+      "pnl_cents": 160
     },
     "active_lane_projected": {
-      "fills": 24,
-      "wins": 16,
-      "losses": 8,
-      "win_rate_pct": 66.7,
-      "full_stops": 7,
-      "pnl_cents": 78
+      "fills": 20,
+      "wins": 14,
+      "losses": 6,
+      "win_rate_pct": 70,
+      "full_stops": 5,
+      "pnl_cents": 139
     },
-    "reverted": [
-      "no_doubles",
-      "no_challenger",
-      "fair_below_60"
-    ],
-    "holds_but_not_shipped": [
-      "price_floor_40",
-      "model_pick"
-    ],
-    "already_shipped": [
-      "price_floor"
-    ],
-    "already_shipped_failed": [],
-    "floor_compare": {
-      "shipped_floor_cents": 30,
-      "tested_floor_cents": 35,
-      "shipped": {
+    "margin_cents": 8,
+    "margin_compare": {
+      "annotation": "shipped gate against the same gate without the margin",
+      "without_margin": {
         "tune": {
           "fills": 37,
           "wins": 22,
@@ -259,6 +269,81 @@
           "win_rate_pct": 65.2,
           "full_stops": 6,
           "pnl_cents": 58
+        }
+      },
+      "kept": {
+        "tune": {
+          "fills": 11,
+          "wins": 7,
+          "losses": 4,
+          "win_rate_pct": 63.6,
+          "full_stops": 3,
+          "pnl_cents": 37
+        },
+        "holdout": {
+          "fills": 20,
+          "wins": 14,
+          "losses": 6,
+          "win_rate_pct": 70,
+          "full_stops": 4,
+          "pnl_cents": 123
+        }
+      },
+      "removed": {
+        "overall": {
+          "fills": 29,
+          "wins": 16,
+          "losses": 13,
+          "win_rate_pct": 55.2,
+          "full_stops": 11,
+          "pnl_cents": 8
+        },
+        "holdout": {
+          "fills": 3,
+          "wins": 1,
+          "losses": 2,
+          "win_rate_pct": 33.3,
+          "full_stops": 2,
+          "pnl_cents": -65
+        }
+      },
+      "holdout_gain_pct": 4.8,
+      "fisher_exact_p_two_sided_holdout": 0.269,
+      "margin_choice_holds": true
+    },
+    "reverted": [
+      "no_doubles",
+      "no_challenger",
+      "fair_below_60"
+    ],
+    "holds_but_not_shipped": [
+      "floor_and_edge_cap",
+      "price_floor_40",
+      "model_pick"
+    ],
+    "already_shipped": [
+      "price_floor"
+    ],
+    "already_shipped_failed": [],
+    "floor_compare": {
+      "shipped_floor_cents": 30,
+      "tested_floor_cents": 35,
+      "shipped": {
+        "tune": {
+          "fills": 11,
+          "wins": 7,
+          "losses": 4,
+          "win_rate_pct": 63.6,
+          "full_stops": 3,
+          "pnl_cents": 37
+        },
+        "holdout": {
+          "fills": 20,
+          "wins": 14,
+          "losses": 6,
+          "win_rate_pct": 70,
+          "full_stops": 4,
+          "pnl_cents": 123
         }
       },
       "tested": {
@@ -305,7 +390,7 @@
           "pnl_cents": 40
         }
       },
-      "holdout_diff_pct": -0.5,
+      "holdout_diff_pct": -5.3,
       "fisher_exact_p_two_sided": 1,
       "floor_choice_holds": true
     }
@@ -318,6 +403,9 @@
     "holdout_pnl_not_worse": true,
     "floor_read_from_shared_file": true,
     "edge_cap_read_from_shared_file": true,
+    "margin_read_from_shared_file": true,
+    "margin_choice_holds": true,
+    "rule_margin_block_matches_report": true,
     "rule_block_matches_report": true,
     "floor_choice_holds": true
   },

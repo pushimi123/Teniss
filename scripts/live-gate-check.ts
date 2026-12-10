@@ -150,6 +150,7 @@ const checks = {
   deployed_code_hash_matches_committed: health.build?.code_hash === localHash,
   health_floor_30: Number(bands.entry_floor_cents) === 30,
   health_edge_cap_10: Number(bands.max_model_edge_cents) === 10,
+  health_margin_8: Number(bands.min_entry_margin_cents) === 8,
   health_arb_min_edge_7_5: Number(bands.arb_min_edge_cents) === 7.5,
   selftest_passes: selftest.passed === true,
   selftest_has_under_floor_case: (selftest.cases ?? []).some(

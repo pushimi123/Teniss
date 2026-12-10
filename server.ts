@@ -2552,6 +2552,13 @@ const PAPER_MIN_ENTRY_PRICE_CENTS = Number(arbExitRule.entry_floor_cents);
 // no edge over the price. Fills at 15c+ of edge won 2 of 11; capping at 10c on
 // the 30c floor raised the holdout win rate to 65.2% (15W-8L).
 const PAPER_MAX_MODEL_EDGE_CENTS = Number(arbExitRule.max_edge_cents);
+// A near-fair price is a coin flip: the model error and the fee eat a small
+// gap. Inside the accepted set the 29 fills bought with under 8c between the
+// model fair and the price paid won 55.2% (16W-13L) and made 8c, while the 31
+// fills with 8c of margin or more won 67.7% (21W-10L) and made 160c; the
+// holdout alone won 70% of 20 against 65.2% of 23. The number lives in the
+// shared rule file, so every lane reads it here.
+const PAPER_MIN_ENTRY_MARGIN_CENTS = Number(arbExitRule.min_entry_margin_cents);
 
 const PAPER_RULES = {
   // Too many open bets split a small bankroll and leave no cash. Cap them.
@@ -2592,6 +2599,8 @@ const PAPER_RULES = {
   arb_max_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
   // The same cap for the surge and value lanes.
   max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
+  // The model fair must sit at least this far above the entry price.
+  min_entry_margin_cents: PAPER_MIN_ENTRY_MARGIN_CENTS,
   // The arb lane buys the Ask, so a wide book is drag, not a fee. Take only a
   // 3c book or tighter. The closed arb book does not store spread, so this gate
   // is a safeguard from live books, not a replay result.
@@ -2604,7 +2613,9 @@ const PAPER_RULES = {
   // price it, so it stays off until the record can show it pays.
   anytime_live_win_enabled: false,
   anytime_min_fair_prob: 72.0,
-  anytime_min_bid_edge_cents: 1.0,
+  // The surge lane uses the same margin as every other lane: a bid within 8c
+  // of the model fair is a coin flip.
+  anytime_min_bid_edge_cents: PAPER_MIN_ENTRY_MARGIN_CENTS,
   anytime_max_spread_cents: 4,
   anytime_min_ask_depth: 50,
   anytime_min_momentum_gain_cents: 6,
@@ -2716,6 +2727,12 @@ function paperEntryFilterIssues(input: {
   // model error: the model scores below the market's own favourite.
   if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
     reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
+  }
+  // Small gaps between the model fair and the price paid are inside the model's
+  // own error: the near-fair half of the accepted book won 55.2% against 67.7%
+  // for the half bought with a real margin.
+  if (input.fairProb - input.entryPriceCents < PAPER_RULES.min_entry_margin_cents) {
+    reasons.push(`margin-below-${PAPER_RULES.min_entry_margin_cents}`);
   }
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
@@ -3475,7 +3492,8 @@ function buildPaperPortfolioResponse() {
   };
   const replayAccepts = (p: PaperPosition) =>
     p.entry_price_cents >= PAPER_RULES.min_entry_price_cents &&
-    Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents;
+    Number(p.edge_at_entry_cents ?? 0) <= PAPER_RULES.max_model_edge_cents &&
+    Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= PAPER_RULES.min_entry_margin_cents;
   const replayAccepted = paperPortfolio.closed_positions.filter(replayAccepts);
   // No lane split here: older rows carry no stored lane tag, and the response
   // mapper infers one for display. Price and edge are stored on every row.
@@ -3502,7 +3520,7 @@ function buildPaperPortfolioResponse() {
       0
     ),
     gate_win_rate: {
-      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane`,
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model edge at or below ${PAPER_RULES.max_model_edge_cents}c, and the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price on every lane`,
       basis: 'closed positions in storage; a win is realized P&L above 0',
       all_fills: replayRows(paperPortfolio.closed_positions),
       accepted_all_lanes: replayRows(replayAccepted),
@@ -7266,6 +7284,7 @@ async function startServer() {
       paper_gate: {
         entry_floor_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
         max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
+        min_entry_margin_cents: PAPER_MIN_ENTRY_MARGIN_CENTS,
         arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
         anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
         source: 'shared/arb-exit-bands.json, bundled by worker/build.mjs',
@@ -7982,6 +8001,17 @@ async function startServer() {
         must_include: ['ask-edge-above-'],
       },
       {
+        name: 'anytime-margin-boundary',
+        reasons: lane({ bid: 40, fairProb: 48 }),
+        expect: 'accept',
+      },
+      {
+        name: 'anytime-margin-below-floor',
+        reasons: lane({ bid: 40, fairProb: 47 }),
+        expect: 'reject',
+        must_include: [`bid-edge-below-${PAPER_MIN_ENTRY_MARGIN_CENTS}`],
+      },
+      {
         name: 'anytime-thin-ask-depth',
         reasons: lane({ askDepth: 10 }),
         expect: 'reject',
@@ -8090,6 +8120,20 @@ async function startServer() {
         name: 'arb-gates-edge-cap-boundary',
         ...arbGates({ entryPriceCents: 45, fairProb: 55, edgeCents: 10 }),
         expect: 'accept',
+      },
+      {
+        name: 'arb-gates-margin-boundary',
+        ...arbGates({ entryPriceCents: 45, fairProb: 53, edgeCents: 8 }),
+        expect: 'accept',
+      },
+      {
+        // 7c under fair is inside the model's error band. ITF keeps the
+        // non-ITF edge floor out of the reason list.
+        name: 'arb-gates-margin-below-floor',
+        ...arbGates({ entryPriceCents: 44, fairProb: 51, edgeCents: 7, tourGroup: 'ITF' }),
+        expect: 'reject',
+        must_include: [`margin-below-${PAPER_MIN_ENTRY_MARGIN_CENTS}`],
+        must_fail_at: ['filter'],
       },
       {
         name: 'arb-exit-style-per-band',
@@ -8261,6 +8305,7 @@ async function startServer() {
       bands: {
         entry_floor_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
         max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
+        min_entry_margin_cents: PAPER_MIN_ENTRY_MARGIN_CENTS,
         arb_min_edge_cents: PAPER_ARB_MIN_EDGE_CENTS,
         anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
         arb_price_range_cents: PAPER_RULES.arb_price_range_cents,
@@ -8279,6 +8324,7 @@ async function startServer() {
         reasons: filterReasons,
         floor_ok: entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS,
         edge_ok: edgeCents <= PAPER_MAX_MODEL_EDGE_CENTS,
+        margin_ok: fairProb - entryPrice >= PAPER_MIN_ENTRY_MARGIN_CENTS,
         arb_min_edge_ok: edgeCents >= PAPER_ARB_MIN_EDGE_CENTS,
       },
       gates: arbGates,

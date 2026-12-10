@@ -625,7 +625,9 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
                   ? 'Off'
                   : `On · ${portfolio.rules.arb_entry_floor_cents ?? 30}¢–${
                       (portfolio.rules.arb_price_range_cents ?? portfolio.rules.price_range_cents)[1]
-                    }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · edge cap ${
+                    }¢ · ask edge +${portfolio.rules.arb_min_edge_cents ?? 7.5}¢ · fair margin ≥${
+                      portfolio.rules.min_entry_margin_cents ?? 8
+                    }¢ · edge cap ${
                       portfolio.rules.arb_max_edge_cents ?? 15
                     }¢ · ≤${portfolio.rules.arb_max_spread_cents ?? 3}¢ spread · ${
                       (portfolio.rules.arb_exit_bands ?? [])
@@ -678,7 +680,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-            Zero blind guesswork: every lane now needs an entry price of at least 30¢ and at most 10¢ of model edge. The model ledger scores 73% on its pick, and the market favourite scores 74.1%, so the model has no edge over the price. A bigger claimed gap is model error: fills at 15¢+ won 2 of 11. A floor five cents higher was tested on the later 30% of the book: it won 64.7% there against 65.2% for 30¢, a one-fill gap with p = 1.0, so 30¢ stays and keeps the larger set. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. Every arb fill at 30¢ and up holds to the match result. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
+            Zero blind guesswork: every lane now needs an entry price of at least 30¢ and at most 10¢ of model edge. The model ledger scores 73% on its pick, and the market favourite scores 74.1%, so the model has no edge over the price. A bigger claimed gap is model error: fills at 15¢+ won 2 of 11. A floor five cents higher was tested on the later 30% of the book: it won 64.7% there against 65.2% for 30¢, a one-fill gap with p = 1.0, so 30¢ stays and keeps the larger set. The price must also sit at least 8¢ under the model's fair value: the near-fair half of the accepted book won 55.2% and made 8¢, while the half with an 8¢ margin won 67.7% on 31 fills. An entry also needs a fresh urgent surge or a cross-feed arb mispricing, plus a tight spread and real Ask depth. Every arb fill at 30¢ and up holds to the match result. The surge lane exits at a resting maker target. The value lane is off because the replay shows it lost money.
           </p>
           {portfolio?.gate_win_rate && (
             <p className="text-[11px] text-slate-600 leading-relaxed">

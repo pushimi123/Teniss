@@ -2,7 +2,7 @@
   "version": 1,
   "bot_enabled": true,
   "starting_bankroll_cents": 2000,
-  "cash_cents": 986,
+  "cash_cents": 926,
   "realized_pnl_cents": -513,
   "total_fees_cents": 309,
   "deposits": [
@@ -13,6 +13,43 @@
     }
   ],
   "open_positions": [
+    {
+      "id": "paper_1796906350280_w6tuo",
+      "event_ticker": "KXITFMATCH-26DEC10DUGRAY",
+      "series_ticker": "KXITFMATCH",
+      "market_ticker": "KXITFMATCH-26DEC10DUGRAY-RAY",
+      "tour_group": "ITF",
+      "title": "Dugardin vs Raynel",
+      "player_name": "Amaury Raynel",
+      "opponent_name": "Remy Dugardin",
+      "side": "yes",
+      "contracts": 2,
+      "entry_price_cents": 30,
+      "entry_fee_cents": 0,
+      "total_cost_cents": 60,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 3,
+      "spread_captured_cents": 1,
+      "entry_lane": "anytime-profit",
+      "model_fair_prob": 38.7,
+      "kalshi_mid_at_entry": 30.5,
+      "edge_at_entry_cents": 7.7,
+      "target_exit_cents": 39,
+      "stop_loss_cents": 15,
+      "rationale": "Maker limit @ 30¢ Bid (0¢ fee, +1¢ spread captured, saved 3¢ taker fee) · Any-time lane: Accelerating surge toward +8¢ (+8.7¢ over bid) · Momentum entry: Accelerating surge toward +8¢ (net +6¢ after fee) · Fair 38.7% vs 31¢ Ask (+7.7¢ net edge, 17.3% EV) · 1¢ spread · 415.34 ask depth · Awaiting deeper tour stats",
+      "current_bid_cents": 22,
+      "current_ask_cents": 23,
+      "unrealized_pnl_cents": -19,
+      "exit_price_cents": null,
+      "exit_fee_cents": 0,
+      "realized_pnl_cents": null,
+      "status": "open",
+      "opened_at": "2026-12-10T12:39:10.281Z",
+      "updated_at": "2026-12-10T12:42:39.600Z",
+      "closed_at": null,
+      "peak_bid_cents": 23
+    },
     {
       "id": "paper_arb_1796904782327_oni",
       "event_ticker": "KXITFWMATCH-26DEC10LANROJ",
@@ -236,7 +273,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T08:03:50.891Z",
-      "updated_at": "2026-12-10T12:32:11.360Z",
+      "updated_at": "2026-12-10T12:42:39.600Z",
       "closed_at": null,
       "peak_bid_cents": 42,
       "exit_style": "settlement"
@@ -341,17 +378,17 @@
       "target_exit_cents": 54,
       "stop_loss_cents": 22,
       "rationale": "Cross-Feed Arbitrage: Model probability 55.8% vs 48¢ Kalshi Ask (+7.8¢ edge, 16.3% ROI)",
-      "current_bid_cents": 90,
-      "current_ask_cents": 93,
-      "unrealized_pnl_cents": 39,
+      "current_bid_cents": 70,
+      "current_ask_cents": 72,
+      "unrealized_pnl_cents": 18,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T07:28:46.343Z",
-      "updated_at": "2026-12-10T12:32:11.360Z",
+      "updated_at": "2026-12-10T12:42:39.600Z",
       "closed_at": null,
-      "peak_bid_cents": 94,
+      "peak_bid_cents": 96,
       "exit_style": "settlement"
     },
     {
@@ -386,7 +423,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:57:28.479Z",
-      "updated_at": "2026-12-10T12:32:11.360Z",
+      "updated_at": "2026-12-10T12:42:39.600Z",
       "closed_at": null,
       "peak_bid_cents": 32,
       "entry_lane": "arb",
@@ -424,7 +461,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:41:01.182Z",
-      "updated_at": "2026-12-10T12:32:11.360Z",
+      "updated_at": "2026-12-10T12:42:39.600Z",
       "closed_at": null,
       "peak_bid_cents": 47,
       "entry_lane": "arb",
@@ -9436,6 +9473,30 @@
     }
   ],
   "trade_history": [
+    {
+      "id": "trade_paper_1796906350280_w6tuo_entry",
+      "position_id": "paper_1796906350280_w6tuo",
+      "ts": "2026-12-10T12:39:10.281Z",
+      "action": "BUY",
+      "side": "yes",
+      "contracts": 2,
+      "price_cents": 30,
+      "fee_cents": 0,
+      "order_type": "resting_limit",
+      "execution_style": "maker",
+      "maker_fee_saved_cents": 3,
+      "spread_captured_cents": 1,
+      "net_cash_impact_cents": -60,
+      "player_name": "Amaury Raynel",
+      "opponent_name": "Remy Dugardin",
+      "tour_group": "ITF",
+      "market_ticker": "KXITFMATCH-26DEC10DUGRAY-RAY",
+      "event_ticker": "KXITFMATCH-26DEC10DUGRAY",
+      "series_ticker": "KXITFMATCH",
+      "realized_pnl_cents": null,
+      "roi_pct": null,
+      "note": "Resting limit BUY 2x Amaury Raynel @ 30¢ Bid (0% Maker Fee · +1¢ spread capture)"
+    },
     {
       "id": "trade_paper_arb_1796904782327_oni_entry",
       "position_id": "paper_arb_1796904782327_oni",
@@ -29818,6 +29879,97 @@
       "cash_cents": 986,
       "unrealized_cents": 16,
       "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:33:15.514Z",
+      "equity_cents": 1498,
+      "cash_cents": 986,
+      "unrealized_cents": 11,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:33:28.482Z",
+      "equity_cents": 1504,
+      "cash_cents": 986,
+      "unrealized_cents": 17,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:33:51.221Z",
+      "equity_cents": 1506,
+      "cash_cents": 986,
+      "unrealized_cents": 19,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:34:18.228Z",
+      "equity_cents": 1501,
+      "cash_cents": 986,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:34:42.751Z",
+      "equity_cents": 1506,
+      "cash_cents": 986,
+      "unrealized_cents": 19,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:35:07.482Z",
+      "equity_cents": 1508,
+      "cash_cents": 986,
+      "unrealized_cents": 21,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:39:10.280Z",
+      "equity_cents": 1505,
+      "cash_cents": 926,
+      "unrealized_cents": 18,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:40:24.180Z",
+      "equity_cents": 1487,
+      "cash_cents": 926,
+      "unrealized_cents": 0,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:40:55.397Z",
+      "equity_cents": 1484,
+      "cash_cents": 926,
+      "unrealized_cents": -3,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:41:29.144Z",
+      "equity_cents": 1474,
+      "cash_cents": 926,
+      "unrealized_cents": -13,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:41:47.401Z",
+      "equity_cents": 1467,
+      "cash_cents": 926,
+      "unrealized_cents": -20,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:42:19.889Z",
+      "equity_cents": 1461,
+      "cash_cents": 926,
+      "unrealized_cents": -26,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:42:39.600Z",
+      "equity_cents": 1463,
+      "cash_cents": 926,
+      "unrealized_cents": -24,
+      "realized_pnl_cents": -513
     }
   ],
   "archive_stats": {
@@ -29825,7 +29977,7 @@
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-10T12:32:11.360Z",
-  "last_action_summary": "ARB EXECUTE 2x Sofia Camila Rojas @ 36¢ (+9.8¢ discrepancy)",
-  "updated_at": "2026-12-10T12:32:19.786Z"
+  "last_tick_at": "2026-12-10T12:42:39.600Z",
+  "last_action_summary": "MAKER BUY 2x Amaury Raynel @ 30¢ Bid (0% Fee, Target 39¢)",
+  "updated_at": "2026-12-10T12:45:57.084Z"
 }

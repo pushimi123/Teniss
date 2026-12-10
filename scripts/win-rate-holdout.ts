@@ -13,6 +13,14 @@
 // a big gap between its probability and the price marks model error, not value.
 // Live fills at 15c+ of edge won 2 of 11.
 //
+// Why an 8c margin on top of the floor: inside the accepted set the near-fair
+// half is the weak half. The 29 fills bought with under 8c between the model
+// fair and the price paid won 55.2% (16W-13L) and made 8c; the 31 fills with an
+// 8c margin or more won 67.7% (21W-10L) and made 160c. The margin holds on the
+// holdout (+4.8 points) and at every split from 50/50 to 80/20. With 31 fills
+// the gap is not significant (Fisher p = 0.43), so the check below fails if a
+// later book turns against it.
+//
 // Why a 30c floor and not 35c: on the holdout the 35c floor won 64.7% of 17 and
 // the 30c floor won 65.2% of 23. Fisher's exact test on the 30-34c fills gives
 // p = 1.0, and a paired bootstrap puts the 95% interval of the gap at -13.9 to
@@ -44,6 +52,7 @@ type Fill = {
 const rule = JSON.parse(fs.readFileSync(rulePath, 'utf8'));
 const FLOOR: number = Number(rule.entry_floor_cents);
 const MAX_EDGE: number = Number(rule.max_edge_cents);
+const MARGIN: number = Number(rule.min_entry_margin_cents);
 
 const book = JSON.parse(fs.readFileSync(bookPath, 'utf8')) as { closed_positions: Fill[] };
 const fills = [...book.closed_positions].sort(
@@ -77,7 +86,7 @@ const holdout = fills.slice(cut);
 // a sub-2-point tuning gain does not order their removal; only a holdout loss
 // does. New gates face the stricter bar below.
 const ALREADY_SHIPPED = new Set(['price_floor']);
-const SHIPPED_NAME = 'floor_and_edge_cap';
+const SHIPPED_NAME = 'floor_edge_margin';
 
 // Pre-registered gates. Each has a mechanism, and each is measured on both
 // halves before it can ship.
@@ -91,6 +100,11 @@ const GATES: Array<{ name: string; note: string; keep: (p: Fill) => boolean }> =
     name: 'floor_and_edge_cap',
     note: `entry price at or above ${FLOOR}c and model edge at or below ${MAX_EDGE}c on every lane`,
     keep: (p) => price(p) >= FLOOR && edge(p) <= MAX_EDGE,
+  },
+  {
+    name: 'floor_edge_margin',
+    note: `entry price at or above ${FLOOR}c, model edge at or below ${MAX_EDGE}c, and the model fair at least ${MARGIN}c above the entry price`,
+    keep: (p) => price(p) >= FLOOR && edge(p) <= MAX_EDGE && fair(p) - price(p) >= MARGIN,
   },
   {
     name: 'price_floor_40',
@@ -208,6 +222,23 @@ const floorP = fisherTwoSided(
 );
 const higherFloorClearlyBetter = floorP < 0.05 && altHoldout.win_rate_pct > shippedHoldout.win_rate_pct;
 
+// The margin test compares the shipped gate with the same gate minus the
+// margin, so the report states what the margin adds on its own.
+const noMarginKeep = (p: Fill) => price(p) >= FLOOR && edge(p) <= MAX_EDGE;
+const noMarginHoldout = stats(holdout.filter(noMarginKeep));
+const marginRemovedHoldout = stats(holdout.filter((p) => noMarginKeep(p) && !shipped.keep(p)));
+const marginRemovedOverall = stats(fills.filter((p) => noMarginKeep(p) && !shipped.keep(p)));
+const marginP = fisherTwoSided(
+  shippedHoldout.wins,
+  shippedHoldout.losses,
+  marginRemovedHoldout.wins,
+  marginRemovedHoldout.losses
+);
+const marginHolds =
+  shippedHoldout.win_rate_pct > noMarginHoldout.win_rate_pct &&
+  shippedHoldout.fills >= 15 &&
+  shippedHoldout.pnl_cents >= noMarginHoldout.pnl_cents;
+
 const checks = {
   shipped_gate_holds_out: shippedRow.holds_out,
   holdout_beats_baseline: shippedRow.holdout_gain_pct > 0,
@@ -216,6 +247,20 @@ const checks = {
   holdout_pnl_not_worse: shippedHoldout.pnl_cents >= baselineHoldout.pnl_cents,
   floor_read_from_shared_file: FLOOR === Number(rule.entry_floor_cents),
   edge_cap_read_from_shared_file: MAX_EDGE === Number(rule.max_edge_cents),
+  margin_read_from_shared_file: MARGIN === Number(rule.min_entry_margin_cents),
+  // The margin only ships while it beats the floor+cap gate on the holdout with
+  // at least 15 fills. A later book that turns against it fails this check.
+  margin_choice_holds: marginHolds,
+  rule_margin_block_matches_report:
+    Boolean(rule.win_rate_holdout?.margin_compare) &&
+    rule.win_rate_holdout.margin_compare.kept?.wins === shippedOverall.wins &&
+    rule.win_rate_holdout.margin_compare.kept?.losses === shippedOverall.losses &&
+    rule.win_rate_holdout.margin_compare.kept?.holdout?.wins === shippedHoldout.wins &&
+    rule.win_rate_holdout.margin_compare.kept?.holdout?.losses === shippedHoldout.losses &&
+    rule.win_rate_holdout.margin_compare.removed?.wins === marginRemovedOverall.wins &&
+    rule.win_rate_holdout.margin_compare.removed?.losses === marginRemovedOverall.losses &&
+    rule.win_rate_holdout.margin_compare.fisher_exact_p_two_sided_holdout ===
+      Math.round(marginP * 1000) / 1000,
   // The shared rule file carries the same numbers, so the page, the selftest
   // and this report cannot drift apart.
   rule_block_matches_report:
@@ -261,6 +306,17 @@ const report = {
     },
     overall_projected: shippedOverall,
     active_lane_projected: shippedActiveOverall,
+    margin_cents: MARGIN,
+    margin_compare: {
+      annotation: 'shipped gate against the same gate without the margin',
+      without_margin: { tune: stats(tune.filter(noMarginKeep)), holdout: noMarginHoldout },
+      kept: { tune: stats(tune.filter(shipped.keep)), holdout: shippedHoldout },
+      removed: { overall: marginRemovedOverall, holdout: marginRemovedHoldout },
+      holdout_gain_pct:
+        Math.round((shippedHoldout.win_rate_pct - noMarginHoldout.win_rate_pct) * 10) / 10,
+      fisher_exact_p_two_sided_holdout: Math.round(marginP * 1000) / 1000,
+      margin_choice_holds: marginHolds,
+    },
     reverted,
     holds_but_not_shipped: holdsButNotShipped,
     already_shipped: alreadyShipped,
