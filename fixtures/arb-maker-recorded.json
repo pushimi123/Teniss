@@ -37,7 +37,7 @@
         {
           "event_ticker": "KXFIXTURE-SETTLEMENT-STOP",
           "tour_group": "ITF",
-          "fair_prob": 58,
+          "fair_prob": 56,
           "markets": [
             { "name": "Hold Player", "bid": 44, "ask": 46 },
             { "name": "Other Four", "bid": 54, "ask": 56 }
@@ -78,7 +78,7 @@
         {
           "event_ticker": "KXFIXTURE-SETTLEMENT-STOP",
           "tour_group": "ITF",
-          "fair_prob": 58,
+          "fair_prob": 56,
           "markets": [
             { "name": "Hold Player", "bid": 20, "ask": 22 },
             { "name": "Other Four", "bid": 78, "ask": 80 }

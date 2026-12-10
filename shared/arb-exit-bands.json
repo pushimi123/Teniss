@@ -5,7 +5,7 @@
   "price_range_cents": [20, 85],
   "entry_floor_cents": 30,
   "entry_floor_applies_to_lanes": ["arb", "anytime-profit", "value"],
-  "max_edge_cents": 15,
+  "max_edge_cents": 10,
   "floor_decision": {
     "shipped": true,
     "maker_pnl_cents": -12,
@@ -18,15 +18,15 @@
     "script": "scripts/win-rate-holdout.ts",
     "book": "fixtures/paper-book-1210.json",
     "split": "fills sorted by opened_at, first 70% tune (168), last 30% holdout (71)",
-    "shipped_gate": "entry price at or above entry_floor_cents on every lane",
+    "shipped_gate": "entry price at or above entry_floor_cents and model edge at or below max_edge_cents on every lane",
     "baseline_holdout": { "wins": 31, "losses": 40, "win_rate_pct": 43.7 },
-    "holdout_after": { "wins": 23, "losses": 21, "win_rate_pct": 52.3 },
-    "overall_projected": { "fills": 84, "wins": 46, "losses": 38, "win_rate_pct": 54.8 },
-    "active_lane_projected": { "fills": 43, "wins": 23, "losses": 20, "win_rate_pct": 53.5 },
-    "reverted": ["no_doubles", "no_challenger", "arb_rule_set", "fair_below_60"],
-    "already_shipped": ["arb_edge_cap"],
-    "holds_not_shipped": ["price_floor_40"],
-    "note": "A gate ships only if it raises both halves. no_doubles, no_challenger and arb_rule_set raised the holdout but not the tuning half, so they are reverts. price_floor_40 also holds but scores lower on the holdout than 30c. Full stops were 58 of 168 tuning fills with zero wins; a higher entry price is the rule-level fix, because a hold wins about as often as its price."
+    "holdout_after": { "wins": 15, "losses": 8, "win_rate_pct": 65.2 },
+    "overall_projected": { "fills": 60, "wins": 37, "losses": 23, "win_rate_pct": 61.7 },
+    "active_lane_projected": { "fills": 24, "wins": 16, "losses": 8, "win_rate_pct": 66.7 },
+    "reverted": ["no_doubles", "no_challenger", "fair_below_60"],
+    "already_shipped": ["price_floor"],
+    "holds_not_shipped": ["price_floor_40", "model_pick"],
+    "note": "The model ledger scores 73% on its per-match pick while the market favourite scores 74.1%, so the model has no edge over the price. A big claimed edge is model error: fills at 15c+ of edge won 2 of 11. Capping the edge at 10c on top of the 30c floor raises the tuning half to 59.5% and the holdout to 65.2%, with positive P&L on both halves. The early exits are not the problem: they turned 17 right picks into losses (-261c) but also turned 56 wrong picks into wins (+822c)."
   },
   "win_rate_evidence": {
     "as_of": "2026-12-10",
@@ -34,7 +34,7 @@
     "all_arb": { "bets": 51, "win_rate_pct": 45.1, "pnl_cents": -299 },
     "price_30_85_edge_le_15": { "bets": 24, "win_rate_pct": 58.3, "pnl_cents": 16 },
     "price_20_29": { "bets": 7, "win_rate_pct": 43, "pnl_cents": -55 },
-    "edge_above_15": { "bets": 6, "win_rate_pct": 17, "pnl_cents": -192 },
+    "edge_above_15": { "bets": 11, "win_rate_pct": 18.2, "pnl_cents": -238 },
     "note": "A settlement hold wins about as often as its entry price. Higher prices and a capped model edge raise the win rate; a 15c+ model edge marks a stale quote."
   },
   "bands": [

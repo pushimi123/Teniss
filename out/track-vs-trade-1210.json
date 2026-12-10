@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-12-10T11:33:19.039Z",
+  "sources": {
+    "ledger": "fixtures/prediction-ledger-1210.json",
+    "book": "fixtures/paper-book-1210.json"
+  },
+  "ledger": {
+    "graded": 471,
+    "right": 344,
+    "wrong": 127,
+    "accuracy_pct": 73,
+    "market_favourite_accuracy_pct": 74.1,
+    "note": "The model scores below the market favourite, so its claimed edge over the price is not skill."
+  },
+  "joined": {
+    "fills": 228,
+    "bought_model_pick": {
+      "fills": 106,
+      "wins": 54,
+      "losses": 52,
+      "win_rate_pct": 50.9,
+      "full_stops": 32,
+      "pnl_cents": -31
+    },
+    "bought_other_side": {
+      "fills": 122,
+      "wins": 51,
+      "losses": 71,
+      "win_rate_pct": 41.8,
+      "full_stops": 51,
+      "pnl_cents": -198
+    },
+    "pick_right_trade_lost": {
+      "fills": 17,
+      "wins": 0,
+      "losses": 17,
+      "win_rate_pct": 0,
+      "full_stops": 14,
+      "pnl_cents": -261
+    },
+    "pick_wrong_trade_won": {
+      "fills": 56,
+      "wins": 56,
+      "losses": 0,
+      "win_rate_pct": 100,
+      "full_stops": 0,
+      "pnl_cents": 822
+    }
+  },
+  "explanation": [
+    "The track record asks whether the model's per-match favourite won. The book asks whether a position made money.",
+    "The bot buys the side where the model beats the price. That is often the side the model does not name as the winner, and those fills won far less often.",
+    "Early exits move the book again: a correct pick can stop out, and a wrong pick can be sold for a small win."
+  ]
+}

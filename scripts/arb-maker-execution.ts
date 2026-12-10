@@ -46,7 +46,11 @@ const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as {
 const rule = JSON.parse(fs.readFileSync(rulePath, 'utf8')) as {
   bands: Array<{ lo: number; hi: number; exit: 'maker' | 'settlement' }>;
   floor_decision: Record<string, unknown>;
+  entry_floor_cents?: number;
+  max_edge_cents?: number;
 };
+const ENTRY_FLOOR = Number(rule.entry_floor_cents ?? 30);
+const MAX_EDGE = Number(rule.max_edge_cents ?? 10);
 
 // Kalshi's documented fee schedule: a taker pays
 //   ceil(0.07 * contracts * P * (1 - P))
@@ -241,8 +245,11 @@ async function main() {
     const positions = [...final.closed_positions, ...final.open_positions].filter((p: Record<string, any>) =>
       fixtureEvents.has(String(p.event_ticker))
     );
-    if (positions.length !== 3) {
-      throw new Error(`engine opened ${positions.length} fixture positions, expected 3`);
+    // Two entries clear both the 30c floor and the 10c edge cap. The 25c and
+    // 26c fixtures are rejected on the floor, and the 31c re-entry carries 11c
+    // of edge, so the cap rejects it too.
+    if (positions.length !== 2) {
+      throw new Error(`engine opened ${positions.length} fixture positions, expected 2`);
     }
     const exits = new Map<string, Record<string, any>>();
     for (const t of final.trade_history) {
@@ -261,9 +268,11 @@ async function main() {
     const settlementTrades = rows.filter((r) => r.exit_style === 'settlement');
     // New entry gates from shared/arb-exit-bands.json: the 20-29c fixtures must
     // not enter, and no fill may carry more than 15c of model edge.
-    const floorViolations = positions.filter((p: Record<string, any>) => Number(p.entry_price_cents) < 30);
+    const floorViolations = positions.filter(
+      (p: Record<string, any>) => Number(p.entry_price_cents) < ENTRY_FLOOR
+    );
     const capViolations = positions.filter(
-      (p: Record<string, any>) => Number(p.edge_at_entry_cents) > 15
+      (p: Record<string, any>) => Number(p.edge_at_entry_cents) > Number(rule.max_edge_cents ?? 10)
     );
     const entryFloorHolds = floorViolations.length === 0;
     const edgeCapHolds = capViolations.length === 0;
@@ -340,10 +349,10 @@ async function main() {
         total_fees_match: entryFees + exitFees === Number(final.total_fees_cents),
         maker_trades: makerTrades.length,
         settlement_trades: settlementTrades.length,
-        entry_floor_cents: 30,
+        entry_floor_cents: ENTRY_FLOOR,
         entry_floor_holds: entryFloorHolds,
         entry_floor_violations: floorViolations.map((p: Record<string, any>) => p.entry_price_cents),
-        edge_cap_cents: 15,
+        edge_cap_cents: MAX_EDGE,
         edge_cap_holds: edgeCapHolds,
         edge_cap_violations: capViolations.map((p: Record<string, any>) => p.edge_at_entry_cents),
         settlement_stop_quote_bid_cents: stopQuoteBidCents,

@@ -2533,6 +2533,11 @@ interface PersistedPaperPortfolio {
 // price level, not the stop, is the lever. The number lives in the shared rule
 // file and every lane reads it here.
 const PAPER_MIN_ENTRY_PRICE_CENTS = Number(arbExitRule.entry_floor_cents);
+// A model edge over this is model error, not value. The model ledger scores 73%
+// on its per-match pick and the market favourite scores 74.1%, so the model has
+// no edge over the price. Fills at 15c+ of edge won 2 of 11; capping at 10c and
+// keeping the 30c floor raised the holdout win rate to 65.2%.
+const PAPER_MAX_MODEL_EDGE_CENTS = Number(arbExitRule.max_edge_cents);
 
 const PAPER_RULES = {
   // Too many open bets split a small bankroll and leave no cash. Cap them.
@@ -2570,7 +2575,9 @@ const PAPER_RULES = {
   min_entry_price_cents: PAPER_MIN_ENTRY_PRICE_CENTS,
   // A model edge over this means a stale quote, not an early one: arb fills at
   // 15c+ of edge won 1 of 6 and lost 192c. The surge lane already caps here.
-  arb_max_edge_cents: (arbExitRule as { max_edge_cents?: number }).max_edge_cents ?? 15,
+  arb_max_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
+  // The same cap for the surge and value lanes.
+  max_model_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
   // The arb lane buys the Ask, so a wide book is drag, not a fee. Take only a
   // 3c book or tighter. The closed arb book does not store spread, so this gate
   // is a safeguard from live books, not a replay result.
@@ -2599,7 +2606,7 @@ const PAPER_RULES = {
   anytime_itf_min_bid_cents: 20,
   // A surge with more than 15c of model edge over the Ask lost both recorded
   // bets (0 wins, -43c). Above this the model is likely stale, not early.
-  anytime_max_ask_edge_cents: 15,
+  anytime_max_ask_edge_cents: PAPER_MAX_MODEL_EDGE_CENTS,
   // A surge is an event, not a state: an entry may use it for this long.
   anytime_trigger_valid_ms: 5 * 60 * 1000,
   // Momentum entries: a live surge or a fast price move can pay without a
@@ -2691,15 +2698,21 @@ function paperEntryFilterIssues(input: {
   if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
     reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
   }
-  if (input.edgeCents > 25) reasons.push('edge-above-25');
-  if (input.isArbLane && input.edgeCents > PAPER_RULES.arb_max_edge_cents) {
-    reasons.push(`edge-above-${PAPER_RULES.arb_max_edge_cents}`);
+  // One cap for every lane. A wider gap between the model and the price is
+  // model error: the model scores below the market's own favourite.
+  if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
+    reasons.push(`edge-above-${PAPER_RULES.max_model_edge_cents}`);
   }
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
   }
   if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
-  if (input.tourGroup !== 'ITF' && input.edgeCents < 14) reasons.push('non-itf-edge-below-14');
+  // A non-ITF entry must still clear the arb eligibility floor. The old 14c
+  // floor now contradicts the 10c model-edge cap: a bigger gap is model error,
+  // not confidence, so the floor follows the eligibility threshold.
+  if (input.tourGroup !== 'ITF' && input.edgeCents < PAPER_ARB_MIN_EDGE_CENTS) {
+    reasons.push(`non-itf-edge-below-${PAPER_ARB_MIN_EDGE_CENTS}`);
+  }
   return reasons;
 }
 
@@ -7853,7 +7866,7 @@ async function startServer() {
     const arbBase: PaperArbGateInput = {
       entryPriceCents: 45,
       fairProb: 60,
-      edgeCents: 15,
+      edgeCents: 9,
       tourGroup: 'Challenger',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
       askSize: 40,
@@ -7908,7 +7921,7 @@ async function startServer() {
         must_include: ['itf-cheap-band-blocked'],
       },
       {
-        name: 'anytime-ask-edge-above-15',
+        name: 'anytime-ask-edge-above-cap',
         reasons: lane({ bid: 32, fairProb: 40, askEdgeCents: 16 }),
         expect: 'reject',
         must_include: ['ask-edge-above-'],
@@ -8064,6 +8077,7 @@ async function startServer() {
         price_range_cents: PAPER_RULES.arb_price_range_cents,
         max_spread_cents: PAPER_RULES.arb_max_spread_cents,
         entry_floor_cents: arbExitRule.entry_floor_cents,
+        max_edge_cents: PAPER_RULES.arb_max_edge_cents,
         exit_bands: ARB_EXIT_BANDS.map((b) => ({ lo: b.lo, hi: b.hi, exit: b.exit })),
         exit_rule_source: 'shared/arb-exit-bands.json',
       },
