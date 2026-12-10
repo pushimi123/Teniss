@@ -8071,7 +8071,15 @@ async function startServer() {
       // record of when it ran and how many markets it evaluated.
       // The external five-minute workflow names itself, so its rows are not
       // confused with a reader's scan. Any other request records 'request'.
-      const trigger = String(req.get('x-court-tape-trigger') ?? '');
+      // The Worker request shim holds a Headers object and the local server
+      // holds a plain object, so read both shapes. Do not call req.get(): the
+      // shim has no such method and that threw on the scan route.
+      const headerBag = (req as any).headers ?? {};
+      const trigger = String(
+        typeof headerBag.get === 'function'
+          ? headerBag.get('x-court-tape-trigger') ?? ''
+          : headerBag['x-court-tape-trigger'] ?? ''
+      );
       const scanRecord = {
         at: new Date().toISOString(),
         source: trigger === 'github-actions' ? 'github-actions' : 'request',
