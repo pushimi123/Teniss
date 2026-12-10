@@ -39,15 +39,15 @@
       "stop_loss_cents": 16,
       "exit_style": "settlement",
       "rationale": "Cross-Feed Arbitrage: Model probability 45.8% vs 36¢ Kalshi Ask (+9.8¢ edge, 27.2% ROI) · hold to settlement, no stop before the result",
-      "current_bid_cents": 45,
-      "current_ask_cents": 46,
-      "unrealized_pnl_cents": 10,
+      "current_bid_cents": 0,
+      "current_ask_cents": 100,
+      "unrealized_pnl_cents": -62,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T12:13:02.328Z",
-      "updated_at": "2026-12-10T12:14:55.133Z",
+      "updated_at": "2026-12-10T12:27:17.010Z",
       "closed_at": null,
       "peak_bid_cents": 45
     },
@@ -236,7 +236,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T08:03:50.891Z",
-      "updated_at": "2026-12-10T12:14:55.133Z",
+      "updated_at": "2026-12-10T12:32:11.360Z",
       "closed_at": null,
       "peak_bid_cents": 42,
       "exit_style": "settlement"
@@ -341,17 +341,17 @@
       "target_exit_cents": 54,
       "stop_loss_cents": 22,
       "rationale": "Cross-Feed Arbitrage: Model probability 55.8% vs 48¢ Kalshi Ask (+7.8¢ edge, 16.3% ROI)",
-      "current_bid_cents": 83,
-      "current_ask_cents": 84,
-      "unrealized_pnl_cents": 32,
+      "current_bid_cents": 90,
+      "current_ask_cents": 93,
+      "unrealized_pnl_cents": 39,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T07:28:46.343Z",
-      "updated_at": "2026-12-10T12:14:55.133Z",
+      "updated_at": "2026-12-10T12:32:11.360Z",
       "closed_at": null,
-      "peak_bid_cents": 84,
+      "peak_bid_cents": 94,
       "exit_style": "settlement"
     },
     {
@@ -386,7 +386,7 @@
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:57:28.479Z",
-      "updated_at": "2026-12-10T12:14:55.133Z",
+      "updated_at": "2026-12-10T12:32:11.360Z",
       "closed_at": null,
       "peak_bid_cents": 32,
       "entry_lane": "arb",
@@ -416,15 +416,15 @@
       "target_exit_cents": 55,
       "stop_loss_cents": 21,
       "rationale": "Cross-Feed Arbitrage: Model probability 57.6% vs 47¢ Kalshi Ask (+10.6¢ edge, 22.6% ROI)",
-      "current_bid_cents": 47,
-      "current_ask_cents": 48,
-      "unrealized_pnl_cents": -4,
+      "current_bid_cents": 45,
+      "current_ask_cents": 46,
+      "unrealized_pnl_cents": -6,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:41:01.182Z",
-      "updated_at": "2026-12-10T12:14:55.133Z",
+      "updated_at": "2026-12-10T12:32:11.360Z",
       "closed_at": null,
       "peak_bid_cents": 47,
       "entry_lane": "arb",
@@ -29734,6 +29734,90 @@
       "cash_cents": 986,
       "unrealized_cents": 21,
       "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:20:17.276Z",
+      "equity_cents": 1446,
+      "cash_cents": 986,
+      "unrealized_cents": -41,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:20:57.515Z",
+      "equity_cents": 1448,
+      "cash_cents": 986,
+      "unrealized_cents": -39,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:21:10.463Z",
+      "equity_cents": 1443,
+      "cash_cents": 986,
+      "unrealized_cents": -44,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:21:23.905Z",
+      "equity_cents": 1441,
+      "cash_cents": 986,
+      "unrealized_cents": -46,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:21:57.671Z",
+      "equity_cents": 1424,
+      "cash_cents": 986,
+      "unrealized_cents": -63,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:22:19.873Z",
+      "equity_cents": 1422,
+      "cash_cents": 986,
+      "unrealized_cents": -65,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:26:50.704Z",
+      "equity_cents": 1423,
+      "cash_cents": 986,
+      "unrealized_cents": -64,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:27:04.415Z",
+      "equity_cents": 1503,
+      "cash_cents": 986,
+      "unrealized_cents": 16,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:27:29.888Z",
+      "equity_cents": 1501,
+      "cash_cents": 986,
+      "unrealized_cents": 14,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:27:55.747Z",
+      "equity_cents": 1506,
+      "cash_cents": 986,
+      "unrealized_cents": 19,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:28:46.335Z",
+      "equity_cents": 1507,
+      "cash_cents": 986,
+      "unrealized_cents": 20,
+      "realized_pnl_cents": -513
+    },
+    {
+      "ts": "2026-12-10T12:32:11.360Z",
+      "equity_cents": 1503,
+      "cash_cents": 986,
+      "unrealized_cents": 16,
+      "realized_pnl_cents": -513
     }
   ],
   "archive_stats": {
@@ -29741,7 +29825,7 @@
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-10T12:14:55.133Z",
+  "last_tick_at": "2026-12-10T12:32:11.360Z",
   "last_action_summary": "ARB EXECUTE 2x Sofia Camila Rojas @ 36¢ (+9.8¢ discrepancy)",
-  "updated_at": "2026-12-10T12:18:51.750Z"
+  "updated_at": "2026-12-10T12:32:19.786Z"
 }
