@@ -190,3 +190,100 @@ locks that: two same-day events in one series stay two keys.
    `held_gate_passers` (with the holding position and `same-market` or
    `same-event-other-market`), `first_seen` per series, `series_activity` and
    the futures rotation state.
+
+## Every fetched market is now accounted for, 11 Dec 07:22Z to 07:32Z
+
+The scan reports a closed accounting for each build. Every market the build
+fetched ends in exactly one place, and the response proves the sum:
+
+```
+fetched_markets = excluded_markets + quote_less_markets + judged_markets
+judged_markets  = held_open_markets + traded_closed_markets + fresh_markets
+fresh_markets   = fresh_passed + fresh_failed
+```
+
+Five consecutive builds on the deployed site (build `69c719d`):
+
+| build (UTC) | events | markets | series | skipped | failed | fetches | paging | fetched | excluded | quote-less | judged | held | fresh | passed | placed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 07:28:49 | 155 | 323 | 13 | 12 | 0 | 18 | 0 | 323 | 17 | 0 | 306 | 8 | 298 | 0 | 0 |
+| 07:29:53 | 155 | 323 | 13 | 12 | 0 | 18 | 0 | 323 | 17 | 0 | 306 | 8 | 298 | 0 | 0 |
+| 07:30:54 | 155 | 323 | 13 | 12 | 0 | 18 | 0 | 323 | 17 | 0 | 306 | 8 | 298 | 1 | 0 |
+| 07:31:15 | 155 | 323 | 13 | 12 | 0 | 12 | 0 | 323 | 17 | 0 | 306 | 8 | 298 | 1 | 0 |
+| 07:32:31 | 155 | 323 | 13 | 12 | 0 | 18 | 0 | 323 | 17 | 0 | 306 | 8 | 298 | 1 | 0 |
+
+Every identity held on every build. The 17 excluded markets are the two
+`Grand Slam & Futures` events: the paper bot has no model for them, so they are
+named as an exclusion, not dropped. No market was quote-less in this window;
+the count and the tickers are reported when one appears.
+
+### The fresh market that passes the unchanged gate
+
+`KXITFWDOUBLES-26DEC11BERROUMADZAN-MADZAN` (event
+`KXITFWDOUBLES-26DEC11BERROUMADZAN`): ask 77c, bid 67c, fair 86.1-86.6%,
+edge 9.1-9.6c. It is unheld, it is not a duplicate, and it clears the entry
+gate on all three builds. It does not open a position, and the reason is not
+the gate:
+
+- `low-volume`: event volume below 500.
+- `spread-10-above-4`: the book is 10c wide, the placement cap is 4c.
+- `thin-book`: ask or bid size below the placement minimum.
+
+The arb lane also refuses it: 10c spread against the lane's 3c cap.
+
+### Why the other 297 fail
+
+Near-miss counts over the 298 fresh markets of one build:
+
+| check | markets that meet it |
+| --- | --- |
+| bid inside 40-85c | 143 |
+| fair at or above 55% | 116 |
+| edge at or above the tour floor (5c ITF, 7.5c other) | 10 |
+| spread at or below 4c | 202 |
+| edge at or below the 20c cap | 298 |
+| edge at or below the 10c band cap under 50c | 298 |
+| fair minus bid at or above 0 | 209 |
+
+37 fresh markets fail exactly one check, and all 37 fail only the edge floor.
+Their edge is 0.0c to 1.3c: the model agrees with the market to about a cent.
+The 10 markets that do clear the edge floor are all priced 18-35c with fair
+below 55%, so the price floor and the fair floor stop them. The widest edge in
+the universe is `KXITFWDOUBLES-26DEC11ADAATTSAHSLA-SAHSLA` at 10.1c, on a 59c
+spread.
+
+### What this turn fixed
+
+1. **Quote-less markets were dropped silently.** A market with no ask, no bid
+   or a zero bid was skipped by a bare `continue`. It is now classified
+   (`no_ask`, `no_bid`, `zero_bid`), counted, and named with its ticker, sizes
+   and volume. The self-test `quote-less-markets-are-classified` locks the
+   classification.
+2. **Excluded events were invisible.** Futures events and events without two
+   markets or a prediction were skipped without a count. Each reason is counted
+   with the markets it removed, so the fetch total closes.
+3. **The series cap hid its tail.** The plan now names the requested series and
+   the skipped ones, with the active and quiet counts. The cap rose from 12 to
+   13 series inside the 20-subrequest budget; the 12 skipped series are quiet
+   probes, and all 10 active series are requested.
+4. **Paging truncation was not reported, then was misreported.** A series that
+   still had a cursor after its last page is now reported with its page count.
+   The settled board shares the reader, so its cursor was showing up as an
+   open-board loss; the two lists are separate now.
+5. **Futures rows had no age.** Each snapshot series now reports its age, the
+   stale count (over 2h) and the rows expired after 24h, so a slow rotation
+   cannot pass old prices off as fresh.
+6. **Held markets are named.** Each held market lists the position that holds
+   it, its market ticker and whether the ticker matches exactly.
+
+### The plain answer
+
+The widened universe can produce a fresh, unheld, gate-passing market: one did,
+on three of five consecutive builds. It cannot produce a fill today, because
+the placement rules (4c spread cap, 500 volume floor, book depth) refuse that
+market, and the arb lane refuses it on its 3c spread cap. The gate itself is
+not the binding limit for that market; the execution filters are. For the other
+297 fresh markets the gate is the limit, and the binding check is the edge
+floor: the model's fair value sits within about a cent of the ask on every
+liquid market priced 40-85c. Loosening the edge floor or the 40c price floor
+would add bets, and both are forbidden.
