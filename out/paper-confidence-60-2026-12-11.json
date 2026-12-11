@@ -1,0 +1,194 @@
+{
+  "generated_at": "2026-12-11T14:10:10.284Z",
+  "source": "https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper/archive",
+  "archive_rows": 308,
+  "unique_closed": 294,
+  "scored_rows": 294,
+  "rule": "keep only fills with model_fair_prob >= 60",
+  "drop_count": 249,
+  "before": {
+    "n": 294,
+    "wins": 140,
+    "losses": 154,
+    "win_rate_pct": 47.6,
+    "pnl_cents": -359,
+    "roi_pct": -2.9,
+    "avg_entry_edge_cents": 7.42
+  },
+  "after": {
+    "n": 45,
+    "wins": 30,
+    "losses": 15,
+    "win_rate_pct": 66.7,
+    "pnl_cents": 391,
+    "roi_pct": 10.3,
+    "avg_entry_edge_cents": 8.88
+  },
+  "dropped": {
+    "n": 249,
+    "wins": 110,
+    "losses": 139,
+    "win_rate_pct": 44.2,
+    "pnl_cents": -750,
+    "roi_pct": -8.7,
+    "avg_entry_edge_cents": 7.16
+  },
+  "bands": [
+    {
+      "band": "0-55",
+      "n": 224,
+      "wins": 95,
+      "losses": 129,
+      "win_rate_pct": 42.4,
+      "pnl_cents": -835,
+      "roi_pct": -11.8,
+      "avg_entry_edge_cents": 6.98
+    },
+    {
+      "band": "55-60",
+      "n": 25,
+      "wins": 15,
+      "losses": 10,
+      "win_rate_pct": 60,
+      "pnl_cents": 85,
+      "roi_pct": 5.4,
+      "avg_entry_edge_cents": 8.82
+    },
+    {
+      "band": "60-68",
+      "n": 20,
+      "wins": 11,
+      "losses": 9,
+      "win_rate_pct": 55,
+      "pnl_cents": 116,
+      "roi_pct": 6.8,
+      "avg_entry_edge_cents": 8.95
+    },
+    {
+      "band": "68-100",
+      "n": 25,
+      "wins": 19,
+      "losses": 6,
+      "win_rate_pct": 76,
+      "pnl_cents": 275,
+      "roi_pct": 13.2,
+      "avg_entry_edge_cents": 8.82
+    }
+  ],
+  "kept_fair_above_mid": 45,
+  "gate_population": {
+    "before": {
+      "n": 41,
+      "wins": 28,
+      "losses": 13,
+      "win_rate_pct": 68.3,
+      "pnl_cents": 345,
+      "roi_pct": 9.9,
+      "avg_entry_edge_cents": 6.89
+    },
+    "after": {
+      "n": 30,
+      "wins": 22,
+      "losses": 8,
+      "win_rate_pct": 73.3,
+      "pnl_cents": 372,
+      "roi_pct": 14.5,
+      "avg_entry_edge_cents": 7.11
+    },
+    "dropped": {
+      "n": 11,
+      "wins": 6,
+      "losses": 5,
+      "win_rate_pct": 54.5,
+      "pnl_cents": -27,
+      "roi_pct": -3,
+      "avg_entry_edge_cents": 6.28
+    }
+  },
+  "splits": [
+    {
+      "split": "70/30",
+      "tuning_before": {
+        "n": 205,
+        "wins": 94,
+        "losses": 111,
+        "win_rate_pct": 45.9,
+        "pnl_cents": -202,
+        "roi_pct": -3.2,
+        "avg_entry_edge_cents": 6.82
+      },
+      "tuning_after": {
+        "n": 13,
+        "wins": 9,
+        "losses": 4,
+        "win_rate_pct": 69.2,
+        "pnl_cents": 47,
+        "roi_pct": 5.4,
+        "avg_entry_edge_cents": 9.86
+      },
+      "holdout_before": {
+        "n": 89,
+        "wins": 46,
+        "losses": 43,
+        "win_rate_pct": 51.7,
+        "pnl_cents": -157,
+        "roi_pct": -2.6,
+        "avg_entry_edge_cents": 8.83
+      },
+      "holdout_after": {
+        "n": 32,
+        "wins": 21,
+        "losses": 11,
+        "win_rate_pct": 65.6,
+        "pnl_cents": 344,
+        "roi_pct": 11.8,
+        "avg_entry_edge_cents": 8.48
+      },
+      "holdout_from": "2026-12-09T19:11:56.780Z"
+    },
+    {
+      "split": "50/50",
+      "tuning_before": {
+        "n": 147,
+        "wins": 69,
+        "losses": 78,
+        "win_rate_pct": 46.9,
+        "pnl_cents": -89,
+        "roi_pct": -2.1,
+        "avg_entry_edge_cents": 6.22
+      },
+      "tuning_after": {
+        "n": 5,
+        "wins": 4,
+        "losses": 1,
+        "win_rate_pct": 80,
+        "pnl_cents": -7,
+        "roi_pct": -1.8,
+        "avg_entry_edge_cents": 8.24
+      },
+      "holdout_before": {
+        "n": 147,
+        "wins": 71,
+        "losses": 76,
+        "win_rate_pct": 48.3,
+        "pnl_cents": -270,
+        "roi_pct": -3.3,
+        "avg_entry_edge_cents": 8.62
+      },
+      "holdout_after": {
+        "n": 40,
+        "wins": 26,
+        "losses": 14,
+        "win_rate_pct": 65,
+        "pnl_cents": 398,
+        "roi_pct": 11.7,
+        "avg_entry_edge_cents": 8.96
+      },
+      "holdout_from": "2026-12-09T12:45:53.911Z"
+    }
+  ],
+  "verdict": {
+    "book_agrees_with_ledger": true,
+    "floor_decision": "keep 68%: the 68-100 band wins 76% against 55% in the 60-67.9 band"
+  }
+}

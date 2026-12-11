@@ -12,6 +12,7 @@ rows. A change ships only if the holdout win-rate gain is material and stable.
 | 1 | 11 Dec | read away sets from `AH` and the winner from `AS`, not the home sets | feed winner now agrees with Kalshi 22 of 22 (was 6 of 22) | - | shipped, `6123f09` |
 | 2 | 11 Dec | confidence gate for plain value picks, floor 55% to 60% | 80.2% (n 101) | 82.6% (n 23) | shipped, `9e6df6a` |
 | 3 | 11 Dec | confidence gate floor 60% to 68% | 86.1% (n 79) | 88.2% (n 17) | shipped, this build |
+| 4 | 11 Dec | 60% rule tested on the closed paper book | 66.7% (n 45) vs 47.6% (n 294); holds on both splits | - | report only, 68% floor stays |
 
 ## Why the 68% floor
 
@@ -25,6 +26,10 @@ of resamples.
 
 Cost: 22 of the 101 gated picks drop. The gate is `PAPER_MIN_PICK_CONFIDENCE`.
 Set it to 60 to undo this step, or to 0 to turn the gate off.
+
+The closed paper book agrees with the 68% floor: the 68–100 band wins 76.0%
+against 55.0% in the 60–67.9 band, so 68 stays. The 60% rule is measured on the
+book below.
 
 ## What does not show a gain
 
@@ -109,6 +114,64 @@ why the site no longer shows it under a model-accuracy label.
 
 No number uses a timestamp fallback. The tile reads the same `scored_live` block
 that the scored endpoint computes, so the two cannot disagree.
+
+## The 60% rule on the closed paper book
+
+Run: `node scripts/paper-confidence-60.mjs --book-url=https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper/archive`.
+Output: `out/paper-confidence-60-2026-12-11.json`.
+
+The rule keeps a closed fill only when `model_fair_prob >= 60`. That is the
+same confidence measure the paper gate reads (`fairProb < minPickConfidence`)
+and the ledger's 60% step. `kalshi_mid_at_entry` shows the fills are value
+fills: all 45 kept fills have a model fair above the market mid.
+
+Population: the live archive holds 308 archive rows, 296 unique closed
+positions, and 294 with a stored fair and mid. (The request said 285; the live
+archive has 294. The extra rows are fills made after that count was taken.)
+Win means the closed fill made money (`realized_pnl_cents > 0`), which is the
+Paper page's count. PnL is the sum of realized PnL, fees included.
+
+| run | fills | W–L | win% | PnL | ROI |
+| --- | --- | --- | --- | --- | --- |
+| before, all closed | 294 | 140–154 | 47.6 | -359c | -2.9% |
+| after, fair ≥60 | 45 | 30–15 | 66.7 | +391c | +10.3% |
+| dropped by the rule | 249 | 110–139 | 44.2 | -750c | -8.7% |
+
+The rule drops 249 of 294 fills (84.7%). It lifts the win rate by 19.1 points
+and turns a loss into a gain.
+
+Bands:
+
+| fair band | fills | W–L | win% | PnL |
+| --- | --- | --- | --- | --- |
+| under 55 | 224 | 95–129 | 42.4 | -835c |
+| 55–59.9 | 25 | 15–10 | 60.0 | +85c |
+| 60–67.9 | 20 | 11–9 | 55.0 | +116c |
+| 68–100 | 25 | 19–6 | 76.0 | +275c |
+
+Time splits, fixed before scoring:
+
+| split | half | before | after |
+| --- | --- | --- | --- |
+| 70/30 | tuning (n 205) | 45.9%, -202c | 69.2%, +47c (n 13) |
+| 70/30 | holdout (n 89) | 51.7%, -157c | 65.6%, +344c (n 32) |
+| 50/50 | tuning (n 147) | 46.9%, -89c | 80.0%, -7c (n 5) |
+| 50/50 | holdout (n 147) | 48.3%, -270c | 65.0%, +398c (n 40) |
+
+The gain holds on both halves of both splits. The 50/50 tuning half has only 5
+fills, so that row is weak evidence on its own.
+
+On the population the current gate would accept (41 fills), the rule drops 11
+fills at 54.5% and -27c, and lifts the rest from 68.3% to 73.3% (+345c to
++372c).
+
+Verdict: the closed book agrees with the ledger that 60% beats no floor. It
+does not support replacing the 68% value gate. The 68–100 band wins 76.0%,
+against 55.0% in the 60–67.9 band, and the 68% floor keeps 25 fills. A move to
+60% would add 20 fills at 55% and lower the win rate. The 68% value gate and
+the 55% shared fair floor stay. Most of the 249 dropped fills are old fills
+under 55% fair that the current gate already rejects, so the rule adds no new
+protection there.
 
 ## The scored row: first pre-match prediction only
 
