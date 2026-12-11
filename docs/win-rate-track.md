@@ -367,6 +367,15 @@ fills, 13.5%, so the rate describes the final gate, not every fill. The samples
 are small: value 11, arb 20, anytime 8, and only 4 non-ITF arb fills. Treat the
 rate as a direction until more fills close under these rules.
 
+## Pick calibration against the favourite, 11 Dec
+
+The model's 65.9% ledger win rate is not below the market favourite in the band
+the bot buys. Below 40¢ the model went 1-11 on one 7 Dec batch; those rows are
+the whole gap. At 40-85¢ the model wins 65.1% (54-29) and the favourite wins
+61.4% (51-32); on the time-split test half they are the same 21-10. No rule with
+30 or more test fills beat the 81.1% accepted book, so the entry rules did not
+change. Full tables: `docs/ledger-pick-calibration-1211.md`.
+
 ## Volume audit, 11 Dec
 
 Few bets is the gate working, not a bug. The ledger test in

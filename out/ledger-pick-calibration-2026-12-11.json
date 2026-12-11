@@ -1,0 +1,528 @@
+{
+  "generated_at": "2026-12-11T16:40:15.531551+00:00",
+  "ledger": "data/prediction_ledger.json",
+  "graded_rows": 129,
+  "split": {
+    "fit_rows": 90,
+    "test_rows": 39,
+    "fit_end": "2026-12-08T08:03:30.096Z",
+    "test_start": "2026-12-08T08:03:30.096Z"
+  },
+  "baselines_all": {
+    "model": "n=129 85-44  65.9% net=-11.31 wilson=[57.4, 73.5]",
+    "favourite": "n=129 92-37  71.3% net=-9.21 wilson=[63.0, 78.4]"
+  },
+  "baselines_test": {
+    "model": "n= 39 28-11  71.8% net=-0.44 wilson=[56.2, 83.5]",
+    "favourite": "n= 39 28-11  71.8% net=-0.44 wilson=[56.2, 83.5]"
+  },
+  "calibration": {
+    "model_by_predicted_prob": {
+      "50-55": {
+        "n": 25,
+        "wins": 12,
+        "losses": 13,
+        "win_rate_pct": 48.0,
+        "wilson_95": [
+          30.0,
+          66.5
+        ]
+      },
+      "55-60": {
+        "n": 22,
+        "wins": 11,
+        "losses": 11,
+        "win_rate_pct": 50.0,
+        "wilson_95": [
+          30.7,
+          69.3
+        ]
+      },
+      "60-65": {
+        "n": 25,
+        "wins": 17,
+        "losses": 8,
+        "win_rate_pct": 68.0,
+        "wilson_95": [
+          48.4,
+          82.8
+        ]
+      },
+      "65-70": {
+        "n": 18,
+        "wins": 14,
+        "losses": 4,
+        "win_rate_pct": 77.8,
+        "wilson_95": [
+          54.8,
+          91.0
+        ]
+      },
+      "70-75": {
+        "n": 10,
+        "wins": 8,
+        "losses": 2,
+        "win_rate_pct": 80.0,
+        "wilson_95": [
+          49.0,
+          94.3
+        ]
+      },
+      "75-80": {
+        "n": 15,
+        "wins": 12,
+        "losses": 3,
+        "win_rate_pct": 80.0,
+        "wilson_95": [
+          54.8,
+          93.0
+        ]
+      },
+      "80-90": {
+        "n": 13,
+        "wins": 10,
+        "losses": 3,
+        "win_rate_pct": 76.9,
+        "wilson_95": [
+          49.7,
+          91.8
+        ]
+      },
+      "90-101": {
+        "n": 1,
+        "wins": 1,
+        "losses": 0,
+        "win_rate_pct": 100.0,
+        "wilson_95": [
+          20.7,
+          100.0
+        ]
+      }
+    },
+    "model_by_market_prob": {
+      "0-40": {
+        "n": 12,
+        "wins": 1,
+        "losses": 11,
+        "win_rate_pct": 8.3,
+        "wilson_95": [
+          1.5,
+          35.4
+        ]
+      },
+      "40-50": {
+        "n": 5,
+        "wins": 3,
+        "losses": 2,
+        "win_rate_pct": 60.0,
+        "wilson_95": [
+          23.1,
+          88.2
+        ]
+      },
+      "50-60": {
+        "n": 16,
+        "wins": 9,
+        "losses": 7,
+        "win_rate_pct": 56.2,
+        "wilson_95": [
+          33.2,
+          76.9
+        ]
+      },
+      "60-70": {
+        "n": 29,
+        "wins": 17,
+        "losses": 12,
+        "win_rate_pct": 58.6,
+        "wilson_95": [
+          40.7,
+          74.5
+        ]
+      },
+      "70-80": {
+        "n": 19,
+        "wins": 13,
+        "losses": 6,
+        "win_rate_pct": 68.4,
+        "wilson_95": [
+          46.0,
+          84.6
+        ]
+      },
+      "80-90": {
+        "n": 22,
+        "wins": 17,
+        "losses": 5,
+        "win_rate_pct": 77.3,
+        "wilson_95": [
+          56.6,
+          89.9
+        ]
+      },
+      "90-101": {
+        "n": 26,
+        "wins": 25,
+        "losses": 1,
+        "win_rate_pct": 96.2,
+        "wilson_95": [
+          81.1,
+          99.3
+        ]
+      }
+    },
+    "model_by_edge": {
+      "-40--10": {
+        "n": 30,
+        "wins": 27,
+        "losses": 3,
+        "win_rate_pct": 90.0,
+        "wilson_95": [
+          74.4,
+          96.5
+        ]
+      },
+      "-10--5": {
+        "n": 25,
+        "wins": 19,
+        "losses": 6,
+        "win_rate_pct": 76.0,
+        "wilson_95": [
+          56.6,
+          88.5
+        ]
+      },
+      "-5-0": {
+        "n": 42,
+        "wins": 26,
+        "losses": 16,
+        "win_rate_pct": 61.9,
+        "wilson_95": [
+          46.8,
+          75.0
+        ]
+      },
+      "0-5": {
+        "n": 12,
+        "wins": 9,
+        "losses": 3,
+        "win_rate_pct": 75.0,
+        "wilson_95": [
+          46.8,
+          91.1
+        ]
+      },
+      "5-10": {
+        "n": 4,
+        "wins": 1,
+        "losses": 3,
+        "win_rate_pct": 25.0,
+        "wilson_95": [
+          4.6,
+          69.9
+        ]
+      },
+      "10-20": {
+        "n": 4,
+        "wins": 2,
+        "losses": 2,
+        "win_rate_pct": 50.0,
+        "wilson_95": [
+          15.0,
+          85.0
+        ]
+      },
+      "20-100": {
+        "n": 12,
+        "wins": 1,
+        "losses": 11,
+        "win_rate_pct": 8.3,
+        "wilson_95": [
+          1.5,
+          35.4
+        ]
+      }
+    },
+    "model_by_tour": {
+      "ITF": {
+        "model": "n= 78 56-22  71.8% net=-4.06 wilson=[61.0, 80.6]",
+        "favourite": "n= 78 59-19  75.6% net=-2.14 wilson=[65.1, 83.8]"
+      },
+      "Challenger": {
+        "model": "n= 46 26-20  56.5% net=-6.66 wilson=[42.2, 69.8]",
+        "favourite": "n= 46 30-16  65.2% net=-6.47 wilson=[50.8, 77.3]"
+      },
+      "ATP": {
+        "model": "n=  5  3- 2  60.0% net=-0.60 wilson=[23.1, 88.2]",
+        "favourite": "n=  5  3- 2  60.0% net=-0.60 wilson=[23.1, 88.2]"
+      }
+    },
+    "favourite_by_market_prob": {
+      "50-55": {
+        "n": 11,
+        "wins": 6,
+        "losses": 5,
+        "win_rate_pct": 54.5,
+        "wilson_95": [
+          28.0,
+          78.7
+        ]
+      },
+      "55-60": {
+        "n": 9,
+        "wins": 6,
+        "losses": 3,
+        "win_rate_pct": 66.7,
+        "wilson_95": [
+          35.4,
+          87.9
+        ]
+      },
+      "60-65": {
+        "n": 15,
+        "wins": 6,
+        "losses": 9,
+        "win_rate_pct": 40.0,
+        "wilson_95": [
+          19.8,
+          64.3
+        ]
+      },
+      "65-70": {
+        "n": 16,
+        "wins": 11,
+        "losses": 5,
+        "win_rate_pct": 68.8,
+        "wilson_95": [
+          44.4,
+          85.8
+        ]
+      },
+      "70-75": {
+        "n": 14,
+        "wins": 11,
+        "losses": 3,
+        "win_rate_pct": 78.6,
+        "wilson_95": [
+          52.4,
+          92.4
+        ]
+      },
+      "75-80": {
+        "n": 8,
+        "wins": 3,
+        "losses": 5,
+        "win_rate_pct": 37.5,
+        "wilson_95": [
+          13.7,
+          69.4
+        ]
+      },
+      "80-90": {
+        "n": 25,
+        "wins": 17,
+        "losses": 8,
+        "win_rate_pct": 68.0,
+        "wilson_95": [
+          48.4,
+          82.8
+        ]
+      },
+      "90-101": {
+        "n": 31,
+        "wins": 25,
+        "losses": 6,
+        "win_rate_pct": 80.6,
+        "wilson_95": [
+          63.7,
+          90.8
+        ]
+      }
+    },
+    "model_vs_favourite": {
+      "model": "n=129 85-44  65.9% net=-11.31 wilson=[57.4, 73.5]",
+      "favourite": "n=129 92-37  71.3% net=-9.21 wilson=[63.0, 78.4]",
+      "model_pick_is_favourite": "n=110 79-31  71.8% net=-6.59 wilson=[62.8, 79.4]",
+      "model_pick_is_underdog": "n= 19  6-13  31.6% net=-4.72 wilson=[15.4, 54.0]"
+    }
+  },
+  "candidates": [
+    {
+      "name": "model pick",
+      "note": "take the side the model names",
+      "threshold": null,
+      "fit": null,
+      "test": {
+        "n": 39,
+        "wins": 28,
+        "losses": 11,
+        "win_rate_pct": 71.8,
+        "net_units": -0.44,
+        "wilson_95": [
+          56.2,
+          83.5
+        ]
+      }
+    },
+    {
+      "name": "market favourite",
+      "note": "take the side the market prices above 50%",
+      "threshold": null,
+      "fit": null,
+      "test": {
+        "n": 39,
+        "wins": 28,
+        "losses": 11,
+        "win_rate_pct": 71.8,
+        "net_units": -0.44,
+        "wilson_95": [
+          56.2,
+          83.5
+        ]
+      }
+    },
+    {
+      "name": "model pick, favourite only",
+      "note": "take the model pick only when the market agrees it is the favourite",
+      "threshold": null,
+      "fit": null,
+      "test": {
+        "n": 39,
+        "wins": 28,
+        "losses": 11,
+        "win_rate_pct": 71.8,
+        "net_units": -0.44,
+        "wilson_95": [
+          56.2,
+          83.5
+        ]
+      }
+    },
+    {
+      "name": "model with dog flip",
+      "note": "when the model picks the underdog, buy the market favourite instead",
+      "threshold": null,
+      "fit": null,
+      "test": {
+        "n": 39,
+        "wins": 28,
+        "losses": 11,
+        "win_rate_pct": 71.8,
+        "net_units": -0.44,
+        "wilson_95": [
+          56.2,
+          83.5
+        ]
+      }
+    },
+    {
+      "name": "favourite at market prob >= T",
+      "note": "fit picks T; the same T scores the test half",
+      "threshold": 90,
+      "fit": {
+        "n": 26,
+        "wins": 20,
+        "losses": 6,
+        "win_rate_pct": 76.9,
+        "net_units": -4.91,
+        "wilson_95": [
+          57.9,
+          89.0
+        ]
+      },
+      "test": {
+        "n": 5,
+        "wins": 5,
+        "losses": 0,
+        "win_rate_pct": 100.0,
+        "net_units": 0.37,
+        "wilson_95": [
+          56.6,
+          100.0
+        ]
+      }
+    },
+    {
+      "name": "model pick at model prob >= T",
+      "note": "fit picks T; the same T scores the test half",
+      "threshold": 65,
+      "fit": {
+        "n": 34,
+        "wins": 28,
+        "losses": 6,
+        "win_rate_pct": 82.4,
+        "net_units": -0.7,
+        "wilson_95": [
+          66.5,
+          91.7
+        ]
+      },
+      "test": {
+        "n": 23,
+        "wins": 17,
+        "losses": 6,
+        "win_rate_pct": 73.9,
+        "net_units": -2.95,
+        "wilson_95": [
+          53.5,
+          87.5
+        ]
+      }
+    },
+    {
+      "name": "model and favourite at market prob >= T",
+      "note": "agreement set at the fit-chosen floor",
+      "threshold": 90,
+      "fit": {
+        "n": 26,
+        "wins": 20,
+        "losses": 6,
+        "win_rate_pct": 76.9,
+        "net_units": -4.91,
+        "wilson_95": [
+          57.9,
+          89.0
+        ]
+      },
+      "test": {
+        "n": 5,
+        "wins": 5,
+        "losses": 0,
+        "win_rate_pct": 100.0,
+        "net_units": 0.37,
+        "wilson_95": [
+          56.6,
+          100.0
+        ]
+      }
+    },
+    {
+      "name": "market-anchored blend",
+      "note": "pick the side with the higher blend of model and market; weight chosen on fit",
+      "threshold": 0.0,
+      "fit": {
+        "n": 90,
+        "wins": 67,
+        "losses": 23,
+        "win_rate_pct": 74.4,
+        "net_units": -2.77,
+        "wilson_95": [
+          64.6,
+          82.3
+        ]
+      },
+      "test": {
+        "n": 39,
+        "wins": 26,
+        "losses": 13,
+        "win_rate_pct": 66.7,
+        "net_units": -4.44,
+        "wilson_95": [
+          51.0,
+          79.4
+        ]
+      }
+    }
+  ],
+  "decision_rule": "adopt only if test win rate > 81.1% (paper accepted book), test n >= 30, and test net units >= 0"
+}
