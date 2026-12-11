@@ -265,7 +265,7 @@ async function fetchKalshiJson<T>(
       signal: controller.signal,
     });
 
-    if (res.status === 429 && attempt < 3) {
+    if (res.status === 429 && attempt < 5) {
       await sleep(550 * (attempt + 1));
       return fetchKalshiJson<T>(endpointPath, query, attempt + 1);
     }
@@ -6133,6 +6133,44 @@ async function getOpenMatchSeriesTickers(): Promise<string[]> {
   return setCached('open_match_series', merged, 10 * 60 * 1000);
 }
 
+// Series a board build could not read, newest build only. A failed read used
+// to drop a series from the board with no trace, which defeats discovery: the
+// one series nobody notices missing is the new series. The board reports this
+// list, so a thin board can be told apart from a quiet market.
+let lastSeriesFetchFailures: string[] = [];
+
+export function getLastSeriesFetchFailures(): string[] {
+  return [...lastSeriesFetchFailures];
+}
+
+async function fetchSeriesRawEvents(
+  seriesTicker: string,
+  status: 'open' | 'settled',
+  limitPerSeries: number,
+  pagesPerSeries: number
+): Promise<RawKalshiEvent[]> {
+  const collected: RawKalshiEvent[] = [];
+  let cursor = '';
+  for (let page = 0; page < pagesPerSeries; page++) {
+    const query: Record<string, string | number> = {
+      series_ticker: seriesTicker,
+      status,
+      with_nested_markets: 'true',
+      limit: limitPerSeries,
+    };
+    if (cursor) query.cursor = cursor;
+    const res = await fetchKalshiJson<{ events?: RawKalshiEvent[]; cursor?: string }>(
+      '/events',
+      query
+    );
+    collected.push(...(res.events || []));
+    cursor = res.cursor || '';
+    if (!cursor || (res.events || []).length === 0) break;
+    if (page + 1 < pagesPerSeries) await sleep(140);
+  }
+  return collected;
+}
+
 async function fetchEventsForSeriesList(
   seriesTickers: string[],
   status: 'open' | 'settled',
@@ -6142,50 +6180,57 @@ async function fetchEventsForSeriesList(
   const seriesList = await getTennisSeriesList();
   const seriesMap = new Map(seriesList.map((s) => [s.ticker, s]));
   const events: ReturnType<typeof normalizeEvent>[] = [];
+  const limit = limitPerSeries ?? 50;
+  const pushSeries = (seriesTicker: string, rawEvents: RawKalshiEvent[]) => {
+    const meta = seriesMap.get(seriesTicker);
+    const seriesTitle = meta?.title || seriesTicker;
+    const tourGroup =
+      meta?.tour_group || classifySeries(seriesTicker, seriesTitle, 'custom').tour_group;
+    for (const rawEv of rawEvents) {
+      events.push(normalizeEvent(rawEv, seriesTicker, seriesTitle, tourGroup));
+    }
+  };
 
+  const failedTickers: string[] = [];
   const batchSize = 4;
   for (let i = 0; i < seriesTickers.length; i += batchSize) {
     const batch = seriesTickers.slice(i, i + batchSize);
     const results = await Promise.allSettled(
-      batch.map(async (seriesTicker) => {
-        const collected: RawKalshiEvent[] = [];
-        let cursor = '';
-        for (let page = 0; page < pagesPerSeries; page++) {
-          const query: Record<string, string | number> = {
-            series_ticker: seriesTicker,
-            status,
-            with_nested_markets: 'true',
-            limit: limitPerSeries ?? 50,
-          };
-          if (cursor) query.cursor = cursor;
-          const res = await fetchKalshiJson<{ events?: RawKalshiEvent[]; cursor?: string }>(
-            '/events',
-            query
-          );
-          collected.push(...(res.events || []));
-          cursor = res.cursor || '';
-          if (!cursor || (res.events || []).length === 0) break;
-          if (page + 1 < pagesPerSeries) await sleep(140);
-        }
-        return { seriesTicker, rawEvents: collected };
-      })
+      batch.map(async (seriesTicker) => ({
+        seriesTicker,
+        rawEvents: await fetchSeriesRawEvents(seriesTicker, status, limit, pagesPerSeries),
+      }))
     );
 
-    for (const r of results) {
-      if (r.status !== 'fulfilled') continue;
-      const meta = seriesMap.get(r.value.seriesTicker);
-      const seriesTitle = meta?.title || r.value.seriesTicker;
-      const tourGroup =
-        meta?.tour_group || classifySeries(r.value.seriesTicker, seriesTitle, 'custom').tour_group;
-      for (const rawEv of r.value.rawEvents) {
-        events.push(normalizeEvent(rawEv, r.value.seriesTicker, seriesTitle, tourGroup));
+    for (let k = 0; k < results.length; k++) {
+      const r = results[k];
+      if (r.status !== 'fulfilled') {
+        failedTickers.push(batch[k]);
+        continue;
       }
+      pushSeries(r.value.seriesTicker, r.value.rawEvents);
     }
 
     if (i + batchSize < seriesTickers.length) {
       await sleep(220);
     }
   }
+
+  // One more pass, one series at a time with a pause. A rate-limited series is
+  // usually ready a second later, and a silent drop is worse than a slow board.
+  const stillFailed: string[] = [];
+  for (const seriesTicker of failedTickers) {
+    await sleep(500);
+    try {
+      pushSeries(
+        seriesTicker,
+        await fetchSeriesRawEvents(seriesTicker, status, limit, pagesPerSeries)
+      );
+    } catch {
+      stillFailed.push(seriesTicker);
+    }
+  }
+  lastSeriesFetchFailures = stillFailed;
 
   return events;
 }
@@ -7364,8 +7409,10 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
     try {
       let events: ReturnType<typeof normalizeEvent>[] = [];
       // Series tickers the open board asked Kalshi for, before dedupe. A scan
-      // reports this so a rise in the scanned surface is provable.
+      // reports this so a rise in the scanned surface is provable, and the
+      // failed list so a thin board is not mistaken for a quiet market.
       let openSeriesScanned: string[] = [];
+      let openSeriesFailed: string[] = [];
 
       if (status === 'open') {
         // Page through every live moneyline series. The old single 50-event
@@ -7374,6 +7421,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         // series, and discovery adds a series Kalshi lists after a deploy.
         openSeriesScanned = await getOpenMatchSeriesTickers();
         const matchEvents = await fetchEventsForSeriesList(openSeriesScanned, 'open', 200, 3);
+        const matchSeriesFailed = getLastSeriesFetchFailures();
 
         let futuresEvents = bypassCache
           ? null
@@ -7381,7 +7429,11 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         if (!futuresEvents) {
           futuresEvents = await fetchEventsForSeriesList(CORE_FUTURES_SERIES, 'open');
           setCached('open_futures_events', futuresEvents, 60 * 1000);
+          openSeriesFailed = [
+            ...new Set([...matchSeriesFailed, ...getLastSeriesFetchFailures()]),
+          ];
         }
+        if (!openSeriesFailed.length) openSeriesFailed = matchSeriesFailed;
 
         events = [...matchEvents, ...futuresEvents];
       } else {
@@ -7431,6 +7483,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           active_series_count: activeSeriesCount,
           series_scanned: openSeriesScanned.length,
           series_scanned_tickers: openSeriesScanned,
+          series_fetch_failed: openSeriesFailed,
         },
         learning_summary: {
           graded_count: lSummary.graded_count,
@@ -8238,6 +8291,7 @@ async function startServer() {
           board_events: events.length,
           board_markets: events.reduce((sum, ev) => sum + ev.markets.length, 0),
           series_requested: (await getOpenMatchSeriesTickers()).length,
+          series_fetch_failed: getLastSeriesFetchFailures(),
           evaluated_events: evaluatedEvents,
           evaluated_markets: evaluatedMarkets,
           series: [...boardSeriesCounts.entries()]

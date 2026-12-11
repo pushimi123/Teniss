@@ -32,7 +32,14 @@ bets. The board also missed one live series:
 4. **Coverage proof.** The scan response now reports `series_requested` and
    `board_markets` next to `board_events`, so a rise in the scanned surface is
    visible in every scan.
-5. **Self-test case.** `series-discovery-moneyline-only` checks that 7 real
+5. **Retry and a failure list.** A series read that fails now gets a second
+   pass of its own, one series at a time after a pause, and the 429 retry count
+   rose from 3 to 5. Two board reads minutes apart returned 151 and then 134
+   events with no error shown, so a rate-limited series was vanishing from the
+   board silently. The board summary and the scan coverage now carry
+   `series_fetch_failed`, so a thin board can be told apart from a quiet
+   market.
+6. **Self-test case.** `series-discovery-moneyline-only` checks that 7 real
    moneyline tickers pass the filter and 6 set/prop/other-sport tickers fail it.
    The gate self-test is 37 cases.
 
