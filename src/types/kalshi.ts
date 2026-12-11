@@ -154,6 +154,9 @@ export interface KalshiEvent {
   total_open_interest: number;
   markets: KalshiMarket[];
   auto_prediction?: AutoEventPrediction | null;
+  // Why the last scan did not take a live pick on this event. Comes from the
+  // confidence gate, for example { blocker: 'confidence-27.5-below-60' }.
+  gate_blocker?: { event_ticker: string; market_ticker: string; fair_prob: number; blocker: string } | null;
 }
 
 export interface KalshiSeries {

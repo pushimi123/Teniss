@@ -2834,6 +2834,13 @@ interface PersistedPaperPortfolio {
   closed_positions: PaperPosition[];
   trade_history: PaperTradeExecution[];
   equity_curve: PaperEquityPoint[];
+  // The last scan's confidence-gate rejections, kept with the book so the
+  // board can show why a live pick was not taken. Capped on write.
+  last_scan_gate?: {
+    at: string;
+    floor: number;
+    rows: Array<{ event_ticker: string; market_ticker: string; fair_prob: number; blocker: string }>;
+  };
   last_tick_at: string | null;
   last_action_summary: string | null;
   // Worker-side proof that scans ran: one row per scan request, newest first.
@@ -4027,7 +4034,7 @@ function paperEntryLaneStats() {
   }));
 }
 
-function buildPaperPortfolioResponse() {
+function buildPaperPortfolioResponse(compact = false) {
   paperApplyPendingFilterFix();
   const openMarketValue = paperPortfolio.open_positions.reduce(
     (sum, p) => sum + computePositionMarkValueCents(p),
@@ -4306,14 +4313,16 @@ function buildPaperPortfolioResponse() {
         ? { exit_style: paperPositionExitStyle(p) }
         : {}),
     })),
-    closed_positions: paperPortfolio.closed_positions.map((p) => ({
+    closed_positions: (compact ? paperPortfolio.closed_positions.slice(0, 150) : paperPortfolio.closed_positions).map((p) => ({
       ...p,
       entry_lane: paperPositionLane(p),
       ...(paperPositionLane(p) === 'arb' && !p.exit_style
         ? { exit_style: paperPositionExitStyle(p) }
         : {}),
     })),
-    trade_history: paperPortfolio.trade_history || [],
+    trade_history: compact
+      ? (paperPortfolio.trade_history || []).slice(0, 200)
+      : paperPortfolio.trade_history || [],
     archive_stats: {
       archived_positions: paperArchiveCounts.archived_positions,
       archived_snapshots: paperArchiveCounts.archived_snapshots,
@@ -4330,7 +4339,7 @@ function buildPaperPortfolioResponse() {
       win_rate_pct: winRatePct,
       profit_factor: profitFactor,
     },
-    equity_curve: paperPortfolio.equity_curve,
+    equity_curve: compact ? paperPortfolio.equity_curve.slice(-200) : paperPortfolio.equity_curve,
     // The arb edge floor lives with the arb gate helper, so the page cannot
     // show a stale number.
     rules: {
@@ -8485,8 +8494,24 @@ async function startServer() {
       const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'open';
       const status: 'open' | 'settled' = rawStatus === 'settled' ? 'settled' : 'open';
       const bypassCache = req.query.fresh === 'true';
-      const payload = await getBoardPayload(status, bypassCache);
-      return res.json(payload);
+      const payload = (await getBoardPayload(status, bypassCache)) as {
+        events?: Array<{ event_ticker: string; [key: string]: unknown }>;
+        [key: string]: unknown;
+      };
+      // Attach the last scan's confidence-gate rejection per event. The board
+      // payload is cached, so this read is added after the cache lookup.
+      const gateByEvent = new Map(
+        (paperPortfolio.last_scan_gate?.rows ?? []).map((r) => [r.event_ticker, r])
+      );
+      return res.json({
+        ...payload,
+        events: (payload.events ?? []).map((ev) => ({
+          ...ev,
+          gate_blocker: gateByEvent.get(ev.event_ticker) ?? null,
+        })),
+        gate_floor: paperPortfolio.last_scan_gate?.floor ?? paperMinPickConfidencePct(),
+        gate_scan_at: paperPortfolio.last_scan_gate?.at ?? null,
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch Kalshi tennis board';
       return res.status(502).json({ error: message });
@@ -8797,20 +8822,26 @@ async function startServer() {
     if (cachedBoard) markPaperPositions(cachedBoard);
     // The restore check reads the book without trading it.
     const noScan = String((req.query as any)?.no_scan ?? '') === '1';
+    // fast=1 is the page's poll path. It returns the stored book at once and
+    // leaves the scan to the scheduled routes, so a 20-second board read cannot
+    // hold the page blank.
+    const fast = String((req.query as any)?.fast ?? '') === '1';
     try {
-      if (!noScan && (!cachedBoard || Date.now() - lastOpenBoardScanAt > 60_000)) {
+      if (!fast && !noScan && (!cachedBoard || Date.now() - lastOpenBoardScanAt > 60_000)) {
         // No fresh board: run the same full scan the Live tab runs. The page
         // polls this route every second, so this is how a reader keeps the bot
         // trading instead of only settling what it already holds.
         await getBoardPayload('open', true);
-      } else if (!noScan && cachedBoard) {
+      } else if (!fast && !noScan && cachedBoard) {
         // A board under a minute old drives entries and settlement together.
         await runPaperTradingTick(cachedBoard);
       }
     } catch {
       // A failed scan must not block the book.
     }
-    res.json(buildPaperPortfolioResponse());
+    // The page gets a trimmed book: the newest closed rows and equity points.
+    // The archive route still holds everything.
+    res.json(buildPaperPortfolioResponse(fast));
   });
 
   app.get('/api/kalshi/tennis/paper/archive', (_req, res) => {
@@ -9638,6 +9669,30 @@ async function startServer() {
         }
       }
       if (activityChanged) paperPortfolio.series_activity = activity;
+      // Keep the confidence-gate rejections with the book, so the board can
+      // show the real reason a live pick was not taken. Capped and stored as
+      // the gate's own string, so the label cannot drift from the rule.
+      paperPortfolio.last_scan_gate = {
+        at: scanRecord.at,
+        floor: paperMinPickConfidencePct(),
+        rows: rejected
+          .map((r) => {
+            const reasons = [
+              ...(Array.isArray(r.entry_reasons) ? (r.entry_reasons as string[]) : []),
+              ...(Array.isArray(r.gate_reasons) ? (r.gate_reasons as string[]) : []),
+            ];
+            const reason = reasons.find((x) => String(x).startsWith('confidence-'));
+            if (!reason) return null;
+            return {
+              event_ticker: String(r.event_ticker),
+              market_ticker: String(r.market_ticker),
+              fair_prob: Number(r.fair_prob) || 0,
+              blocker: String(reason),
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null)
+          .slice(0, 400),
+      };
       // Force the write: an unforced save can skip this scan when the previous
       // one is under 20 seconds old, and the record must survive the isolate.
       savePaperPortfolio(true);

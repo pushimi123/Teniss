@@ -113,7 +113,9 @@ export default function App() {
   const fetchPaperPortfolio = useCallback(async (silent = true) => {
     if (!silent) setPaperLoading(true);
     try {
-      const res = await fetch('/api/kalshi/tennis/paper');
+      // fast=1 returns the stored book at once; the scheduled routes run the
+      // scan, so the page does not wait on a 20-second board build.
+      const res = await fetch('/api/kalshi/tennis/paper?fast=1');
       if (!res.ok) return;
       const data = (await res.json()) as PaperPortfolioResponse;
       setPaperPortfolio(data);

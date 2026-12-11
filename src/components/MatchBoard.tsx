@@ -272,6 +272,21 @@ export const MatchBoard: React.FC<MatchBoardProps> = ({
                         </span>
                       </>
                     )}
+                    {ev.gate_blocker && ev.auto_prediction.match_state === 'in' && (
+                      <>
+                        <span className="text-slate-300" aria-hidden="true">
+                          ·
+                        </span>
+                        <span
+                          className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800"
+                          title="The last scan did not take this live pick because the model's confidence is under the floor."
+                        >
+                          {`gate: ${ev.gate_blocker.blocker
+                            .replace(/^confidence-/, 'confidence ')
+                            .replace(/-below-(\d+)$/, ' below $1%')}`}
+                        </span>
+                      </>
+                    )}
                     {ev.auto_prediction.espn_live_stats?.summary && (
                       <>
                         <span className="text-slate-300" aria-hidden="true">
