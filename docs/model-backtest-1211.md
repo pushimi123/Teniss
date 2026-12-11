@@ -12,6 +12,13 @@ joins them to the prediction ledger by player name. It prints win rate, Brier
 error and a calibration table for the model and for the Kalshi price on the
 same rows. Output: `out/model-backtest-2026-12-11.json`.
 
+To score the deployed book instead of the local copy:
+
+```
+node scripts/model-backtest.mjs \
+  --ledger-url=https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/predictions
+```
+
 ## The yardstick
 
 Every settled market that joins a finished feed match, 11 Dec 2026:
@@ -23,6 +30,18 @@ Every settled market that joins a finished feed match, 11 Dec 2026:
 | in-play | 13 | 76.9 | 76.9 | 0.1439 | 0.1350 |
 | train 70% | 19 | 73.7 | 68.4 | 0.1666 | 0.1660 |
 | holdout 30% | 9 | 55.6 | 55.6 | 0.1684 | 0.1714 |
+
+The same command against the deployed ledger (settled rows only, so the
+in-play rows that have not graded drop out):
+
+| set | n | model win% | market win% | Brier model | Brier market |
+| --- | --- | --- | --- | --- | --- |
+| all joined | 22 | 63.6 | 63.6 | 0.1924 | 0.1917 |
+| train 70% | 15 | 66.7 | 66.7 | 0.1783 | 0.1777 |
+| holdout 30% | 7 | 57.1 | 57.1 | 0.2226 | 0.2218 |
+
+On this cut the model ties the market on picks and trails it by 0.0007 on
+Brier. The local archive carries 6 more graded rows, five of them in-play.
 
 Pre-fix baseline against the shipped model, same rows:
 

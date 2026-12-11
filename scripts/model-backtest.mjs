@@ -2,7 +2,11 @@
 // Yardstick for the tennis model on settled markets that join a finished feed
 // match. It is the number every model change must beat.
 //
-//   node scripts/model-backtest.mjs [--refresh]
+//   node scripts/model-backtest.mjs [--refresh] [--ledger-url=https://...]
+//
+// The default ledger is the copy in data/prediction_ledger.json. Pass a URL to
+// score the deployed book instead, for example
+//   --ledger-url=https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/predictions
 //
 // Steps
 //   1. Fetch the flashscore tennis feed and add every finished match to
@@ -195,9 +199,25 @@ async function fetchSettled() {
   return markets;
 }
 
-function loadLedger() {
-  const raw = JSON.parse(fs.readFileSync(LEDGER, 'utf8'));
-  return (raw.records ?? raw).filter(
+function loadLedgerSync(file) {
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return raw.records ?? raw;
+}
+
+async function loadLedger() {
+  const urlArg = process.argv.find((a) => a.startsWith('--ledger-url='));
+  let raw;
+  if (urlArg) {
+    const url = urlArg.slice('--ledger-url='.length);
+    const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`ledger HTTP ${res.status}`);
+    raw = await res.json();
+    console.log(`ledger: ${url}`);
+  } else {
+    raw = loadLedgerSync(LEDGER);
+  }
+  const records = raw.records ?? raw;
+  return records.filter(
     (r) => r.actual_winner && Number.isFinite(r.predicted_prob_a) && Number.isFinite(r.kalshi_prob_a)
   );
 }
@@ -299,7 +319,7 @@ async function main() {
   const settledEvents = new Set(settled.map((m) => m.event_ticker));
   console.log(`settled markets: ${settled.length} across ${settledEvents.size} events`);
 
-  const ledger = loadLedger();
+  const ledger = await loadLedger();
   const joined = [];
   for (const r of ledger) {
     if (!settledEvents.has(r.event_ticker)) continue;
