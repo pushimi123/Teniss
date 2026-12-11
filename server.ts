@@ -3148,6 +3148,13 @@ function paperEntryFilterIssues(input: {
   if (input.entryPriceCents < priceFloor || input.entryPriceCents > priceBand[1]) {
     reasons.push(`entry-price-${input.entryPriceCents}-outside-${priceFloor}-${priceBand[1]}`);
   }
+  // The model edge is ITF-only on the closed book. All 8 non-ITF arb fills
+  // lost (0-8, -336c), and the 4 that reached this filter lost 196c (1-3) in
+  // both time halves. The value lane is flat on other tours, so this gate is
+  // arb-only until a non-ITF arb fill wins.
+  if (input.isArbLane && input.tourGroup !== 'ITF') {
+    reasons.push('arb-non-itf-only');
+  }
   // One cap for every lane. A wider gap between the model and the price is
   // model error: the model scores below the market's own favourite.
   if (input.edgeCents > PAPER_RULES.max_model_edge_cents) {
@@ -10000,7 +10007,8 @@ async function startServer() {
       entryPriceCents: 55,
       fairProb: 64,
       edgeCents: 9,
-      tourGroup: 'Challenger',
+      // The arb lane is ITF-only: non-ITF arb fills are 0-8 on the book.
+      tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
       askSize: 40,
       spreadCents: 1,
@@ -10177,6 +10185,15 @@ async function startServer() {
         expect: 'accept',
       },
       { name: 'arb-gates-all-pass', ...arbGates(), expect: 'accept' },
+      {
+        // The same fill on a non-ITF tour is rejected: the book has no
+        // non-ITF arb winner.
+        name: 'arb-non-itf-blocked',
+        ...arbGates({ tourGroup: 'Challenger' }),
+        expect: 'reject',
+        must_include: ['arb-filter:arb-non-itf-only'],
+        must_fail_at: ['filter'],
+      },
       {
         name: 'arb-favorite-inside-band',
         ...arbGates({

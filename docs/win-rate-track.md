@@ -14,7 +14,8 @@ rows. A change ships only if the holdout win-rate gain is material and stable.
 | 3 | 11 Dec | confidence gate floor 60% to 68% | 86.1% (n 79) | 88.2% (n 17) | shipped, this build |
 | 4 | 11 Dec | 60% rule tested on the closed paper book | 66.7% (n 45) vs 47.6% (n 294); holds on both splits | - | report only, 68% floor stays |
 | 5 | 11 Dec | anytime-profit lane measured against its gate exemptions | 48.5% (n 33), -58c; the 40c+ subset wins 69.2% (n 13) | - | replaced by #6 |
-| 6 | 11 Dec | anytime-profit lane now applies the shared 40c price and 55% fair floors; the ITF bid-band override is deleted | lane 75.0% (n 8), +145c, was 48.5% (n 33), -58c; the kept 55-68% band wins 71.4% and +136c; value and arb rows unchanged | - | shipped in the lane rule |
+| 6 | 11 Dec | anytime-profit lane now applies the shared 40c price and 55% fair floors; the ITF bid-band override is deleted | lane 75.0% (n 8), +145c, was 48.5% (n 33), -58c; the kept 55-68% band wins 71.4% and +136c | - | shipped, `dde45d1` |
+| 7 | 11 Dec | value and under-20 audit; the arb lane is now ITF-only | accepted book 77.5% (n 40), +780c, against 48.0% (n 296), -224c; arb 70.0% (n 20), +317c, was 46.6% (n 73), -392c | - | shipped, this build |
 
 ## Why the 68% floor
 
@@ -282,13 +283,88 @@ they are excluded from the size of the change. The 23 fills the current
 settings could produce won 60.9% and made 43c before the floors. Eight fills is
 still small, so treat the 75.0% as a direction, not a settled rate.
 
-The value and arb rows are unchanged from the pre-change table: value 189
-fills, 48.1%, +142c; arb 73 fills, 46.6%, -392c. The script reads the lane
-label on each closed fill, so a change inside one lane cannot move the others.
+The raw value row is unchanged from the pre-change table: 189 fills, 48.1%,
++142c. The arb rule gains the ITF-only gate in the next section. The script
+reads the lane label on each closed fill, so a change inside one lane cannot
+move the others.
 
 The local book moves the same way (`out/paper-anytime-lane-local-2026-12-11.json`):
 28 fills, 42.9%, -186c before; 6 fills, 66.7%, +49c after; 22 dropped at 36.4%
 and -235c. Its 55-68% band is 5 fills, 3-2, 60.0%, +40c.
+
+## Value lane and the under-20 cohort, 11 Dec
+
+Run: `node scripts/paper-gate-cohorts.mjs --book-url=https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper/archive`.
+Output: `out/paper-gate-cohorts-2026-12-11.json`. Same closed-book population,
+lane labels and win definition as the anytime script.
+
+The full closed book is 296 fills, 142W-154L, 48.0%, -224c. That is the
+48.5%-era baseline. Past fills cannot change, so every rule below is scored on
+the cohort it accepts.
+
+### Value lane
+
+The lane record is 189 fills, 91-98, 48.1%, +142c. The live rule (40c price,
+55% fair, 68% confidence, edge cap and floors) keeps 11 of them: 10-1, 90.9%,
++234c, +21.7% ROI. It drops 178 fills at 81-97, 45.5%, -92c. Most of the 189
+predate the current gate, so the lane record is not the live rule.
+
+Candidate gates, applied on top of the 11 kept fills:
+
+| candidate | kept | dropped | decision |
+| --- | --- | --- | --- |
+| price >=45c, >=50c or >=55c | 11, 90.9%, +234c | 0 | no effect: all 11 already clear 55c; no gate |
+| fair >=70% | 10, 90.0%, +197c | 1, 100%, +37c | removes a winner; reject |
+| fair >=75% | 8, 87.5%, +185c | 3, 100%, +49c | removes 3 winners; reject |
+| edge <=10c | 10, 90.0%, +230c | 1, 100%, +4c | removes a winner; reject |
+| non-ITF only | 0 | 11, +234c | would close the lane; reject |
+| hold under 6h | 10, 90.0%, +226c | 1, 100%, +8c | hold time is known only after the close; not usable at entry |
+
+On the raw lane the 40-49c band loses 99c and the 50c+ band makes 424c, but
+the 68% floor already drops every 45-49c fill (0 of 12 pass it). A 50c value
+floor therefore adds no profit on top of the confidence floor, so it is
+rejected as cosmetic.
+
+### Under-20c cohort
+
+80 fills, 29-51, 36.3%, -92c. By lane: value 56 fills (22-34, 39.3%, +77c),
+arb 14 (5-9, 35.7%, -68c), anytime-profit 10 (2-8, 20.0%, -101c).
+
+Every one of the 80 is under the shared 40c entry floor, so the live rules
+cannot produce them. A separate under-20c ban would be redundant. A ban scoped
+to the value lane would remove +77c of profit, so it is not adopted. The
+anytime-profit 10 is the stale slice already excluded in the section above.
+
+### New gate: the arb lane is ITF-only
+
+All 9 non-ITF arb fills lost money: 1-8, -332c. The 4 that pass the current arb
+filter are 25.0% (1-3), -196c, and the loss holds in both time halves (3 fills,
+-94c in the first 70%; 1 fill, -102c in the last 30%). The ITF-only cohort is
+20 fills, 14-6, 70.0%, +317c, +19.9% ROI. The gate removes one winning fill
+(+4c) and three losing fills (-200c), so the profit it removes is much smaller
+than the profit it saves.
+
+- Raw arb record: 73 fills, 46.6%, -392c. ITF-only on the same raw set: 64
+  fills, 51.6%, -60c.
+- Rule: `paperEntryFilterIssues` returns `arb-non-itf-only` for an arb fill on
+  any tour other than ITF. The self-test covers the rejection and the ITF
+  accept boundary.
+
+### Accepted book under the final rules
+
+| lane | fills | W-L | win% | PnL |
+| --- | --- | --- | --- | --- |
+| value | 11 | 10-1 | 90.9 | +234c |
+| anytime-profit | 8 | 6-2 | 75.0 | +145c |
+| arb (ITF only) | 20 | 14-6 | 70.0 | +317c |
+| momentum | 1 | 1-0 | 100 | +84c |
+| total | 40 | 31-9 | 77.5 | +780c |
+
+The accepted book wins 77.5% against 48.0% on all 296 closed fills, a gain of
+29.5 points, and makes +780c against -224c. The accepted set is 40 of 296
+fills, 13.5%, so the rate describes the final gate, not every fill. The samples
+are small: value 11, arb 20, anytime 8, and only 4 non-ITF arb fills. Treat the
+rate as a direction until more fills close under these rules.
 
 ## The scored row: first pre-match prediction only
 
