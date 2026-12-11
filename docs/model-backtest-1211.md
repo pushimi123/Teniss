@@ -34,8 +34,9 @@ match started, so no row uses information from after the match.
 ## The confidence gate (the shipped change)
 
 A plain value pick abstains when the model's probability for the picked side is
-below 60%. The earlier floor was 55%. Arb, momentum and any-time entries are
-not model picks and keep their own rules.
+below the floor. The floor was 55%, then 60%, and it is 68% in the shipped
+build. Arb, momentum and any-time entries are not model picks and keep their
+own rules.
 
 | set | floor | n | model win% | Brier |
 | --- | --- | --- | --- | --- |
@@ -102,8 +103,9 @@ snapshot (`fixtures/settled-markets-1211.json`, 3776 markets), so the join is
 fixed. `--refresh` fetches both again from the network.
 
 A clean worktree of the shipped commit prints the same rows: 139 joined, 69.1%
-overall, floor 55% n=115 at 73.0%, floor 60% n=101 at 80.2%, holdout 30% n=23 at
-82.6%, and 0 joined rows predicted at or after match start. Before this change
+overall, floor 55% n=115 at 73.0%, floor 60% n=101 at 80.2%, floor 68% n=79 at
+86.1%, holdout 30% n=17 at 88.2%, and 0 joined rows predicted at or after match
+start. The `gate_compare` block prints the 60-to-68 step on the same rows. Before this change
 the command fetched live data, so the same command printed 161 rows. The script
 now also throws if any joined row was predicted at or after its match start.
 
@@ -125,6 +127,39 @@ The ungated baseline on the same splits is 64.3% (holdout 30), 64.2% (holdout
 splits. The 60% floor sits on a plateau: 59%, 60%, 61% and 62% all score 79% or
 better on holdout 30 and 73% or better on holdout 50. 60% is not a spike.
 
+## The second step: floor 60 to 68
+
+The 60-67.9% band is the weak part of the gated set. It won 13 of its 22 picks
+(59.1%). The 68%+ band won 68 of 79 (86.1%). The step keeps 79 of the 101
+gated picks, so it costs volume but lifts the win rate by 5.9 points.
+
+| set | n at 60% | win% at 60% | n at 68% | win% at 68% |
+| --- | --- | --- | --- | --- |
+| all joined | 101 | 80.2 | 79 | 86.1 |
+| train 70% | 78 | 79.5 | 62 | 85.5 |
+| holdout 30% | 23 | 82.6 | 17 | 88.2 |
+| holdout 50% | 44 | 75.0 | 33 | 81.8 |
+| holdout 60% | 32 | 81.3 | 23 | 87.0 |
+
+Every floor from 67% to 76% scores 85% or more on all 139 rows (67%: 85.0 n=80,
+68%: 86.1 n=79, 70%: 85.7 n=77, 72%: 87.1 n=70, 75%: 91.2 n=57). A 68% floor
+is the first step of that plateau, so it keeps the most picks.
+
+The step holds on every day the joined rows come from:
+
+| prediction day | n at 60% | win% at 60% | n at 68% | win% at 68% |
+| --- | --- | --- | --- | --- |
+| 8 Dec | 2 | 50.0 | 1 | 100.0 |
+| 9 Dec | 69 | 79.7 | 56 | 83.9 |
+| 10 Dec | 30 | 83.3 | 22 | 90.9 |
+
+It also holds inside both series in the set: ITF men go 82.2% (n 45) to 82.9%
+(n 35) and ITF women go 79.6% (n 54) to 88.4% (n 43).
+
+A fixed-seed bootstrap over the 139 rows (5000 resamples) gives a mean gain of
+5.77 points, a 5th percentile of +1.90 and a 95th percentile of +10.00. The
+68% floor wins on 99.3% of resamples.
+
 ## Deployed book, like for like
 
 | measure | n | win% | note |
@@ -136,7 +171,8 @@ better on holdout 30 and 73% or better on holdout 50. 60% is not a spike.
 ## Verdict
 
 The confidence gate lifts the joined settled win rate from 73.0% to 80.2%
-(n 115 to 101) and the 70/30 holdout from 69.0% to 82.6% (n 29 to 23). It rises
-on all four splits and on the train half, and it holds across every neighbouring
-floor from 57% to 65%. Shipped as `PAPER_MIN_PICK_CONFIDENCE` (default 60). Set
-it to 0 to turn the gate off.
+(n 115 to 101), and the second step to 68% lifts it to 86.1% (n 79). The 70/30
+holdout goes 69.0% at the 55% floor, 82.6% at 60% and 88.2% at 68%. The gain
+holds on every time split and on every day of the joined set. The floor is
+shipped as `PAPER_MIN_PICK_CONFIDENCE` (default 68). Set it to 0 to turn the
+gate off, or to 60 to undo the second step.

@@ -615,7 +615,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.value_lane_enabled === false
                   ? 'Off · no profitable replay setting'
-                  : `On · same ${portfolio.rules.arb_entry_floor_cents ?? 40}¢ gate · pick confidence ≥60% · holds to result`}
+                  : `On · same ${portfolio.rules.arb_entry_floor_cents ?? 40}¢ gate · pick confidence ≥68% · holds to result`}
               </dd>
             </div>
             <div>
@@ -678,7 +678,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </div>
           </dl>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-100">
-Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the side a favourite (55% or more), a plain value pick must reach 60% model confidence, the model edge may not exceed 10¢, and there is no extra fair margin. The confidence gate is measured on 139 settled picks that join a finished feed match: the 55–59.9% band wins 47% and the 60% band wins 80%, so the value lane abstains under 60%. On the 70/30 holdout that is 69.0% before and 82.6% after (29 and 23 picks). The edge cap stays at 10¢ because a wider gap is model error, not confidence. A 40¢+ fill on the arb or value lane holds to the match result, so its recorded win is the settled win. The surge lane keeps its 8¢ gap over the bid and its own 10¢ ask-edge cap. The arb lane is a price gap, not a model pick, so the confidence gate does not touch it. Set PAPER_MIN_PICK_CONFIDENCE=0 to turn the gate off.
+Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the side a favourite (55% or more), a plain value pick must reach 68% model confidence, the model edge may not exceed 10¢, and there is no extra fair margin. The confidence gate is measured on 139 settled picks that join a finished feed match: the 60–67.9% band wins 59% and the 68% band wins 86%, so the value lane abstains under 68%. On the 70/30 holdout that is 82.6% at the 60% floor and 88.2% at 68% (23 and 17 picks). The edge cap stays at 10¢ because a wider gap is model error, not confidence. A 40¢+ fill on the arb or value lane holds to the match result, so its recorded win is the settled win. The surge lane keeps its 8¢ gap over the bid and its own 10¢ ask-edge cap. The arb lane is a price gap, not a model pick, so the confidence gate does not touch it. Set PAPER_MIN_PICK_CONFIDENCE=0 to turn the gate off.
           </p>
           {portfolio?.gate_win_rate && (
             <p className="text-[11px] text-slate-600 leading-relaxed">

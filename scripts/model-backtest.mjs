@@ -38,7 +38,11 @@ const ARCHIVE = 'fixtures/feed-results.jsonl';
 const SETTLED = 'fixtures/settled-markets-1211.json';
 const LEDGER = 'data/prediction_ledger.json';
 const MODEL_FIX_AT = '2026-12-11T10:27:31.000Z';
-const SWEEP_FLOORS = [55, 57, 58, 59, 60, 61, 62, 65];
+const SWEEP_FLOORS = [55, 57, 58, 59, 60, 61, 62, 65, 66, 67, 68, 70, 72, 75];
+// The shipped confidence floor moved from 60 to 68 on 11 Dec. The compare block
+// below prints that one step from this command, on the same joined rows.
+const FLOOR_BEFORE = 60;
+const FLOOR_AFTER = 68;
 
 const args = process.argv.slice(2);
 const refresh = args.includes('--refresh');
@@ -356,6 +360,60 @@ async function main() {
     };
   });
 
+  // The shipped floor step: 60 to 68. Same joined rows, same time splits, day
+  // by day, plus a fixed-seed bootstrap over the rows.
+  const atFloor = (rows, floor) =>
+    table(
+      rows.filter((r) => confidence(r) >= floor),
+      modelProb,
+      `floor ${floor}%`
+    );
+  const wonPick = (r) => (modelProb(r) >= 0.5) === (aWon(r) === 1);
+  const dayKeys = [...new Set(sorted.map((r) => String(r.created_at).slice(0, 10)))].sort();
+  const gateCompare = {
+    floor_before: FLOOR_BEFORE,
+    floor_after: FLOOR_AFTER,
+    all_before: atFloor(sorted, FLOOR_BEFORE),
+    all_after: atFloor(sorted, FLOOR_AFTER),
+    train_before: atFloor(train, FLOOR_BEFORE),
+    train_after: atFloor(train, FLOOR_AFTER),
+    holdout_before: atFloor(holdout, FLOOR_BEFORE),
+    holdout_after: atFloor(holdout, FLOOR_AFTER),
+    holdout50_before: atFloor(holdout50, FLOOR_BEFORE),
+    holdout50_after: atFloor(holdout50, FLOOR_AFTER),
+    holdout60_before: atFloor(holdout60, FLOOR_BEFORE),
+    holdout60_after: atFloor(holdout60, FLOOR_AFTER),
+    days: dayKeys.map((day) => {
+      const rows = sorted.filter((r) => String(r.created_at).startsWith(day));
+      return { day, before: atFloor(rows, FLOOR_BEFORE), after: atFloor(rows, FLOOR_AFTER) };
+    }),
+  };
+  let seed = 7;
+  const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const deltas = [];
+  let better = 0;
+  for (let i = 0; i < 5000; i += 1) {
+    const sample = Array.from({ length: sorted.length }, () => sorted[Math.floor(rand() * sorted.length)]);
+    const a = sample.filter((r) => confidence(r) >= FLOOR_BEFORE);
+    const b = sample.filter((r) => confidence(r) >= FLOOR_AFTER);
+    if (!a.length || !b.length) continue;
+    const wa = (100 * a.filter(wonPick).length) / a.length;
+    const wb = (100 * b.filter(wonPick).length) / b.length;
+    deltas.push(wb - wa);
+    if (wb > wa) better += 1;
+  }
+  deltas.sort((x, y) => x - y);
+  const quantile = (p) =>
+    deltas.length ? round(deltas[Math.floor(p * (deltas.length - 1))], 2) : null;
+  gateCompare.bootstrap = {
+    draws: deltas.length,
+    mean_delta_pct: round(deltas.reduce((x, y) => x + y, 0) / deltas.length, 2),
+    p05_delta_pct: quantile(0.05),
+    p50_delta_pct: quantile(0.5),
+    p95_delta_pct: quantile(0.95),
+    share_after_better_pct: round((100 * better) / deltas.length),
+  };
+
   const out = {
     generated_at: new Date().toISOString(),
     command: 'node scripts/model-backtest.mjs --ledger-file=<ledger snapshot>',
@@ -373,6 +431,7 @@ async function main() {
     holdout60: table(holdout60, modelProb, 'holdout 60%'),
     calibration: calibration(sorted, modelProb),
     sweep,
+    gate_compare: gateCompare,
     records_with_live_score: ledger.filter((r) => r.live_score).length,
     records_with_non_level_score: ledger.filter(
       (r) =>
@@ -401,6 +460,28 @@ async function main() {
   console.log('\nsweep holdouts');
   const hoRows = sweep.flatMap((s) => [s.holdout, s.holdout50, s.holdout60]);
   printTable(hoRows);
+  console.log('\nconfidence floor 60 vs 68');
+  printTable([
+    gateCompare.all_before,
+    gateCompare.all_after,
+    gateCompare.holdout_before,
+    gateCompare.holdout_after,
+    gateCompare.holdout50_before,
+    gateCompare.holdout50_after,
+    gateCompare.holdout60_before,
+    gateCompare.holdout60_after,
+  ]);
+  for (const d of gateCompare.days) {
+    printTable([
+      { ...d.before, label: `${d.day} floor 60%` },
+      { ...d.after, label: `${d.day} floor 68%` },
+    ]);
+  }
+  const bs = gateCompare.bootstrap;
+  console.log(
+    `bootstrap ${bs.draws} draws: mean delta ${bs.mean_delta_pct} pts, ` +
+      `p05 ${bs.p05_delta_pct}, p95 ${bs.p95_delta_pct}, 68% better in ${bs.share_after_better_pct}%`
+  );
   console.log(`\nheld scores: ${out.records_with_live_score} records carry live_score`);
   printTable([out.prefix, out.shipped]);
 

@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-11T10:56:30.742Z",
+  "generated_at": "2026-12-11T13:08:41.503Z",
   "command": "node scripts/model-backtest.mjs --ledger-file=<ledger snapshot>",
   "feed_rows": 345,
   "settled_markets": 3776,
   "settled_events": 1888,
-  "ledger_graded": 627,
+  "ledger_graded": 625,
   "joined_records": 139,
   "lookahead_rows": 0,
   "model_fix_at": "2026-12-11T10:27:31.000Z",
@@ -904,8 +904,687 @@
           "actual_pct": 100
         }
       ]
+    },
+    {
+      "floor": 66,
+      "dropped": 54,
+      "all": {
+        "label": "floor 66% all",
+        "n": 85,
+        "model_win_pct": 82.4,
+        "market_win_pct": 82.4,
+        "brier_model": 0.1344,
+        "brier_market": 0.1341
+      },
+      "train": {
+        "label": "floor 66% train 70",
+        "n": 67,
+        "model_win_pct": 82.1,
+        "market_win_pct": 82.1,
+        "brier_model": 0.1378,
+        "brier_market": 0.1376
+      },
+      "holdout": {
+        "label": "floor 66% holdout 30",
+        "n": 18,
+        "model_win_pct": 83.3,
+        "market_win_pct": 83.3,
+        "brier_model": 0.1216,
+        "brier_market": 0.1208
+      },
+      "holdout50": {
+        "label": "floor 66% holdout 50",
+        "n": 35,
+        "model_win_pct": 77.1,
+        "market_win_pct": 77.1,
+        "brier_model": 0.1627,
+        "brier_market": 0.1618
+      },
+      "holdout60": {
+        "label": "floor 66% holdout 60",
+        "n": 24,
+        "model_win_pct": 83.3,
+        "market_win_pct": 83.3,
+        "brier_model": 0.1205,
+        "brier_market": 0.1208
+      },
+      "calibration": [
+        {
+          "bucket": "0-9%",
+          "n": 7,
+          "mean_pred_pct": 6.9,
+          "actual_pct": 14.3
+        },
+        {
+          "bucket": "10-19%",
+          "n": 15,
+          "mean_pred_pct": 15.5,
+          "actual_pct": 26.7
+        },
+        {
+          "bucket": "20-29%",
+          "n": 18,
+          "mean_pred_pct": 24.8,
+          "actual_pct": 11.1
+        },
+        {
+          "bucket": "30-39%",
+          "n": 5,
+          "mean_pred_pct": 32.9,
+          "actual_pct": 60
+        },
+        {
+          "bucket": "60-69%",
+          "n": 3,
+          "mean_pred_pct": 66.9,
+          "actual_pct": 66.7
+        },
+        {
+          "bucket": "70-79%",
+          "n": 16,
+          "mean_pred_pct": 74.4,
+          "actual_pct": 75
+        },
+        {
+          "bucket": "80-89%",
+          "n": 12,
+          "mean_pred_pct": 85.3,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "90-99%",
+          "n": 9,
+          "mean_pred_pct": 92.9,
+          "actual_pct": 100
+        }
+      ]
+    },
+    {
+      "floor": 67,
+      "dropped": 59,
+      "all": {
+        "label": "floor 67% all",
+        "n": 80,
+        "model_win_pct": 85,
+        "market_win_pct": 85,
+        "brier_model": 0.1235,
+        "brier_market": 0.1236
+      },
+      "train": {
+        "label": "floor 67% train 70",
+        "n": 63,
+        "model_win_pct": 84.1,
+        "market_win_pct": 84.1,
+        "brier_model": 0.129,
+        "brier_market": 0.1293
+      },
+      "holdout": {
+        "label": "floor 67% holdout 30",
+        "n": 17,
+        "model_win_pct": 88.2,
+        "market_win_pct": 88.2,
+        "brier_model": 0.1029,
+        "brier_market": 0.1023
+      },
+      "holdout50": {
+        "label": "floor 67% holdout 50",
+        "n": 33,
+        "model_win_pct": 81.8,
+        "market_win_pct": 81.8,
+        "brier_model": 0.1459,
+        "brier_market": 0.1454
+      },
+      "holdout60": {
+        "label": "floor 67% holdout 60",
+        "n": 23,
+        "model_win_pct": 87,
+        "market_win_pct": 87,
+        "brier_model": 0.1066,
+        "brier_market": 0.1071
+      },
+      "calibration": [
+        {
+          "bucket": "0-9%",
+          "n": 7,
+          "mean_pred_pct": 6.9,
+          "actual_pct": 14.3
+        },
+        {
+          "bucket": "10-19%",
+          "n": 15,
+          "mean_pred_pct": 15.5,
+          "actual_pct": 26.7
+        },
+        {
+          "bucket": "20-29%",
+          "n": 18,
+          "mean_pred_pct": 24.8,
+          "actual_pct": 11.1
+        },
+        {
+          "bucket": "30-39%",
+          "n": 2,
+          "mean_pred_pct": 31.9,
+          "actual_pct": 50
+        },
+        {
+          "bucket": "60-69%",
+          "n": 1,
+          "mean_pred_pct": 68.1,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "70-79%",
+          "n": 16,
+          "mean_pred_pct": 74.4,
+          "actual_pct": 75
+        },
+        {
+          "bucket": "80-89%",
+          "n": 12,
+          "mean_pred_pct": 85.3,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "90-99%",
+          "n": 9,
+          "mean_pred_pct": 92.9,
+          "actual_pct": 100
+        }
+      ]
+    },
+    {
+      "floor": 68,
+      "dropped": 60,
+      "all": {
+        "label": "floor 68% all",
+        "n": 79,
+        "model_win_pct": 86.1,
+        "market_win_pct": 86.1,
+        "brier_model": 0.1193,
+        "brier_market": 0.1196
+      },
+      "train": {
+        "label": "floor 68% train 70",
+        "n": 62,
+        "model_win_pct": 85.5,
+        "market_win_pct": 85.5,
+        "brier_model": 0.1238,
+        "brier_market": 0.1244
+      },
+      "holdout": {
+        "label": "floor 68% holdout 30",
+        "n": 17,
+        "model_win_pct": 88.2,
+        "market_win_pct": 88.2,
+        "brier_model": 0.1029,
+        "brier_market": 0.1023
+      },
+      "holdout50": {
+        "label": "floor 68% holdout 50",
+        "n": 33,
+        "model_win_pct": 81.8,
+        "market_win_pct": 81.8,
+        "brier_model": 0.1459,
+        "brier_market": 0.1454
+      },
+      "holdout60": {
+        "label": "floor 68% holdout 60",
+        "n": 23,
+        "model_win_pct": 87,
+        "market_win_pct": 87,
+        "brier_model": 0.1066,
+        "brier_market": 0.1071
+      },
+      "calibration": [
+        {
+          "bucket": "0-9%",
+          "n": 7,
+          "mean_pred_pct": 6.9,
+          "actual_pct": 14.3
+        },
+        {
+          "bucket": "10-19%",
+          "n": 15,
+          "mean_pred_pct": 15.5,
+          "actual_pct": 26.7
+        },
+        {
+          "bucket": "20-29%",
+          "n": 18,
+          "mean_pred_pct": 24.8,
+          "actual_pct": 11.1
+        },
+        {
+          "bucket": "30-39%",
+          "n": 1,
+          "mean_pred_pct": 31,
+          "actual_pct": 0
+        },
+        {
+          "bucket": "60-69%",
+          "n": 1,
+          "mean_pred_pct": 68.1,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "70-79%",
+          "n": 16,
+          "mean_pred_pct": 74.4,
+          "actual_pct": 75
+        },
+        {
+          "bucket": "80-89%",
+          "n": 12,
+          "mean_pred_pct": 85.3,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "90-99%",
+          "n": 9,
+          "mean_pred_pct": 92.9,
+          "actual_pct": 100
+        }
+      ]
+    },
+    {
+      "floor": 70,
+      "dropped": 62,
+      "all": {
+        "label": "floor 70% all",
+        "n": 77,
+        "model_win_pct": 85.7,
+        "market_win_pct": 85.7,
+        "brier_model": 0.1199,
+        "brier_market": 0.1201
+      },
+      "train": {
+        "label": "floor 70% train 70",
+        "n": 60,
+        "model_win_pct": 85,
+        "market_win_pct": 85,
+        "brier_model": 0.1247,
+        "brier_market": 0.1251
+      },
+      "holdout": {
+        "label": "floor 70% holdout 30",
+        "n": 17,
+        "model_win_pct": 88.2,
+        "market_win_pct": 88.2,
+        "brier_model": 0.1029,
+        "brier_market": 0.1023
+      },
+      "holdout50": {
+        "label": "floor 70% holdout 50",
+        "n": 32,
+        "model_win_pct": 81.3,
+        "market_win_pct": 81.3,
+        "brier_model": 0.1473,
+        "brier_market": 0.1466
+      },
+      "holdout60": {
+        "label": "floor 70% holdout 60",
+        "n": 23,
+        "model_win_pct": 87,
+        "market_win_pct": 87,
+        "brier_model": 0.1066,
+        "brier_market": 0.1071
+      },
+      "calibration": [
+        {
+          "bucket": "0-9%",
+          "n": 7,
+          "mean_pred_pct": 6.9,
+          "actual_pct": 14.3
+        },
+        {
+          "bucket": "10-19%",
+          "n": 15,
+          "mean_pred_pct": 15.5,
+          "actual_pct": 26.7
+        },
+        {
+          "bucket": "20-29%",
+          "n": 18,
+          "mean_pred_pct": 24.8,
+          "actual_pct": 11.1
+        },
+        {
+          "bucket": "70-79%",
+          "n": 16,
+          "mean_pred_pct": 74.4,
+          "actual_pct": 75
+        },
+        {
+          "bucket": "80-89%",
+          "n": 12,
+          "mean_pred_pct": 85.3,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "90-99%",
+          "n": 9,
+          "mean_pred_pct": 92.9,
+          "actual_pct": 100
+        }
+      ]
+    },
+    {
+      "floor": 72,
+      "dropped": 69,
+      "all": {
+        "label": "floor 72% all",
+        "n": 70,
+        "model_win_pct": 87.1,
+        "market_win_pct": 87.1,
+        "brier_model": 0.1116,
+        "brier_market": 0.1112
+      },
+      "train": {
+        "label": "floor 72% train 70",
+        "n": 53,
+        "model_win_pct": 86.8,
+        "market_win_pct": 86.8,
+        "brier_model": 0.1144,
+        "brier_market": 0.1141
+      },
+      "holdout": {
+        "label": "floor 72% holdout 30",
+        "n": 17,
+        "model_win_pct": 88.2,
+        "market_win_pct": 88.2,
+        "brier_model": 0.1029,
+        "brier_market": 0.1023
+      },
+      "holdout50": {
+        "label": "floor 72% holdout 50",
+        "n": 31,
+        "model_win_pct": 83.9,
+        "market_win_pct": 83.9,
+        "brier_model": 0.1359,
+        "brier_market": 0.1346
+      },
+      "holdout60": {
+        "label": "floor 72% holdout 60",
+        "n": 22,
+        "model_win_pct": 90.9,
+        "market_win_pct": 90.9,
+        "brier_model": 0.0887,
+        "brier_market": 0.0884
+      },
+      "calibration": [
+        {
+          "bucket": "0-9%",
+          "n": 7,
+          "mean_pred_pct": 6.9,
+          "actual_pct": 14.3
+        },
+        {
+          "bucket": "10-19%",
+          "n": 15,
+          "mean_pred_pct": 15.5,
+          "actual_pct": 26.7
+        },
+        {
+          "bucket": "20-29%",
+          "n": 14,
+          "mean_pred_pct": 23.6,
+          "actual_pct": 7.1
+        },
+        {
+          "bucket": "70-79%",
+          "n": 13,
+          "mean_pred_pct": 75.1,
+          "actual_pct": 76.9
+        },
+        {
+          "bucket": "80-89%",
+          "n": 12,
+          "mean_pred_pct": 85.3,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "90-99%",
+          "n": 9,
+          "mean_pred_pct": 92.9,
+          "actual_pct": 100
+        }
+      ]
+    },
+    {
+      "floor": 75,
+      "dropped": 82,
+      "all": {
+        "label": "floor 75% all",
+        "n": 57,
+        "model_win_pct": 91.2,
+        "market_win_pct": 91.2,
+        "brier_model": 0.0875,
+        "brier_market": 0.0874
+      },
+      "train": {
+        "label": "floor 75% train 70",
+        "n": 43,
+        "model_win_pct": 90.7,
+        "market_win_pct": 90.7,
+        "brier_model": 0.0916,
+        "brier_market": 0.092
+      },
+      "holdout": {
+        "label": "floor 75% holdout 30",
+        "n": 14,
+        "model_win_pct": 92.9,
+        "market_win_pct": 92.9,
+        "brier_model": 0.0746,
+        "brier_market": 0.0733
+      },
+      "holdout50": {
+        "label": "floor 75% holdout 50",
+        "n": 25,
+        "model_win_pct": 88,
+        "market_win_pct": 88,
+        "brier_model": 0.1128,
+        "brier_market": 0.1104
+      },
+      "holdout60": {
+        "label": "floor 75% holdout 60",
+        "n": 19,
+        "model_win_pct": 94.7,
+        "market_win_pct": 94.7,
+        "brier_model": 0.0656,
+        "brier_market": 0.0648
+      },
+      "calibration": [
+        {
+          "bucket": "0-9%",
+          "n": 7,
+          "mean_pred_pct": 6.9,
+          "actual_pct": 14.3
+        },
+        {
+          "bucket": "10-19%",
+          "n": 15,
+          "mean_pred_pct": 15.5,
+          "actual_pct": 26.7
+        },
+        {
+          "bucket": "20-29%",
+          "n": 9,
+          "mean_pred_pct": 22,
+          "actual_pct": 0
+        },
+        {
+          "bucket": "70-79%",
+          "n": 5,
+          "mean_pred_pct": 77.7,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "80-89%",
+          "n": 12,
+          "mean_pred_pct": 85.3,
+          "actual_pct": 100
+        },
+        {
+          "bucket": "90-99%",
+          "n": 9,
+          "mean_pred_pct": 92.9,
+          "actual_pct": 100
+        }
+      ]
     }
   ],
+  "gate_compare": {
+    "floor_before": 60,
+    "floor_after": 68,
+    "all_before": {
+      "label": "floor 60%",
+      "n": 101,
+      "model_win_pct": 80.2,
+      "market_win_pct": 80.2,
+      "brier_model": 0.1469,
+      "brier_market": 0.1467
+    },
+    "all_after": {
+      "label": "floor 68%",
+      "n": 79,
+      "model_win_pct": 86.1,
+      "market_win_pct": 86.1,
+      "brier_model": 0.1193,
+      "brier_market": 0.1196
+    },
+    "train_before": {
+      "label": "floor 60%",
+      "n": 78,
+      "model_win_pct": 79.5,
+      "market_win_pct": 79.5,
+      "brier_model": 0.1506,
+      "brier_market": 0.1504
+    },
+    "train_after": {
+      "label": "floor 68%",
+      "n": 62,
+      "model_win_pct": 85.5,
+      "market_win_pct": 85.5,
+      "brier_model": 0.1238,
+      "brier_market": 0.1244
+    },
+    "holdout_before": {
+      "label": "floor 60%",
+      "n": 23,
+      "model_win_pct": 82.6,
+      "market_win_pct": 82.6,
+      "brier_model": 0.1345,
+      "brier_market": 0.1339
+    },
+    "holdout_after": {
+      "label": "floor 68%",
+      "n": 17,
+      "model_win_pct": 88.2,
+      "market_win_pct": 88.2,
+      "brier_model": 0.1029,
+      "brier_market": 0.1023
+    },
+    "holdout50_before": {
+      "label": "floor 60%",
+      "n": 44,
+      "model_win_pct": 75,
+      "market_win_pct": 75,
+      "brier_model": 0.1747,
+      "brier_market": 0.1745
+    },
+    "holdout50_after": {
+      "label": "floor 68%",
+      "n": 33,
+      "model_win_pct": 81.8,
+      "market_win_pct": 81.8,
+      "brier_model": 0.1459,
+      "brier_market": 0.1454
+    },
+    "holdout60_before": {
+      "label": "floor 60%",
+      "n": 32,
+      "model_win_pct": 81.3,
+      "market_win_pct": 81.3,
+      "brier_model": 0.1405,
+      "brier_market": 0.1416
+    },
+    "holdout60_after": {
+      "label": "floor 68%",
+      "n": 23,
+      "model_win_pct": 87,
+      "market_win_pct": 87,
+      "brier_model": 0.1066,
+      "brier_market": 0.1071
+    },
+    "days": [
+      {
+        "day": "2026-12-08",
+        "before": {
+          "label": "floor 60%",
+          "n": 2,
+          "model_win_pct": 50,
+          "market_win_pct": 50,
+          "brier_model": 0.2269,
+          "brier_market": 0.2378
+        },
+        "after": {
+          "label": "floor 68%",
+          "n": 1,
+          "model_win_pct": 100,
+          "market_win_pct": 100,
+          "brier_model": 0.0853,
+          "brier_market": 0.1156
+        }
+      },
+      {
+        "day": "2026-12-09",
+        "before": {
+          "label": "floor 60%",
+          "n": 69,
+          "model_win_pct": 79.7,
+          "market_win_pct": 79.7,
+          "brier_model": 0.1529,
+          "brier_market": 0.152
+        },
+        "after": {
+          "label": "floor 68%",
+          "n": 56,
+          "model_win_pct": 83.9,
+          "market_win_pct": 83.9,
+          "brier_model": 0.132,
+          "brier_market": 0.132
+        }
+      },
+      {
+        "day": "2026-12-10",
+        "before": {
+          "label": "floor 60%",
+          "n": 30,
+          "model_win_pct": 83.3,
+          "market_win_pct": 83.3,
+          "brier_model": 0.1279,
+          "brier_market": 0.1283
+        },
+        "after": {
+          "label": "floor 68%",
+          "n": 22,
+          "model_win_pct": 90.9,
+          "market_win_pct": 90.9,
+          "brier_model": 0.0887,
+          "brier_market": 0.0884
+        }
+      }
+    ],
+    "bootstrap": {
+      "draws": 5000,
+      "mean_delta_pct": 5.77,
+      "p05_delta_pct": 1.9,
+      "p50_delta_pct": 5.65,
+      "p95_delta_pct": 10,
+      "share_after_better_pct": 99.3
+    }
+  },
   "records_with_live_score": 0,
   "records_with_non_level_score": 0,
   "prefix": {

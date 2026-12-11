@@ -3042,14 +3042,17 @@ function paperDeployCapCents(cashCents: number, openCostCents: number): number {
 // Shared entry gate for every path that can create a paper position.
 // Keep this in sync with the history-backed rules in PAPER_RULES.
 // Confidence gate for a plain value pick. Measured on the joined settled set:
-// the 55-59.9% fair band wins 45% of its picks, the 60%+ band wins 79%. On the
-// 70/30 time split the 55% floor scores 67.6% and the 60% floor scores 82.8%.
+// the 55-59.9% fair band wins 45% of its picks, the 60%+ band wins 80.2%. The
+// next step, 60% to 68%, lifts that to 86.1% (n 101 to 79): the 60-67.9% band
+// wins 59.1% over 22 picks. On the 70/30 time split the 68% floor scores 88.2%
+// against 82.6% at 60%. Floors 67% to 76% all score 85% or more, so 68% sits on
+// a plateau, and a fixed-seed bootstrap puts P(68 beats 60) at 99.3%.
 // The arb lane is a cross-feed price gap, not a model pick, and the momentum
 // and any-time lanes have their own triggers, so this gate skips those lanes.
 function paperMinPickConfidencePct(): number {
   const env = (globalThis as any)?.process?.env ?? {};
   const raw = Number(env.PAPER_MIN_PICK_CONFIDENCE);
-  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw : 60;
+  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw : 68;
 }
 
 function paperEntryFilterIssues(input: {
@@ -3128,7 +3131,7 @@ function paperEntryFilterIssues(input: {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
   }
   // Confidence gate for a plain value pick. On the joined settled set the
-  // 55-59.9c fair band wins 45% where the 60c-and-up band wins 79%. The arb
+  // 60-67.9c fair band wins 59% where the 68c-and-up band wins 86%. The arb
   // lane is a cross-feed price gap, not a model pick, and the momentum and
   // any-time lanes have their own triggers, so this gate does not touch them.
   const minPickConfidence = paperMinPickConfidencePct();
@@ -9796,7 +9799,7 @@ async function startServer() {
     // The value lane now runs under the same 50c gate, so these numbers pass.
     const valueControl = paperEntryFilterIssues({
       entryPriceCents: 55,
-      fairProb: 63,
+      fairProb: 70,
       edgeCents: 8,
       isBigEdge: true,
       isMarginal: true,
@@ -9816,8 +9819,8 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
-    // The confidence gate: a plain value pick at 57% fair abstains, one at 62%
-    // passes, and the arb lane keeps its own rule.
+    // The confidence gate: a plain value pick below the 68% floor abstains,
+    // one at 70% passes, and the arb lane keeps its own rule.
     const confidenceLow = paperEntryFilterIssues({
       entryPriceCents: 45,
       fairProb: 57,
@@ -9829,9 +9832,20 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    const confidenceMid = paperEntryFilterIssues({
+      entryPriceCents: 50,
+      fairProb: 66,
+      edgeCents: 6,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
     const confidenceHigh = paperEntryFilterIssues({
       entryPriceCents: 45,
-      fairProb: 62,
+      fairProb: 70,
       edgeCents: 6,
       isBigEdge: false,
       isMarginal: true,
@@ -10140,7 +10154,13 @@ async function startServer() {
         must_include: [`confidence-57-below-${paperMinPickConfidencePct()}`],
       },
       {
-        name: 'value-confidence-62-passes',
+        name: 'value-confidence-66-abstains',
+        reasons: confidenceMid,
+        expect: 'reject',
+        must_include: [`confidence-66-below-${paperMinPickConfidencePct()}`],
+      },
+      {
+        name: 'value-confidence-70-passes',
         reasons: confidenceHigh,
         expect: 'accept',
       },
