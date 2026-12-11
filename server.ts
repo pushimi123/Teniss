@@ -265,8 +265,9 @@ async function fetchKalshiJson<T>(
       signal: controller.signal,
     });
 
-    if (res.status === 429 && attempt < 5) {
-      await sleep(550 * (attempt + 1));
+    if (res.status === 429 && attempt < 6) {
+      // Exponential, with jitter, so two isolates cannot retry in lockstep.
+      await sleep(500 * 2 ** attempt + Math.floor(Math.random() * 250));
       return fetchKalshiJson<T>(endpointPath, query, attempt + 1);
     }
 
@@ -6133,14 +6134,24 @@ async function getOpenMatchSeriesTickers(): Promise<string[]> {
   return setCached('open_match_series', merged, 10 * 60 * 1000);
 }
 
-// Series the last open board could not read. A failed read used to drop a
-// series from the board with no trace, which defeats discovery: the one series
-// nobody notices missing is the new series. It is set by the board build that
-// reports it, never by a later settled-board read.
-let lastOpenBoardSeriesFailures: string[] = [];
+export interface SeriesFetchFailure {
+  series_ticker: string;
+  error: string;
+}
 
-export function getOpenBoardSeriesFailures(): string[] {
-  return [...lastOpenBoardSeriesFailures];
+// Series the last open board could not read, with the reason. A failed read
+// used to drop a series from the board with no trace, which defeats discovery:
+// the one series nobody notices missing is the new series. It is set by the
+// board build that reports it, never by a later settled-board read.
+let lastOpenBoardSeriesFailures: SeriesFetchFailure[] = [];
+
+export function getOpenBoardSeriesFailures(): SeriesFetchFailure[] {
+  return lastOpenBoardSeriesFailures.map((f) => ({ ...f }));
+}
+
+function errorText(err: unknown, max = 160): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw.length > max ? raw.slice(0, max) : raw;
 }
 
 async function fetchSeriesRawEvents(
@@ -6176,7 +6187,7 @@ async function fetchEventsForSeriesList(
   status: 'open' | 'settled',
   limitPerSeries?: number,
   pagesPerSeries = 1,
-  onFailures?: (failed: string[]) => void
+  onFailures?: (failed: SeriesFetchFailure[]) => void
 ) {
   const seriesList = await getTennisSeriesList();
   const seriesMap = new Map(seriesList.map((s) => [s.ticker, s]));
@@ -6192,8 +6203,10 @@ async function fetchEventsForSeriesList(
     }
   };
 
-  const failedTickers: string[] = [];
-  const batchSize = 4;
+  const failedTickers: SeriesFetchFailure[] = [];
+  // Three at a time with a longer pause: the deployed Worker shares its egress
+  // address, so a burst of 4 reads is the first thing Kalshi rate-limits.
+  const batchSize = 3;
   for (let i = 0; i < seriesTickers.length; i += batchSize) {
     const batch = seriesTickers.slice(i, i + batchSize);
     const results = await Promise.allSettled(
@@ -6206,29 +6219,29 @@ async function fetchEventsForSeriesList(
     for (let k = 0; k < results.length; k++) {
       const r = results[k];
       if (r.status !== 'fulfilled') {
-        failedTickers.push(batch[k]);
+        failedTickers.push({ series_ticker: batch[k], error: errorText(r.reason) });
         continue;
       }
       pushSeries(r.value.seriesTicker, r.value.rawEvents);
     }
 
     if (i + batchSize < seriesTickers.length) {
-      await sleep(220);
+      await sleep(300);
     }
   }
 
   // One more pass, one series at a time with a pause. A rate-limited series is
   // usually ready a second later, and a silent drop is worse than a slow board.
-  const stillFailed: string[] = [];
-  for (const seriesTicker of failedTickers) {
-    await sleep(500);
+  const stillFailed: SeriesFetchFailure[] = [];
+  for (const failure of failedTickers) {
+    await sleep(1200);
     try {
       pushSeries(
-        seriesTicker,
-        await fetchSeriesRawEvents(seriesTicker, status, limit, pagesPerSeries)
+        failure.series_ticker,
+        await fetchSeriesRawEvents(failure.series_ticker, status, limit, pagesPerSeries)
       );
-    } catch {
-      stillFailed.push(seriesTicker);
+    } catch (err) {
+      stillFailed.push({ series_ticker: failure.series_ticker, error: errorText(err) });
     }
   }
   onFailures?.(stillFailed);
@@ -7413,7 +7426,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
       // reports this so a rise in the scanned surface is provable, and the
       // failed list so a thin board is not mistaken for a quiet market.
       let openSeriesScanned: string[] = [];
-      let openSeriesFailed: string[] = [];
+      let openSeriesFailed: SeriesFetchFailure[] = [];
 
       if (status === 'open') {
         // Page through every live moneyline series. The old single 50-event
@@ -7421,7 +7434,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         // past 50 events; the 200-event page and 3 pages hold 600 events per
         // series, and discovery adds a series Kalshi lists after a deploy.
         openSeriesScanned = await getOpenMatchSeriesTickers();
-        let matchSeriesFailed: string[] = [];
+        let matchSeriesFailed: SeriesFetchFailure[] = [];
         const matchEvents = await fetchEventsForSeriesList(
           openSeriesScanned,
           'open',
@@ -7436,7 +7449,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           ? null
           : getCached<ReturnType<typeof normalizeEvent>[]>('open_futures_events');
         if (!futuresEvents) {
-          let futuresSeriesFailed: string[] = [];
+          let futuresSeriesFailed: SeriesFetchFailure[] = [];
           futuresEvents = await fetchEventsForSeriesList(
             CORE_FUTURES_SERIES,
             'open',
@@ -7447,7 +7460,12 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
             }
           );
           setCached('open_futures_events', futuresEvents, 60 * 1000);
-          openSeriesFailed = [...new Set([...matchSeriesFailed, ...futuresSeriesFailed])];
+          const seen = new Set<string>();
+          openSeriesFailed = [...matchSeriesFailed, ...futuresSeriesFailed].filter((f) => {
+            if (seen.has(f.series_ticker)) return false;
+            seen.add(f.series_ticker);
+            return true;
+          });
         } else {
           openSeriesFailed = matchSeriesFailed;
         }
