@@ -1,0 +1,57 @@
+// Live probe: run N consecutive scans on the deployed site and print the
+// per-build market accounting, so fetch-to-gate losses are visible.
+const base = process.env.BASE || 'https://court-tape-teafu1.freebuff.site';
+const cycles = Number(process.argv[2] || 3);
+const gapMs = Number(process.argv[3] || 45000);
+const tag = process.argv[4] || 'A';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+for (let i = 1; i <= cycles; i++) {
+  const started = Date.now();
+  let d = null;
+  try {
+    const res = await fetch(`${base}/api/kalshi/tennis/paper/scan`, {
+      signal: AbortSignal.timeout(240000),
+    });
+    d = await res.json();
+  } catch (err) {
+    console.log(`${tag}${i} ERROR ${err.message}`);
+    continue;
+  }
+  const c = d.coverage || {};
+  const a = c.accounting || {};
+  const plan = c.series_plan || {};
+  const fut = c.futures || {};
+  const row = {
+    cycle: `${tag}${i}`,
+    at: d.scan_history?.[0]?.at,
+    ms: Date.now() - started,
+    events: c.board_events,
+    markets: c.board_markets,
+    series: c.series_requested,
+    skipped: (plan.skipped || []).length,
+    failed: (c.series_fetch_failed || []).length,
+    fetches: c.outbound_fetches,
+    paging_truncated: (c.paging_truncated || []).length,
+    fetched_markets: a.fetched_markets,
+    excluded_markets: a.excluded_markets,
+    quote_less: a.quote_less_markets,
+    judged: a.judged_markets,
+    held: a.held_open_markets,
+    traded: a.traded_closed_markets,
+    fresh: a.fresh_markets,
+    passed: a.fresh_passed,
+    failed_gate: a.fresh_failed,
+    identity: a.identity,
+    futures_mode: fut.mode,
+    futures_events: fut.snapshot_events,
+    futures_stale: (fut.stale_series || []).length,
+    futures_expired: fut.expired_rows,
+    placed: d.scan_history?.[0]?.placed,
+  };
+  console.log(JSON.stringify(row));
+  const fs = await import('node:fs');
+  fs.writeFileSync(`/tmp/${tag}${i}.json`, JSON.stringify(d));
+  if (i < cycles) await sleep(gapMs);
+}

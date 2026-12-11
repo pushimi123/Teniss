@@ -6274,8 +6274,15 @@ let lastOpenBoardSeriesFailures: SeriesFetchFailure[] = [];
 
 // Series whose event page still had a cursor when the page limit ran out. A
 // truncated series is a silent tail drop inside a single series, so it is
-// reported next to the failed reads.
-let lastPagingTruncated: string[] = [];
+// reported next to the failed reads. The open board and the settled board keep
+// separate lists: a settled read must not look like an open-board loss.
+type PagingTruncation = {
+  series_ticker: string;
+  pages_read: number;
+  last_page_events: number;
+};
+let lastPagingTruncated: PagingTruncation[] = [];
+let lastSettledPagingTruncated: PagingTruncation[] = [];
 
 // What the last open board build did with futures. A report needs this to show
 // futures stayed reachable inside the subrequest budget.
@@ -6326,6 +6333,8 @@ async function fetchSeriesRawEvents(
 ): Promise<RawKalshiEvent[]> {
   const collected: RawKalshiEvent[] = [];
   let cursor = '';
+  let pagesRead = 0;
+  let lastPageEvents = 0;
   for (let page = 0; page < pagesPerSeries; page++) {
     const query: Record<string, string | number> = {
       series_ticker: seriesTicker,
@@ -6339,13 +6348,19 @@ async function fetchSeriesRawEvents(
       query
     );
     collected.push(...(res.events || []));
+    pagesRead = page + 1;
+    lastPageEvents = (res.events || []).length;
     cursor = res.cursor || '';
-    if (!cursor || (res.events || []).length === 0) break;
+    if (!cursor || lastPageEvents === 0) break;
     if (page + 1 < pagesPerSeries) await sleep(140);
   }
   // A cursor left after the last page means the series held more events than
   // the build read. Report it instead of losing the tail quietly.
-  if (cursor) lastPagingTruncated.push(seriesTicker);
+  if (cursor) {
+    const row = { series_ticker: seriesTicker, pages_read: pagesRead, last_page_events: lastPageEvents };
+    if (status === 'open') lastPagingTruncated.push(row);
+    else lastSettledPagingTruncated.push(row);
+  }
   return collected;
 }
 
@@ -7750,6 +7765,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
 
         events = futuresEvents ? [...matchEvents, ...futuresEvents] : [...matchEvents];
       } else {
+        lastSettledPagingTruncated = [];
         events = await fetchEventsForSeriesList(CORE_SETTLED_SERIES, 'settled', 30);
       }
 
@@ -8328,6 +8344,7 @@ async function startServer() {
       const FRESH_DETAIL_CAP = 400;
       const round1 = (n: number) => Math.round(n * 10) / 10;
       const freshMarketRows: Array<Record<string, unknown>> = [];
+      const heldMarketRows: Array<Record<string, unknown>> = [];
       const accounting = {
         fetched_events: events.length,
         fetched_markets: 0,
@@ -8617,6 +8634,17 @@ async function startServer() {
           const tradedBeforeRow = tradedEventTickers.has(ev.event_ticker);
           if (heldOpenRow) {
             accounting.held_open_markets += 1;
+            if (heldMarketRows.length < 40) {
+              const holder = openPositions.find((p) => p.event_ticker === ev.event_ticker);
+              heldMarketRows.push({
+                event_ticker: ev.event_ticker,
+                market_ticker: m.ticker,
+                position_id: holder?.id ?? null,
+                position_market_ticker: holder?.market_ticker ?? null,
+                same_market: holder?.market_ticker === m.ticker,
+                opened_at: holder?.opened_at ?? null,
+              });
+            }
           } else if (tradedBeforeRow) {
             accounting.traded_closed_markets += 1;
           } else {
@@ -8810,12 +8838,14 @@ async function startServer() {
           series_requested: (await getOpenMatchSeriesTickers()).length,
           series_plan: getOpenSeriesPlan(),
           paging_truncated: [...lastPagingTruncated],
+          paging_truncated_settled: [...lastSettledPagingTruncated],
           series_fetch_failed: getOpenBoardSeriesFailures(),
           outbound_fetches: outboundFetchCount,
           futures: getLastFuturesBuild(),
           accounting: {
             ...accounting,
             fresh_markets_detail: freshMarketRows,
+            held_markets_detail: heldMarketRows,
           },
           series_activity: activityBefore,
           evaluated_events: evaluatedEvents,
