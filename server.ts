@@ -8553,16 +8553,16 @@ async function startServer() {
         // Literal reading: is the feed's last match update earlier than the
         // market's last price change?
         feed_updated_before_price: hasPriceTime && Number.isFinite(feedMs) ? feedMs < updatedMs : null,
-        // The useful number: how far the price sits behind the feed. A positive
-        // value means the feed already reported a score the price has not moved
-        // on since.
-        price_lag_ms: hasPriceTime && Number.isFinite(feedMs) ? feedMs - updatedMs : null,
+        // How much older the Kalshi price is than the feed's last match update.
+        // A positive value means the last price change predates the feed's
+        // news, so the price cannot hold that news yet.
+        kalshi_price_older_ms: hasPriceTime && Number.isFinite(feedMs) ? feedMs - updatedMs : null,
       });
     }
     rows.sort(
       (x, y) =>
         Number(y.feed_state === 'in') - Number(x.feed_state === 'in') ||
-        Number(y.price_lag_ms ?? -1) - Number(x.price_lag_ms ?? -1)
+        Number(y.kalshi_price_older_ms ?? -1) - Number(x.kalshi_price_older_ms ?? -1)
     );
     res.json({
       generated_at: new Date().toISOString(),
@@ -8584,9 +8584,19 @@ async function startServer() {
         events_priced: byEvent.size,
         joined: rows.length,
         live_joined: rows.filter((r) => r.feed_state === 'in').length,
+        feed_state_counts: {
+          pre: rows.filter((r) => r.feed_state === 'pre').length,
+          in: rows.filter((r) => r.feed_state === 'in').length,
+          post: rows.filter((r) => r.feed_state === 'post').length,
+        },
         feed_earlier_than_price: rows.filter((r) => r.feed_updated_before_price === true).length,
-        prices_lagging_feed: rows.filter((r) => Number(r.price_lag_ms) > 30_000).length,
-        max_price_lag_ms: rows.reduce((m, r) => Math.max(m, Number(r.price_lag_ms) || 0), 0),
+        prices_older_than_feed: rows.filter((r) => Number(r.kalshi_price_older_ms) > 30_000).length,
+        live_prices_older_than_feed: rows.filter(
+          (r) => r.feed_state === 'in' && Number(r.kalshi_price_older_ms) > 30_000
+        ).length,
+        max_live_price_older_ms: rows
+          .filter((r) => r.feed_state === 'in')
+          .reduce((m, r) => Math.max(m, Number(r.kalshi_price_older_ms) || 0), 0),
         rows: rows.slice(0, 25),
       },
       probes: await probeFastFeeds(),
