@@ -95,9 +95,9 @@ read from the live pages.
 | where | label | value | computed from |
 | --- | --- | --- | --- |
 | Board, fourth tile | Scored Live Rate | 69.1%, 96W–43L, n=139 | `scored_live` in `/api/kalshi/tennis/predictions`, the same rule as the scored endpoint: `scored === true`, joined to a settled event and a finished feed match, one row per event |
-| Board, tile sub-line | All graded rows | 72.2%, 462 right · 178 wrong | `summary.accuracy_pct`: every graded row, including post-start and unflagged rows |
+| Board, tile sub-line | All graded rows | 72.2%, 462 right · 178 wrong (13:58 check; this number moves as matches settle) | `summary.accuracy_pct`: every graded row, including post-start and unflagged rows |
 | History, first tile | Scored Live Rate | 69.1%, 96W–43L, n=139 | the same `scored_live` block |
-| History, second tile | All Graded Rows | 72.2%, 462 right · 178 wrong (Kalshi 73.1%) | `summary.accuracy_pct`, all graded rows |
+| History, second tile | All Graded Rows | 72.2%, 462 right · 178 wrong (Kalshi 73.1%; 13:58 check) | `summary.accuracy_pct`, all graded rows |
 | History, accuracy chart | Self-Learning Accuracy Trajectory | varies | all graded rows, labelled `not the scored live rate` |
 | History, calibration chart | Realized win rate | varies | all graded rows, labelled as such |
 | Paper page | Paper Fill Win Rate & Profit Factor | 47.6%, 138W–152L | paper fills, not model predictions |
@@ -109,8 +109,10 @@ keeps only flag-true rows that join a settled event and a finished feed match:
 flagged false (written after the start) and the 402 unflagged rows. The 402 have
 no determinable start time: they are same-day rows with no feed match, so the
 flag rule cannot date them. They stay unflagged and are excluded from the scored
-rate. That is why 72.2% over 640 graded rows is not the live scored number, and
-why the site no longer shows it under a model-accuracy label.
+rate. That is why 72.2% over 640 graded rows at the 13:58 check is not the live scored
+number, and why the site no longer shows it under a model-accuracy label. The
+all-graded figure moves as matches settle; the scored rate held at 69.1% with
+n=139 through the 60% check.
 
 No number uses a timestamp fallback. The tile reads the same `scored_live` block
 that the scored endpoint computes, so the two cannot disagree.
