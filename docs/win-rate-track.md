@@ -16,6 +16,7 @@ rows. A change ships only if the holdout win-rate gain is material and stable.
 | 5 | 11 Dec | anytime-profit lane measured against its gate exemptions | 48.5% (n 33), -58c; the 40c+ subset wins 69.2% (n 13) | - | replaced by #6 |
 | 6 | 11 Dec | anytime-profit lane now applies the shared 40c price and 55% fair floors; the ITF bid-band override is deleted | lane 75.0% (n 8), +145c, was 48.5% (n 33), -58c; the kept 55-68% band wins 71.4% and +136c | - | shipped, `dde45d1` |
 | 7 | 11 Dec | value and under-20 audit; the arb lane is now ITF-only | accepted book 77.5% (n 40), +780c, against 48.0% (n 296), -224c; arb 70.0% (n 20), +317c, was 46.6% (n 73), -392c | - | shipped, this build |
+| 8 | 11 Dec | model-support gate: skip every DOUBLES series on every lane, because the model ledger has no doubles row | accepted book 81.1% (n 37), +822c, against 77.5% (n 40), +780c; full book 49.1% (n 287) against 48.0% (n 296); doubles book 11.1% (n 9), -314c | test half 81.8% (n 33) against 77.8% (n 36); fit half unchanged at 75.0% (n 4) | shipped, this build |
 
 ## Why the 68% floor
 
@@ -365,6 +366,94 @@ The accepted book wins 77.5% against 48.0% on all 296 closed fills, a gain of
 fills, 13.5%, so the rate describes the final gate, not every fill. The samples
 are small: value 11, arb 20, anytime 8, and only 4 non-ITF arb fills. Treat the
 rate as a direction until more fills close under these rules.
+
+## Model-support gate and the loss audit, 11 Dec
+
+Run: `node scripts/paper-model-support.mjs --book-file=out/paper-archive-live-1211c.json`.
+Output: `out/paper-model-support-2026-12-11.json`. Camera-ready rule block in
+`shared/arb-exit-bands.json` under `market_support_2026_12_11`.
+
+The accepted book has **9 losses, not 17**: 31-9 over 40 fills. The 17-loss
+figure in the mission brief does not match the book.
+
+### Where the full book loses
+
+296 closed fills, 142-154, 48.0%, -224c. The loss clusters are entry-time
+conditions, and the live gates already reject most of them:
+
+| slice | fills | W-L | win% | PnL | live gate today |
+| --- | --- | --- | --- | --- | --- |
+| price under 40c | 206 | 75-131 | 36.4 | -796c | rejected by the shared 40c floor |
+| ask depth under 10 | 87 | 40-47 | 46.0 | -498c | mostly under the floor or thin |
+| taker execution | 73 | 34-39 | 46.6 | -392c | legacy path; new fills use maker |
+| Challenger | 52 | 20-32 | 38.5 | -233c | arb lane is ITF-only; value has no non-ITF fills |
+| DOUBLES series | 9 | 1-8 | 11.1 | -314c | **open until this change** |
+
+A filter cannot rewrite closed fills, so the full-book rate stays 48.0%. What a
+gate can do is stop the markets that keep losing. The full book's one
+unfiltered cluster is doubles.
+
+### The accepted book's 9 losses
+
+| lane | fills | losses | loss detail |
+| --- | --- | --- | --- |
+| arb | 20 | 6 | prices 53-67, fair 68.2-79.6, edge 7.8-15.2; 2 doubles |
+| anytime-profit | 8 | 2 | 47c/61.1% and 55c/63.5% |
+| value | 11 | 1 | 71c/77.0%, settled loss |
+
+No pair of entry-time features separates these 9 from the 31 wins. The same
+price, fair, edge, tour and spread shapes appear on both sides. For example,
+64c/72.3%/8.3c lost while 59c/68.2%/9.2c and 65c/74.4%/9.4c won; 71c/77.0%/5.0c
+lost while 71c/77.2%/5.2c won. The only repeated loss pattern is DOUBLES: 3
+accepted fills, 1-2, -42c, and 2 of the 3 losses were wide, thin books bought
+at the ask (a 37c mid against a 60c ask, and a 68c mid against a 53c ask).
+
+### The rule
+
+A market whose series has no model prediction row is not a model pick. The
+prediction ledger has 302 rows and no row for `KXITFDOUBLES`, `KXITFWDOUBLES`
+or `KXATPCHALLENGERDOUBLES`; every singles series has rows. The gate is
+`paperMarketSupportIssue`, called by the value, arb and any-time lanes and by
+the entry check. It returns `doubles-no-model-row`.
+
+### Evidence, before and after
+
+| book | before | after | change |
+| --- | --- | --- | --- |
+| accepted | 40, 31-9, 77.5%, +780c | 37, 30-7, 81.1%, +822c | +3.6 pts, +42c, 3 fewer fills |
+| full closed | 296, 48.0%, -224c | 287, 49.1%, +90c | +1.1 pts, +314c |
+| doubles cohort | 9, 1-8, 11.1%, -314c | removed | - |
+| test half (after 12-09T12:45) | 36, 28-8, 77.8%, +791c | 33, 27-6, 81.8%, +833c | +4.0 pts |
+| fit half (before the cut) | 4, 3-1, 75.0% | 4, 3-1, 75.0% | unchanged |
+
+The gate removes 3 accepted fills: 1 win (+50c) and 2 losses (-92c). The
+removed profit is smaller than the removed loss. Wilson 95% on the new accepted
+rate is 65.8% to 90.5%, against 62.5% to 87.7% on the old rate.
+
+### Honest limits
+
+- All 9 doubles fills fall after the chronological cut, so the fit half cannot
+  validate the rule. The rule comes from model coverage and from the doubles
+  book's 1-8 record; it is not fitted on the paper sample it is scored on.
+- +3.6 points on 37 fills is inside the Wilson range of the old rule. It is a
+  direction, not a proven large effect. The 10 Dec holdout reverted
+  `no_doubles` when the sample was one fill; this is the retest with nine.
+- No gate lifts the accepted book above about 82% while keeping 35 or more
+  fills. The remaining 7 singles losses have no common entry-time signature, so
+  a materially higher rate needs a new information source (withdrawal or
+  retirement news, an in-play score at entry, or a doubles-specific model),
+  not another threshold.
+
+### Rejected candidates
+
+| candidate | effect on the accepted book | decision |
+| --- | --- | --- |
+| edge cap 15c (from 20c) | drops 1 fill, 1-0, +44c; 36, 29-7, 80.6%, +778c | reject: lowers the rate and removes profit |
+| fair floor 60% | drops 3 fills, 3-0, +61c | reject: removes 3 winners |
+| price floor 50c | drops 5 fills, 4-1, +119c; 32, 26-6, 81.3%, +703c | reject: cosmetic +0.2 pts for 5 fills and 119c of profit |
+| Challenger ban | removes 3 anytime fills, 2-1, +67c | reject: removes profit |
+| hold under 6h | not known at entry | reject: look-ahead |
+| entry hour or day | no stable direction across halves | reject: noise |
 
 ## The scored row: first pre-match prediction only
 

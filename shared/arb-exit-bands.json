@@ -225,6 +225,21 @@
     "edge_above_15": { "bets": 11, "win_rate_pct": 18.2, "pnl_cents": -238 },
     "note": "A settlement hold wins about as often as its entry price. Higher prices and a capped model edge raise the win rate; a 15c+ model edge marks a stale quote."
   },
+  "market_support_2026_12_11": {
+    "changed_at": "2026-12-11T16:30:00Z",
+    "rule": "skip every market whose series the model does not cover; today that is every DOUBLES series, on every lane",
+    "why_this_rule": "The 302-row prediction ledger has graded rows for every singles series and no row at all for KXITFDOUBLES, KXITFWDOUBLES or KXATPCHALLENGERDOUBLES. A doubles price therefore has no model support, and the closed book agrees: 9 doubles fills won 1 and lost 8 for -314c (11.1%), against 141-146 (49.1%) and +90c for the 287 singles fills. Inside the accepted book the gate removes 3 fills (1 win, 2 losses) and 42c of loss, taking the book from 31-9 (77.5%, +780c) to 30-7 (81.1%, +822c). Two of the removed rows were wide, thin books bought at the ask: Minor / Minor showed a 37c mid against a 60c ask, and Desai / Yuldasheva a 68c mid against a 53c ask.",
+    "book": "out/paper-archive-live-1211c.json (live /paper/archive, 296 closed fills)",
+    "script": "scripts/paper-model-support.mjs",
+    "report": "out/paper-model-support-2026-12-11.json",
+    "doubles_cohort": { "fills": 9, "wins": 1, "losses": 8, "win_rate_pct": 11.1, "pnl_cents": -314, "wilson_95": [2.0, 43.5] },
+    "singles_book": { "fills": 287, "wins": 141, "losses": 146, "win_rate_pct": 49.1, "pnl_cents": 90 },
+    "accepted_before": { "fills": 40, "wins": 31, "losses": 9, "win_rate_pct": 77.5, "pnl_cents": 780, "wilson_95": [62.5, 87.7] },
+    "accepted_after": { "fills": 37, "wins": 30, "losses": 7, "win_rate_pct": 81.1, "pnl_cents": 822, "wilson_95": [65.8, 90.5] },
+    "removed": { "fills": 3, "wins": 1, "losses": 2, "pnl_cents": -42 },
+    "split": { "cut_opened_at": "2026-12-09T12:45:53.911Z", "before_test": { "fills": 36, "win_rate_pct": 77.8 }, "after_test": { "fills": 33, "win_rate_pct": 81.8 }, "before_fit": { "fills": 4, "win_rate_pct": 75.0 }, "after_fit": { "fills": 4, "win_rate_pct": 75.0 } },
+    "caveat": "All 9 doubles fills sit after the chronological cut, so the fit half never saw this market type and cannot validate the rule. The rule rests on model coverage (0 of 302 ledger rows are doubles) and on the doubles book's 1-8 record, not on a fitted paper sample. The accepted lift is +3.6 points on 3 fewer fills, inside the Wilson range of the old rule; it is a direction, not a proven effect. The 10 Dec holdout reverted no_doubles when the sample was one fill; this is the retest with nine."
+  },
   "bands": [
     {
       "lo": 10,

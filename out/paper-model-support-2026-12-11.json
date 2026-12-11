@@ -1,0 +1,203 @@
+{
+  "generated_at": "2026-12-11T16:23:16.119Z",
+  "source": "out/paper-archive-live-1211c.json",
+  "raw_count": 310,
+  "rule": "skip DOUBLES series on every lane: the model ledger has no prediction row for them",
+  "full_book": {
+    "n": 296,
+    "wins_count": 142,
+    "losses_count": 154,
+    "win_rate_pct": 48,
+    "pnl_cents": -224,
+    "roi_pct": -1.8,
+    "wilson_95": [
+      42.3,
+      53.7
+    ]
+  },
+  "doubles_cohort": {
+    "n": 9,
+    "wins_count": 1,
+    "losses_count": 8,
+    "win_rate_pct": 11.1,
+    "pnl_cents": -314,
+    "roi_pct": -63.7,
+    "wilson_95": [
+      2,
+      43.5
+    ]
+  },
+  "singles_book": {
+    "n": 287,
+    "wins_count": 141,
+    "losses_count": 146,
+    "win_rate_pct": 49.1,
+    "pnl_cents": 90,
+    "roi_pct": 0.7,
+    "wilson_95": [
+      43.4,
+      54.9
+    ]
+  },
+  "accepted_before": {
+    "n": 40,
+    "wins_count": 31,
+    "losses_count": 9,
+    "win_rate_pct": 77.5,
+    "pnl_cents": 780,
+    "roi_pct": 22.2,
+    "wilson_95": [
+      62.5,
+      87.7
+    ]
+  },
+  "accepted_after": {
+    "n": 37,
+    "wins_count": 30,
+    "losses_count": 7,
+    "win_rate_pct": 81.1,
+    "pnl_cents": 822,
+    "roi_pct": 24.5,
+    "wilson_95": [
+      65.8,
+      90.5
+    ]
+  },
+  "gate_removed": {
+    "fills": {
+      "n": 3,
+      "wins_count": 1,
+      "losses_count": 2,
+      "win_rate_pct": 33.3,
+      "pnl_cents": -42,
+      "roi_pct": -25.1,
+      "wilson_95": [
+        6.1,
+        79.2
+      ]
+    },
+    "detail": [
+      {
+        "opened_at": "2026-12-10T07:28:46.343Z",
+        "lane": "arb",
+        "series_ticker": "KXITFDOUBLES",
+        "entry_price_cents": 48,
+        "fair_pct": 55.8,
+        "edge_cents": 7.8,
+        "pnl_cents": 50
+      },
+      {
+        "opened_at": "2026-12-10T08:00:35.144Z",
+        "lane": "arb",
+        "series_ticker": "KXITFDOUBLES",
+        "entry_price_cents": 60,
+        "fair_pct": 67.8,
+        "edge_cents": 7.8,
+        "pnl_cents": -49
+      },
+      {
+        "opened_at": "2026-12-10T06:41:15.436Z",
+        "lane": "arb",
+        "series_ticker": "KXITFWDOUBLES",
+        "entry_price_cents": 53,
+        "fair_pct": 68.2,
+        "edge_cents": 15.2,
+        "pnl_cents": -43
+      }
+    ]
+  },
+  "delta": {
+    "n": -3,
+    "win_rate_pts": 3.6,
+    "pnl_cents": 42
+  },
+  "split": {
+    "cut_opened_at": "2026-12-09T12:45:53.911Z",
+    "accepted_before_fit": {
+      "n": 4,
+      "wins_count": 3,
+      "losses_count": 1,
+      "win_rate_pct": 75,
+      "pnl_cents": -11,
+      "roi_pct": -3.4,
+      "wilson_95": [
+        30.1,
+        95.4
+      ]
+    },
+    "accepted_before_test": {
+      "n": 36,
+      "wins_count": 28,
+      "losses_count": 8,
+      "win_rate_pct": 77.8,
+      "pnl_cents": 791,
+      "roi_pct": 24.7,
+      "wilson_95": [
+        61.9,
+        88.3
+      ]
+    },
+    "accepted_after_fit": {
+      "n": 4,
+      "wins_count": 3,
+      "losses_count": 1,
+      "win_rate_pct": 75,
+      "pnl_cents": -11,
+      "roi_pct": -3.4,
+      "wilson_95": [
+        30.1,
+        95.4
+      ]
+    },
+    "accepted_after_test": {
+      "n": 33,
+      "wins_count": 27,
+      "losses_count": 6,
+      "win_rate_pct": 81.8,
+      "pnl_cents": 833,
+      "roi_pct": 27.5,
+      "wilson_95": [
+        65.6,
+        91.4
+      ]
+    }
+  },
+  "ledger_support": {
+    "ledger_file": "data/prediction_ledger.json",
+    "closed_series_without_any_row": [
+      "KXATPCHALLENGERDOUBLES",
+      "KXITFDOUBLES",
+      "KXITFWDOUBLES"
+    ],
+    "by_series": {
+      "KXATPCHALLENGERDOUBLES": {
+        "rows": 0,
+        "graded": 0
+      },
+      "KXATPCHALLENGERMATCH": {
+        "rows": 86,
+        "graded": 46
+      },
+      "KXATPMATCH": {
+        "rows": 12,
+        "graded": 5
+      },
+      "KXITFDOUBLES": {
+        "rows": 0,
+        "graded": 0
+      },
+      "KXITFMATCH": {
+        "rows": 103,
+        "graded": 29
+      },
+      "KXITFWDOUBLES": {
+        "rows": 0,
+        "graded": 0
+      },
+      "KXITFWMATCH": {
+        "rows": 104,
+        "graded": 55
+      }
+    }
+  }
+}

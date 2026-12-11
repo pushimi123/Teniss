@@ -2925,6 +2925,18 @@ const PAPER_BAND_EDGE_CAP = {
   below_price_cents: Number(arbExitRule.band_edge_cap?.below_price_cents ?? 50),
   max_edge_cents: Number(arbExitRule.band_edge_cap?.max_edge_cents ?? 10),
 };
+// The model writes a prediction row for singles events only. In the 302-row
+// prediction ledger every singles series has graded rows and no DOUBLES series
+// has one row. The closed book's 9 doubles fills won 1 and lost 8 for -314c
+// (11.1%), against 141-146 (49.1%) for singles. A market without model support
+// is not a model pick, so every lane skips it. The holdout reverted this gate on
+// 10 Dec when the sample was one fill; it was retested on 11 Dec with 9.
+const PAPER_UNSUPPORTED_MARKET_RE = /DOUBLES/;
+function paperMarketSupportIssue(seriesTicker: string | null | undefined): string | null {
+  return PAPER_UNSUPPORTED_MARKET_RE.test(String(seriesTicker || '').toUpperCase())
+    ? 'doubles-no-model-row'
+    : null;
+}
 // The split that chose the rule reads the baseline gate at this floor.
 const PAPER_SPLIT_BASE_FLOOR_CENTS = Number(arbExitRule.split_base_floor_cents ?? 40);
 // The surge lane is measured on its trigger, not on the model price band. It
@@ -3111,8 +3123,13 @@ function paperEntryFilterIssues(input: {
   isArbLane?: boolean;
   tourGroup: string;
   topAngle?: string | null;
+  // The event's series. A series the model does not cover is rejected on every
+  // lane, including the any-time lane, before any price rule runs.
+  seriesTicker?: string | null;
 }): string[] {
   const reasons: string[] = [];
+  const supportIssue = paperMarketSupportIssue(input.seriesTicker);
+  if (supportIssue) reasons.push(supportIssue);
   // The any-time-profit lane is a live win or a live surge. It skips every
   // pricing rule below, because the price edge is not why it is taken. The
   // call site must prove the trigger, the positive edge over the bid and the
@@ -3204,6 +3221,7 @@ export interface PaperArbGateInput {
   edgeCents: number;
   tourGroup: string;
   topAngle: string | null;
+  seriesTicker?: string | null;
   askSize: number;
   spreadCents: number;
   botEnabled: boolean;
@@ -3282,6 +3300,7 @@ export function paperArbGateResults(input: PaperArbGateInput): PaperArbGateResul
     isArbLane: true,
     tourGroup: input.tourGroup,
     topAngle: input.topAngle,
+    seriesTicker: input.seriesTicker,
   });
   const gate = (
     name: string,
@@ -3361,9 +3380,12 @@ function paperAnytimeLaneIssues(input: {
   surgeDetectedAt?: string | null;
   isLiveMatch: boolean;
   tourGroup: string;
+  seriesTicker?: string | null;
 }): string[] {
   const reasons: string[] = [];
   if (!PAPER_RULES.anytime_enabled) return ['anytime-lane-disabled'];
+  const supportIssue = paperMarketSupportIssue(input.seriesTicker);
+  if (supportIssue) reasons.push(supportIssue);
 
   const detectedMs = Date.parse(input.surgeDetectedAt || '');
   const surgeFresh =
@@ -4314,7 +4336,7 @@ function buildPaperPortfolioResponse(compact = false) {
     series_activity: paperPortfolio.series_activity ?? {},
     futures_board: paperPortfolio.futures_board ?? null,
     gate_win_rate: {
-      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less`,
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less; DOUBLES series are skipped because the model writes no prediction row for them`,
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
       basis: 'closed positions in storage; a win is realized P&L above 0',
       all_fills: replayRows(paperPortfolio.closed_positions),
@@ -5236,6 +5258,7 @@ async function paperTradingTickCore(
             surgeDetectedAt: surgeForThisSide?.detected_at ?? null,
             isLiveMatch,
             tourGroup: ev.tour_group,
+            seriesTicker: ev.series_ticker,
           });
           const anytimeProfit = anytimeIssues.length === 0;
 
@@ -5279,6 +5302,7 @@ async function paperTradingTickCore(
             isMomentumEntry: isMomentum,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
+            seriesTicker: ev.series_ticker,
           });
           if (filterIssues.length > 0) continue;
 
@@ -9291,6 +9315,7 @@ async function startServer() {
             surgeDetectedAt: ap.surge_alert?.detected_at ?? null,
             isLiveMatch,
             tourGroup: ev.tour_group,
+            seriesTicker: ev.series_ticker,
           });
           for (const reason of laneReasons) {
             laneReasonCounts[reason] = (laneReasonCounts[reason] ?? 0) + 1;
@@ -9308,6 +9333,7 @@ async function startServer() {
             isMomentumEntry: isMomentum,
             tourGroup: ev.tour_group,
             topAngle: ap.top_angle ?? null,
+            seriesTicker: ev.series_ticker,
           });
 
           const bandRow = coverageBands[bandOf(bid)] ?? { markets: 0, gate_qualifying: 0 };
@@ -9864,6 +9890,9 @@ async function startServer() {
       surgeDetectedAt: new Date().toISOString(),
       isLiveMatch: true,
       tourGroup: 'Challenger',
+      // The live lane needs model support. Every case defaults to a singles
+      // series; the doubles case overrides it.
+      seriesTicker: 'KXITFMATCH-26DEC11SELFTEST',
       ...over,
     });
     // Run one live-surge trigger through the lane, overriding one number per case.
@@ -10002,6 +10031,9 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    const anytimeDoubles = paperAnytimeLaneIssues(
+      liveTrigger({ seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST' })
+    );
     // The arb gate list: one healthy entry, then one broken number per gate.
     const arbBase: PaperArbGateInput = {
       entryPriceCents: 55,
@@ -10037,6 +10069,38 @@ async function startServer() {
       must_fail_at?: string[];
     }> = [
       { name: 'anytime-valid-surge', reasons: lane(), expect: 'accept' },
+      {
+        // The model ledger has no prediction row for any doubles series, so
+        // the surge lane refuses the market even when the trigger is valid.
+        name: 'anytime-doubles-no-model-row',
+        reasons: anytimeDoubles,
+        expect: 'reject',
+        must_include: ['doubles-no-model-row'],
+      },
+      {
+        name: 'value-doubles-no-model-row',
+        reasons: paperEntryFilterIssues({
+          entryPriceCents: 55,
+          fairProb: 70,
+          edgeCents: 8,
+          isBigEdge: true,
+          isMarginal: true,
+          isSurgeOverride: false,
+          isAnytimeProfit: false,
+          tourGroup: 'ITF',
+          topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+          seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST',
+        }),
+        expect: 'reject',
+        must_include: ['doubles-no-model-row'],
+      },
+      {
+        name: 'arb-doubles-no-model-row',
+        ...arbGates({ seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST' }),
+        expect: 'reject',
+        must_include: ['arb-filter:doubles-no-model-row'],
+        must_fail_at: ['filter'],
+      },
       {
         name: 'anytime-surge-63-accepted',
         reasons: lane({ bid: 63, fairProb: 71, askEdgeCents: 8 }),
@@ -10746,6 +10810,7 @@ async function startServer() {
       isArbLane: lane === 'arb',
       tourGroup,
       topAngle,
+      seriesTicker: typeof body.series_ticker === 'string' ? body.series_ticker : null,
     });
     const arbGates =
       lane === 'arb'
@@ -10755,6 +10820,7 @@ async function startServer() {
             edgeCents,
             tourGroup,
             topAngle,
+            seriesTicker: typeof body.series_ticker === 'string' ? body.series_ticker : null,
             askSize: num(body.ask_size, 40),
             spreadCents: num(body.spread_cents, 1),
             botEnabled: account.bot_enabled,
