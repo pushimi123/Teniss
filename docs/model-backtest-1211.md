@@ -109,11 +109,14 @@ floor 68% n=79 at 86.1%, holdout 30% n=17 at 88.2%. The `gate_compare` block
 prints the 60-to-68 step on the same rows.
 
 Only the first pre-match prediction per event is scored. A row is eligible when
-`scored` is not false and `created_at` is before the feed's match start. A row
-first seen after the start, a row marked unscored by the server, and an older
-duplicate row are excluded and counted in the output. This is the same rule the
-server writes and `scripts/scored-row-replay.ts` proves. The live ledger uses
-the same command with `--ledger-url`, so both numbers come from one definition. Before this change
+its `scored` flag is true. There is no timestamp fallback, so the flag and the
+score cannot disagree. A row first seen after the start, a row marked unscored
+by the server, and an older duplicate row are excluded and counted in the
+output. This is the same rule the server writes and
+`scripts/scored-row-replay.ts` proves. The live ledger uses the same command
+with `--ledger-url`, so both numbers come from one definition. Legacy rows are
+flagged once by `scripts/backfill-scored-flags.mjs`; the committed snapshot
+carries those flags. Before this change
 the command fetched live data, so the same command printed 161 rows. The script
 now also throws if any joined row was predicted at or after its match start.
 

@@ -96,15 +96,15 @@ check(
   'result fields applied, prediction fields held'
 );
 
-// 4. Eligibility: pre-match yes, post-start no, no start time yes.
-const start = '2026-12-11T10:00:00.000Z';
+// 4. Eligibility reads the flag only. A legacy row with no flag is not scored,
+//    even when its timestamp looks pre-match.
 check(
-  'eligibility follows the start time and the flag',
-  ledgerRowIsScored({ created_at: '2026-12-11T09:59:59.000Z' }, start) &&
-    !ledgerRowIsScored({ created_at: start }, start) &&
-    !ledgerRowIsScored({ created_at: '2026-12-11T09:00:00.000Z', scored: false }, start) &&
-    ledgerRowIsScored({ created_at: '2026-12-11T11:00:00.000Z' }, null),
-  'pre-match yes, at/after start no, flagged unscored no'
+  'eligibility reads the flag only',
+  ledgerRowIsScored({ scored: true }) &&
+    !ledgerRowIsScored({ scored: false }) &&
+    !ledgerRowIsScored({}) &&
+    !ledgerRowIsScored({ created_at: '2026-12-11T09:00:00.000Z' }),
+  'true yes, false and no flag no'
 );
 check(
   'the flag follows the feed state',
@@ -133,11 +133,8 @@ const earliest = duplicated.find((r) => r.created_at === '2026-12-11T09:30:00.00
 const later = duplicated.find((r) => r.created_at === '2026-12-11T11:30:00.000Z')!;
 check(
   'a duplicate row is marked unscored, the first row is kept',
-  earliest.scored !== false &&
-    later.scored === false &&
-    ledgerRowIsScored(earliest, start) &&
-    !ledgerRowIsScored(later, start),
-  'later duplicate excluded, earliest eligible'
+  earliest.scored !== false && later.scored === false && !ledgerRowIsScored(later),
+  'later duplicate excluded, earliest kept'
 );
 
 // 6. A legacy row with no flag is frozen too, so an old pre-match prediction

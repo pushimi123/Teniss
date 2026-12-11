@@ -1257,7 +1257,9 @@
       "created_at": "2026-12-11T13:18:38.232Z",
       "updated_at": "2026-12-11T13:18:38.232Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:38.232Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11MOYELA",
@@ -1549,7 +1551,9 @@
       "created_at": "2026-12-11T13:18:38.230Z",
       "updated_at": "2026-12-11T13:18:38.230Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:38.230Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11MARBAL",
@@ -1695,7 +1699,9 @@
       "created_at": "2026-12-11T13:18:38.230Z",
       "updated_at": "2026-12-11T13:18:38.230Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:38.230Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11ALEGSC",
@@ -1841,7 +1847,9 @@
       "created_at": "2026-12-11T13:18:38.229Z",
       "updated_at": "2026-12-11T13:18:38.229Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:38.229Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11FERALU",
@@ -2425,7 +2433,9 @@
       "created_at": "2026-12-11T13:18:38.225Z",
       "updated_at": "2026-12-11T13:18:38.225Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:38.225Z"
     },
     {
       "event_ticker": "KXATPSETWINNER-26DEC10KUMBAS-2",
@@ -2571,7 +2581,9 @@
       "created_at": "2026-12-11T13:18:36.612Z",
       "updated_at": "2026-12-11T13:18:38.253Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPSETWINNER-26DEC10KUMBAS-1",
@@ -2717,7 +2729,9 @@
       "created_at": "2026-12-11T13:18:36.583Z",
       "updated_at": "2026-12-11T13:18:38.222Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11GABROD",
@@ -2863,7 +2877,9 @@
       "created_at": "2026-12-11T13:18:36.583Z",
       "updated_at": "2026-12-11T13:18:38.222Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:36.583Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11HUXMAT",
@@ -3009,7 +3025,9 @@
       "created_at": "2026-12-11T13:18:36.582Z",
       "updated_at": "2026-12-11T13:18:38.222Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:36.582Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11VOGFAJ",
@@ -3155,7 +3173,9 @@
       "created_at": "2026-12-11T13:18:36.581Z",
       "updated_at": "2026-12-11T13:18:38.221Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:36.581Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11TORDLI",
@@ -3301,7 +3321,9 @@
       "created_at": "2026-12-11T13:18:36.580Z",
       "updated_at": "2026-12-11T13:18:38.220Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:36.580Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11BARFUL",
@@ -3447,7 +3469,9 @@
       "created_at": "2026-12-11T13:18:36.580Z",
       "updated_at": "2026-12-11T13:18:38.219Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:36.580Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11STOROD",
@@ -3885,7 +3909,9 @@
       "created_at": "2026-12-11T13:18:36.576Z",
       "updated_at": "2026-12-11T13:18:38.215Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:36.576Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11OCOZAM",
@@ -4615,7 +4641,9 @@
       "created_at": "2026-12-11T13:18:31.955Z",
       "updated_at": "2026-12-11T13:18:38.208Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:31.955Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11ABOALV",
@@ -4761,7 +4789,9 @@
       "created_at": "2026-12-11T13:18:31.954Z",
       "updated_at": "2026-12-11T13:18:38.207Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:31.954Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11FICAND",
@@ -5053,7 +5083,9 @@
       "created_at": "2026-12-11T13:18:31.952Z",
       "updated_at": "2026-12-11T13:18:38.205Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:31.952Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11ALVAAGA",
@@ -5345,7 +5377,9 @@
       "created_at": "2026-12-11T13:18:31.947Z",
       "updated_at": "2026-12-11T13:18:38.200Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:31.947Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11GADDE",
@@ -5637,7 +5671,9 @@
       "created_at": "2026-12-11T13:18:31.943Z",
       "updated_at": "2026-12-11T13:18:38.196Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:31.943Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11RUBKOH",
@@ -5929,7 +5965,9 @@
       "created_at": "2026-12-11T13:18:31.940Z",
       "updated_at": "2026-12-11T13:18:31.940Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11GOMBAR",
@@ -6075,7 +6113,9 @@
       "created_at": "2026-12-11T13:18:31.940Z",
       "updated_at": "2026-12-11T13:18:31.940Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11POPVOD",
@@ -6221,7 +6261,9 @@
       "created_at": "2026-12-11T13:18:31.937Z",
       "updated_at": "2026-12-11T13:18:31.937Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BEABRA",
@@ -6367,7 +6409,9 @@
       "created_at": "2026-12-11T13:18:31.937Z",
       "updated_at": "2026-12-11T13:18:31.937Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11UJVPEN",
@@ -6513,7 +6557,9 @@
       "created_at": "2026-12-11T13:18:31.935Z",
       "updated_at": "2026-12-11T13:18:31.935Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11MIYMON",
@@ -6659,7 +6705,9 @@
       "created_at": "2026-12-11T13:18:31.933Z",
       "updated_at": "2026-12-11T13:18:31.933Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11MISMAZ",
@@ -6805,7 +6853,9 @@
       "created_at": "2026-12-11T13:18:31.932Z",
       "updated_at": "2026-12-11T13:18:31.932Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11MAXPOK",
@@ -6951,7 +7001,9 @@
       "created_at": "2026-12-11T13:18:31.930Z",
       "updated_at": "2026-12-11T13:18:31.930Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11SIMTRE",
@@ -7097,7 +7149,9 @@
       "created_at": "2026-12-11T13:18:31.929Z",
       "updated_at": "2026-12-11T13:18:31.929Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11KIRYIL",
@@ -7243,7 +7297,9 @@
       "created_at": "2026-12-11T13:18:31.928Z",
       "updated_at": "2026-12-11T13:18:31.928Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11SPAMIL",
@@ -7389,7 +7445,9 @@
       "created_at": "2026-12-11T13:18:31.927Z",
       "updated_at": "2026-12-11T13:18:31.927Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11BENARN",
@@ -7535,7 +7593,9 @@
       "created_at": "2026-12-11T13:18:31.927Z",
       "updated_at": "2026-12-11T13:18:31.927Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11WISMCH",
@@ -7681,7 +7741,9 @@
       "created_at": "2026-12-11T13:18:31.927Z",
       "updated_at": "2026-12-11T13:18:31.927Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11KRARIN",
@@ -7827,7 +7889,9 @@
       "created_at": "2026-12-11T13:18:31.926Z",
       "updated_at": "2026-12-11T13:18:31.926Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11MOLCAZ",
@@ -7973,7 +8037,9 @@
       "created_at": "2026-12-11T13:18:30.857Z",
       "updated_at": "2026-12-11T13:18:38.194Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.857Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11GOMBAR",
@@ -8265,7 +8331,9 @@
       "created_at": "2026-12-11T13:18:30.853Z",
       "updated_at": "2026-12-11T13:18:38.191Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.853Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BEABRA",
@@ -8411,7 +8479,9 @@
       "created_at": "2026-12-11T13:18:30.852Z",
       "updated_at": "2026-12-11T13:18:38.191Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.852Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11UJVPEN",
@@ -8557,7 +8627,9 @@
       "created_at": "2026-12-11T13:18:30.838Z",
       "updated_at": "2026-12-11T13:18:38.188Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.838Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11MIYMON",
@@ -8849,7 +8921,9 @@
       "created_at": "2026-12-11T13:18:30.823Z",
       "updated_at": "2026-12-11T13:18:38.184Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.823Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11MAXPOK",
@@ -8995,7 +9069,9 @@
       "created_at": "2026-12-11T13:18:30.638Z",
       "updated_at": "2026-12-11T13:18:38.182Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC11SIMTRE",
@@ -9141,7 +9217,9 @@
       "created_at": "2026-12-11T13:18:30.636Z",
       "updated_at": "2026-12-11T13:18:38.181Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.636Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11KIRYIL",
@@ -9287,7 +9365,9 @@
       "created_at": "2026-12-11T13:18:30.635Z",
       "updated_at": "2026-12-11T13:18:38.180Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC11SPAMIL",
@@ -9433,7 +9513,9 @@
       "created_at": "2026-12-11T13:18:30.634Z",
       "updated_at": "2026-12-11T13:18:38.180Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-11T13:18:30.634Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11BENARN",
@@ -9579,7 +9661,9 @@
       "created_at": "2026-12-11T13:18:30.633Z",
       "updated_at": "2026-12-11T13:18:38.179Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11WISMCH",
@@ -9725,7 +9809,9 @@
       "created_at": "2026-12-11T13:18:30.633Z",
       "updated_at": "2026-12-11T13:18:38.179Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11KRARIN",
@@ -9871,7 +9957,9 @@
       "created_at": "2026-12-11T13:18:30.631Z",
       "updated_at": "2026-12-11T13:18:38.178Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10RUBPIE",
@@ -10303,7 +10391,9 @@
       "created_at": "2026-12-10T18:38:42.114Z",
       "updated_at": "2026-12-10T18:38:58.864Z",
       "graded_at": "2026-12-11T13:18:27.519Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:42.114Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10TAMASA",
@@ -10385,7 +10475,9 @@
       "created_at": "2026-12-10T18:38:42.078Z",
       "updated_at": "2026-12-10T18:38:58.839Z",
       "graded_at": "2026-12-11T13:18:27.520Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:42.078Z"
     },
     {
       "event_ticker": "KXATPSETWINNER-26DEC10LANBLA-1",
@@ -10529,7 +10621,9 @@
       "created_at": "2026-12-10T18:38:42.077Z",
       "updated_at": "2026-12-10T18:38:58.839Z",
       "graded_at": "2026-12-11T13:18:27.609Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:42.077Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10STEDAS",
@@ -10817,7 +10911,9 @@
       "created_at": "2026-12-10T18:38:42.077Z",
       "updated_at": "2026-12-10T18:38:58.838Z",
       "graded_at": "2026-12-11T13:18:27.610Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:42.077Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10OGUFIT",
@@ -10961,7 +11057,9 @@
       "created_at": "2026-12-10T18:38:42.076Z",
       "updated_at": "2026-12-10T18:38:58.838Z",
       "graded_at": "2026-12-11T13:18:27.611Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:42.076Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ALKVIL",
@@ -11187,7 +11285,9 @@
       "created_at": "2026-12-10T18:38:34.668Z",
       "updated_at": "2026-12-10T18:38:58.837Z",
       "graded_at": "2026-12-11T13:18:27.613Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:34.668Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ALEIUT",
@@ -11269,7 +11369,9 @@
       "created_at": "2026-12-10T18:38:34.668Z",
       "updated_at": "2026-12-10T18:38:58.837Z",
       "graded_at": "2026-12-11T13:18:29.052Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:34.668Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BROLOU",
@@ -11557,7 +11659,9 @@
       "created_at": "2026-12-10T18:38:34.667Z",
       "updated_at": "2026-12-10T18:38:58.836Z",
       "graded_at": "2026-12-11T13:18:29.053Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:34.667Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10BAKZHA",
@@ -11783,7 +11887,9 @@
       "created_at": "2026-12-10T18:38:34.666Z",
       "updated_at": "2026-12-10T18:38:58.835Z",
       "graded_at": "2026-12-11T13:18:29.053Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:34.666Z"
     },
     {
       "event_ticker": "KXATPSETWINNER-26DEC10LANCIN-2",
@@ -12215,7 +12321,9 @@
       "created_at": "2026-12-10T18:38:31.245Z",
       "updated_at": "2026-12-10T18:38:58.864Z",
       "graded_at": "2026-12-11T13:18:29.153Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:31.245Z"
     },
     {
       "event_ticker": "KXATPSETWINNER-26DEC10BLASCH-2",
@@ -12647,7 +12755,9 @@
       "created_at": "2026-12-10T18:38:31.216Z",
       "updated_at": "2026-12-10T18:38:58.834Z",
       "graded_at": "2026-12-11T13:18:29.231Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:31.216Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BRAVAN",
@@ -12955,7 +13065,9 @@
       "created_at": "2026-12-10T18:38:31.214Z",
       "updated_at": "2026-12-10T18:38:58.832Z",
       "graded_at": "2026-12-11T13:18:29.233Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC10ROCGON",
@@ -13181,7 +13293,9 @@
       "created_at": "2026-12-10T18:38:31.213Z",
       "updated_at": "2026-12-10T18:38:58.832Z",
       "graded_at": "2026-12-11T13:18:35.286Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC11JONUCH",
@@ -13325,7 +13439,9 @@
       "created_at": "2026-12-10T18:38:31.213Z",
       "updated_at": "2026-12-10T18:38:58.831Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:31.213Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10RODTRA",
@@ -13438,7 +13554,9 @@
       "created_at": "2026-12-10T18:38:25.040Z",
       "updated_at": "2026-12-10T18:38:58.831Z",
       "graded_at": "2026-12-11T13:18:35.365Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10TORGEO",
@@ -13551,7 +13669,9 @@
       "created_at": "2026-12-10T18:38:25.039Z",
       "updated_at": "2026-12-10T18:38:58.830Z",
       "graded_at": "2026-12-11T13:18:35.366Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:25.039Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10NIEBAL",
@@ -13695,7 +13815,9 @@
       "created_at": "2026-12-10T18:38:25.039Z",
       "updated_at": "2026-12-10T18:38:58.830Z",
       "graded_at": "2026-12-11T13:18:35.367Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10NGOZAM",
@@ -13808,7 +13930,9 @@
       "created_at": "2026-12-10T18:38:25.038Z",
       "updated_at": "2026-12-10T18:38:25.038Z",
       "graded_at": "2026-12-11T13:18:35.386Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10NICHAM",
@@ -13890,7 +14014,9 @@
       "created_at": "2026-12-10T18:38:25.038Z",
       "updated_at": "2026-12-10T18:38:25.038Z",
       "graded_at": "2026-12-11T13:18:35.387Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10CATGAB",
@@ -14034,7 +14160,9 @@
       "created_at": "2026-12-10T18:38:25.037Z",
       "updated_at": "2026-12-10T18:38:25.037Z",
       "graded_at": "2026-12-11T13:18:37.079Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BAKDLI",
@@ -14147,7 +14275,9 @@
       "created_at": "2026-12-10T18:38:25.036Z",
       "updated_at": "2026-12-10T18:38:25.036Z",
       "graded_at": "2026-12-11T13:18:37.080Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ALMEXS",
@@ -14291,7 +14421,9 @@
       "created_at": "2026-12-10T18:38:25.036Z",
       "updated_at": "2026-12-10T18:38:25.036Z",
       "graded_at": "2026-12-11T13:18:37.080Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10OCOBRU",
@@ -14435,7 +14567,9 @@
       "created_at": "2026-12-10T18:38:25.035Z",
       "updated_at": "2026-12-10T18:38:25.035Z",
       "graded_at": "2026-12-11T13:18:37.081Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10CHAHUX",
@@ -14579,7 +14713,9 @@
       "created_at": "2026-12-10T18:38:25.034Z",
       "updated_at": "2026-12-10T18:38:25.034Z",
       "graded_at": "2026-12-11T13:18:37.081Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10KIRMUR",
@@ -14661,7 +14797,9 @@
       "created_at": "2026-12-10T18:38:25.034Z",
       "updated_at": "2026-12-10T18:38:25.034Z",
       "graded_at": "2026-12-11T13:18:37.082Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ZEICON",
@@ -14805,7 +14943,9 @@
       "created_at": "2026-12-10T18:38:25.033Z",
       "updated_at": "2026-12-10T18:38:25.033Z",
       "graded_at": "2026-12-11T13:18:37.082Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MELHRD",
@@ -14918,7 +15058,9 @@
       "created_at": "2026-12-10T18:38:25.029Z",
       "updated_at": "2026-12-10T18:38:25.029Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MOYLUN",
@@ -15062,7 +15204,9 @@
       "created_at": "2026-12-10T18:38:25.028Z",
       "updated_at": "2026-12-10T18:38:25.028Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10BRAMAD",
@@ -15175,7 +15319,9 @@
       "created_at": "2026-12-10T18:38:25.027Z",
       "updated_at": "2026-12-10T18:38:25.027Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10NGOZAM",
@@ -15288,7 +15434,9 @@
       "created_at": "2026-12-10T18:38:23.484Z",
       "updated_at": "2026-12-10T18:38:58.830Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10NICHAM",
@@ -15514,7 +15662,9 @@
       "created_at": "2026-12-10T18:38:23.484Z",
       "updated_at": "2026-12-10T18:38:58.829Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BAKDLI",
@@ -15627,7 +15777,9 @@
       "created_at": "2026-12-10T18:38:23.483Z",
       "updated_at": "2026-12-10T18:38:23.483Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ALMEXS",
@@ -15771,7 +15923,9 @@
       "created_at": "2026-12-10T18:38:23.482Z",
       "updated_at": "2026-12-10T18:38:23.482Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10OCOBRU",
@@ -15915,7 +16069,9 @@
       "created_at": "2026-12-10T18:38:23.482Z",
       "updated_at": "2026-12-10T18:38:23.482Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10CHAHUX",
@@ -16059,7 +16215,9 @@
       "created_at": "2026-12-10T18:38:23.481Z",
       "updated_at": "2026-12-10T18:38:23.481Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10KIRMUR",
@@ -16141,7 +16299,9 @@
       "created_at": "2026-12-10T18:38:23.481Z",
       "updated_at": "2026-12-10T18:38:23.481Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ZEICON",
@@ -16285,7 +16445,9 @@
       "created_at": "2026-12-10T18:38:23.481Z",
       "updated_at": "2026-12-10T18:38:23.481Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MELHRD",
@@ -16398,7 +16560,9 @@
       "created_at": "2026-12-10T18:38:23.479Z",
       "updated_at": "2026-12-10T18:38:23.479Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MOYLUN",
@@ -16542,7 +16706,9 @@
       "created_at": "2026-12-10T18:38:23.479Z",
       "updated_at": "2026-12-10T18:38:23.479Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10BRAMAD",
@@ -16655,7 +16821,9 @@
       "created_at": "2026-12-10T18:38:23.478Z",
       "updated_at": "2026-12-10T18:38:23.478Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10BAKDLI",
@@ -16768,7 +16936,9 @@
       "created_at": "2026-12-10T18:38:22.115Z",
       "updated_at": "2026-12-10T18:38:58.828Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ALMEXS",
@@ -16912,7 +17082,9 @@
       "created_at": "2026-12-10T18:38:22.114Z",
       "updated_at": "2026-12-10T18:38:58.828Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10OCOBRU",
@@ -17200,7 +17372,9 @@
       "created_at": "2026-12-10T18:38:22.111Z",
       "updated_at": "2026-12-10T18:38:58.826Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10KIRMUR",
@@ -17282,7 +17456,9 @@
       "created_at": "2026-12-10T18:38:22.110Z",
       "updated_at": "2026-12-10T18:38:58.826Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:22.110Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10ZEICON",
@@ -17426,7 +17602,9 @@
       "created_at": "2026-12-10T18:38:22.109Z",
       "updated_at": "2026-12-10T18:38:58.825Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MELHRD",
@@ -17652,7 +17830,9 @@
       "created_at": "2026-12-10T18:38:22.104Z",
       "updated_at": "2026-12-10T18:38:58.823Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10BRAMAD",
@@ -17765,7 +17945,9 @@
       "created_at": "2026-12-10T18:38:22.103Z",
       "updated_at": "2026-12-10T18:38:58.822Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC10ABOFER",
@@ -17909,7 +18091,9 @@
       "created_at": "2026-12-10T18:38:11.009Z",
       "updated_at": "2026-12-10T18:38:58.822Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC10GUIKIC",
@@ -18310,7 +18494,9 @@
       "created_at": "2026-12-10T18:38:11.005Z",
       "updated_at": "2026-12-10T18:38:58.821Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10LOPMON",
@@ -18454,7 +18640,9 @@
       "created_at": "2026-12-10T18:38:11.003Z",
       "updated_at": "2026-12-10T18:38:58.820Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MELKON",
@@ -18875,7 +19063,9 @@
       "created_at": "2026-12-10T18:38:10.998Z",
       "updated_at": "2026-12-11T13:18:38.181Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC10MCAHIN",
@@ -19101,7 +19291,9 @@
       "created_at": "2026-12-10T18:38:10.995Z",
       "updated_at": "2026-12-10T18:38:58.818Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:10.995Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC09NISBEC",
@@ -19183,7 +19375,9 @@
       "created_at": "2026-12-10T18:38:10.994Z",
       "updated_at": "2026-12-10T18:38:58.818Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-10T18:38:10.994Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC10FIGJOH",
@@ -19327,7 +19521,9 @@
       "created_at": "2026-12-10T18:38:10.993Z",
       "updated_at": "2026-12-10T18:38:58.817Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC10MOLPIE",
@@ -19440,7 +19636,9 @@
       "created_at": "2026-12-10T18:38:10.991Z",
       "updated_at": "2026-12-10T18:38:58.817Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC08WAGTRA",
@@ -19815,7 +20013,9 @@
       "updated_at": "2026-12-11T13:18:38.290Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0
+      "pre_match_form_adjustment": 0,
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXWTTTEAMMATCH-14DEC26TORFLA",
@@ -19959,7 +20159,9 @@
       "updated_at": "2026-12-11T13:18:38.289Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0
+      "pre_match_form_adjustment": 0,
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC08JOHYES",
@@ -20498,7 +20700,9 @@
       "created_at": "2026-12-08T08:03:49.237Z",
       "updated_at": "2026-12-08T08:37:55.369Z",
       "graded_at": "2026-12-10T18:38:16.491Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:49.237Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC08ZUCBEN",
@@ -22346,7 +22550,9 @@
       "created_at": "2026-12-08T08:03:30.096Z",
       "updated_at": "2026-12-08T08:37:55.358Z",
       "graded_at": "2026-12-10T18:38:28.600Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:30.096Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC08CUNGON",
@@ -23260,7 +23466,9 @@
       "updated_at": "2026-12-11T13:18:38.184Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0
+      "pre_match_form_adjustment": 0,
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z"
     },
     {
       "event_ticker": "KXATPMATCH-26DEC10KOUKUM",
@@ -23337,7 +23545,9 @@
       "created_at": "2026-12-08T08:03:21.849Z",
       "updated_at": "2026-12-08T08:37:55.369Z",
       "graded_at": "2026-12-10T18:38:31.592Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z"
     },
     {
       "event_ticker": "KXATPMATCH-26DEC10KOUSAK",
@@ -23481,7 +23691,9 @@
       "updated_at": "2026-12-11T13:18:38.188Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0
+      "pre_match_form_adjustment": 0,
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z"
     },
     {
       "event_ticker": "KXATPMATCH-26DEC10SAKBAS",
@@ -23558,7 +23770,9 @@
       "created_at": "2026-12-08T08:03:21.849Z",
       "updated_at": "2026-12-08T08:37:55.369Z",
       "graded_at": "2026-12-10T18:38:31.592Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC08DELBER",
@@ -24482,7 +24696,9 @@
       "created_at": "2026-12-08T08:03:21.848Z",
       "updated_at": "2026-12-08T08:37:55.337Z",
       "graded_at": "2026-12-10T18:38:47.407Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.848Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC08SORVIL",
@@ -26936,7 +27152,9 @@
       "updated_at": "2026-12-11T13:18:38.189Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0
+      "pre_match_form_adjustment": 0,
+      "scored": true,
+      "scored_at": "2026-12-08T08:02:40.304Z"
     },
     {
       "event_ticker": "KXATPMATCH-26DEC10LANBLA",
@@ -27080,7 +27298,9 @@
       "updated_at": "2026-12-10T18:38:58.827Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": -1.5
+      "pre_match_form_adjustment": -1.5,
+      "scored": true,
+      "scored_at": "2026-12-08T08:02:40.304Z"
     },
     {
       "event_ticker": "KXATPMATCH-26DEC10CINSCH",
@@ -27224,7 +27444,9 @@
       "updated_at": "2026-12-10T18:38:58.824Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0.1
+      "pre_match_form_adjustment": 0.1,
+      "scored": true,
+      "scored_at": "2026-12-08T08:02:40.304Z"
     },
     {
       "event_ticker": "KXATPMATCH-26DEC10BLASCH",
@@ -27368,7 +27590,9 @@
       "updated_at": "2026-12-11T13:18:38.213Z",
       "graded_at": null,
       "source": "live_auto",
-      "pre_match_form_adjustment": 0
+      "pre_match_form_adjustment": 0,
+      "scored": true,
+      "scored_at": "2026-12-08T08:02:40.304Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC08ROTDEB",
@@ -27599,7 +27823,9 @@
       "created_at": "2026-12-08T08:02:40.303Z",
       "updated_at": "2026-12-08T08:37:55.325Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-08T08:02:40.303Z"
     },
     {
       "event_ticker": "KXITFMATCH-26DEC08KUCMIL",
@@ -31526,7 +31752,9 @@
       "created_at": "2026-12-08T08:02:03.812Z",
       "updated_at": "2026-12-08T08:37:26.639Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC08GADBLA",
@@ -31834,7 +32062,9 @@
       "created_at": "2026-12-08T08:01:42.572Z",
       "updated_at": "2026-12-08T08:37:26.610Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC08VASPIE",
@@ -31988,7 +32218,9 @@
       "created_at": "2026-12-08T08:01:42.572Z",
       "updated_at": "2026-12-08T08:37:26.606Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC08SPAPIN",
@@ -32450,7 +32682,9 @@
       "created_at": "2026-12-08T08:01:42.571Z",
       "updated_at": "2026-12-08T08:37:26.591Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC08KOMGAS",
@@ -32758,7 +32992,9 @@
       "created_at": "2026-12-08T08:01:42.570Z",
       "updated_at": "2026-12-08T08:37:55.300Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXITFMATCH-26DEC08SCHSHC",
@@ -32835,7 +33071,9 @@
       "created_at": "2026-12-07T22:19:46.052Z",
       "updated_at": "2026-12-08T08:37:26.682Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-07T22:19:46.052Z"
     },
     {
       "event_ticker": "KXITFWMATCH-26DEC07LINLIM",
@@ -33220,7 +33458,9 @@
       "created_at": "2026-12-07T22:19:46.051Z",
       "updated_at": "2026-12-08T08:37:55.303Z",
       "graded_at": null,
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": true,
+      "scored_at": "2026-12-07T22:19:46.051Z"
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC07MORBAX",
@@ -35992,7 +36232,9 @@
       "created_at": "2026-12-07T14:59:57.707Z",
       "updated_at": "2026-12-07T14:59:57.707Z",
       "graded_at": "2026-12-07T22:19:40.821Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC07MARGRI",
@@ -36947,7 +37189,9 @@
       "created_at": "2026-12-07T14:37:44.622Z",
       "updated_at": "2026-12-07T14:37:44.622Z",
       "graded_at": "2026-12-07T14:59:53.435Z",
-      "source": "live_auto"
+      "source": "live_auto",
+      "scored": false,
+      "scored_at": null
     },
     {
       "event_ticker": "KXATPCHALLENGERMATCH-26DEC07GRAKAR",

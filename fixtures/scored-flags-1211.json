@@ -1,0 +1,3650 @@
+{
+  "generated_at": "2026-12-11T13:43:35.621Z",
+  "rows": {
+    "KXATPCHALLENGERMATCH-26DEC11KRARIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11KIRYIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11BENARN": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:46:54.736Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10MELKON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11TEIARG": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:12:52.810Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11PERLAG": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:36:33.919Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11JERVAN": {
+      "scored": true,
+      "scored_at": "2026-12-10T17:43:55.735Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11TODRIS": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:12:52.810Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11DVOINI": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:57:40.187Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11KARPAL": {
+      "scored": true,
+      "scored_at": "2026-12-10T22:10:51.398Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10ALKVIL": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:34:17.352Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10CHEDUR": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:50:57.752Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11BALPER": {
+      "scored": true,
+      "scored_at": "2026-12-10T22:10:51.398Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11IVABRU": {
+      "scored": true,
+      "scored_at": "2026-12-10T22:10:51.398Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11OUACAR": {
+      "scored": true,
+      "scored_at": "2026-12-10T22:10:51.398Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11TAMNIC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11PASLAN": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:57:40.187Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11DOMVAN": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:57:40.187Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11SAMMAX": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:39:31.464Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC11VLAMIL": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:39:31.464Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC11BOUMAK": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:57:40.187Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC11TEPDUG": {
+      "scored": true,
+      "scored_at": "2026-12-10T17:43:55.735Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10ALEIUT": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:20:50.107Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC11GASSOR": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:57:38.696Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10KUNPAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC11ZAKANA": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC11KUZPER": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:39:31.464Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC11SENDZH": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC11TUPALH": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:39:31.464Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11SALSAF": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10TAMASA": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:02:53.719Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10QABYIL": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:57:29.123Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10NICHAM": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:57:29.123Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10KIRMUR": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:52:42.451Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11PURPEL": {
+      "scored": true,
+      "scored_at": "2026-12-10T17:21:06.742Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10WEBMAT": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:25:26.822Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10NAILIN": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:22:27.851Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10MARBAI": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:25:26.822Z",
+      "basis": "feed-pre"
+    },
+    "KXATPMATCH-26DEC10CINSCH": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "feed-pre"
+    },
+    "KXATPMATCH-26DEC10LANBLA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.771Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09NISBEC": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:50:57.752Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09LAHMUR": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:50:57.752Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC09LANSCH-1": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPSETWINNER-26DEC09LANSCH-2": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPSETWINNER-26DEC10CINSCH-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10CINSCH-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10KOUKUM-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10KOUKUM-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10LANBLA-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10LANBLA-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10SAKBAS-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXATPSETWINNER-26DEC10SAKBAS-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10RUBPIE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10YOSCHA": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:14:45.545Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10WANLEE": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:14:45.545Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10LINNAK": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:14:45.545Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10CHELEE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10TORGEO": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:39.219Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10FELMAR": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:15.509Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10SEGHAS": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:15.509Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10HOOCUI": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10DELMIL": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10OHXFUN": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:25:26.822Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10OGUFIT": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:25:26.822Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10SHEZOL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10SATITO": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:22:27.851Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10LUXYUA": {
+      "scored": true,
+      "scored_at": "2026-12-10T11:22:27.851Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10ROCGON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10CATGAB": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:15.435Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10BRAVAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10ZEICON": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:15.435Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10LIZROD": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:32:15.379Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10BRAMAD": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10TEIMUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10CHAHUX": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:43:02.892Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10MCAHIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10OCOBRU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10GURNAK": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:39.490Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10GUIKIC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10RODTRA": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:53:33.965Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10NGOZAM": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10MOYLUN": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10GOMDE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10BURBOH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10NIEBAL": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:15.509Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10ALMEXS": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:03.670Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10BAKDLI": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:51.342Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10LOPMON": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10ABOFER": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10FIGJOH": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10MOLPIE": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:27.330Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10TAVNAG": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:39.219Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10FAJBAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10DELGSC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10BOCECH": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:27.331Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10PREMUL": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:15.509Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10WEIAHO": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:27.330Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10CORALU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10VAIBER": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09CARPLU": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10RODELA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10JAUTHA": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:50:43.998Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10CHOAMB": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:50:43.998Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10GOMGAG": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10METEGO": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10XUXFER": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10CRIPES": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10KORMIX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10HOLALV": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:03.670Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10MATPRI": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:45:07.506Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10MEDHIG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10GUAFER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10JOHGAT": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:15.509Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10ZAMRUS": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:15.435Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10CAZMAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPMATCH-26DEC10KOUKUM": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09RODGAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09LIZMON": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:52:38.481Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10NAHCAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10GARCAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10MEDKOH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10ZAPBRA": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10REXGAR": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10MASGUE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10SOARIV": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:15.435Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10GALRUB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10MONHOL": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10ALESTH": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10MAXEWA": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10ZANBAR": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:50:43.998Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10VOGRAI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10BECVAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10NIEROU": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:51.064Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10ORLBAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10RIVZIN": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:27.331Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10DREGIA": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "feed-pre"
+    },
+    "KXATPMATCH-26DEC10SAKBAS": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10TONSCH": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10LARAZA": {
+      "scored": true,
+      "scored_at": "2026-12-09T21:21:20.318Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10SORMAR": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09LOPMEL": {
+      "scored": true,
+      "scored_at": "2026-12-09T11:56:47.274Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10ARNBRO": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:03.670Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10POKREC": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10WISEHR": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10DUGRAY": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10JERRET": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09KRADEC": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:04:17.686Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10SAMSED": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:34:53.623Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10MAXBOR": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10TUPZIA": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:34:53.623Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10LANROJ": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:34:53.623Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10DOIVAN": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10MCHROT": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:03.670Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10AJDOUA": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:27.330Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10PIEMIY": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10TEPTHI": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10BOUELA": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10PLESAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10ANATUR": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:25:28.109Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10RICMIL": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:34:53.623Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10LIVDOM": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:25:28.109Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10MISVAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:37:35.758Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10MARCAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10LUKGAS": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10BERCHO": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10ZAKAUN": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10WAGPEN": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:47:32.368Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10BENLEW": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:34:53.623Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10EIGTRE": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:09:01.867Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10BARALH": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:47:32.368Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10BALBAB": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:47:32.368Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10BENCAR": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:41:01.181Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10POPODO": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:09:01.867Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10YORCIR": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10MUJMAZ": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:42:34.177Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10POPDVO": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10PERZAN": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:09:01.867Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10GATMAK": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:56:47.869Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10SIMTSU": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:03:04.280Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10HEIVAN": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:09:01.867Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10SCISEN": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:47:32.368Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10RISMAD": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:52:13.433Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC10BELTOD": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10JEOFUN": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10IVAARG": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:49:47.343Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10VAVMIL": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:32:51.083Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10UJVBAS": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:27:22.923Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10SPAHAU": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:16:18.167Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09SHAZOL": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:08:07.325Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09APIITO": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:44:20.953Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10PASBAR": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:34:53.623Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10INISAK": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:33:25.945Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10VLARUT": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:17:28.965Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10TEIKRA": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:09:01.867Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10KUZTER": {
+      "scored": true,
+      "scored_at": "2026-12-09T20:09:01.867Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10SCHDZH": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:11:42.411Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10SAFBEC": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:07:34.704Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC10PURWAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:02:05.218Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10HONCUI": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:42:14.434Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC10SAMHOO": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:42:14.434Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10VODHEJ": {
+      "scored": true,
+      "scored_at": "2026-12-09T19:47:32.368Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09PODCHA": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:08:07.325Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09MARPAR": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:52:42.451Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09SHEARA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09SOUCAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09DARPLU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPMATCH-26DEC09LANSCH": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:30.096Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09GABMAD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09BAEBRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09LUNPES": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ALMSIE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ROLNIE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09BOBJAU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09BROISH": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:04:17.686Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09SOUELA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09LOUFAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:04:17.686Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09RUBLIU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MORMAT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09PIECHL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09DONBEA": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:52:38.481Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09NICBRA": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:52:38.481Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09PUGVAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09FERZHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09BAKMIL": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:09:08.936Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09ATKJON": {
+      "scored": true,
+      "scored_at": "2026-12-09T14:04:17.686Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09MUKOHX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09CHAMAT": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:27:43.271Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09BAIGOG": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:13:33.474Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09WEBSUK": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:13:33.474Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09OGUWAN": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:08:11.388Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09ABDFIT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MULEVT": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:04:27.279Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09PREDJO": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:13:33.474Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09KOSTSE": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:23:15.724Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09XUXLES": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09REEHIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09STETRA": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:20:50.107Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09DEMPUR": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:20:50.107Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09PELSHA": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:20:50.107Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09OHASIM": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:07:21.114Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09MCKDAS": {
+      "scored": true,
+      "scored_at": "2026-12-09T15:52:42.451Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09LUXIMX": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09SUNYUA": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09NAIAIK": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09SATTSA": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09BAKGAL": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:32:32.559Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09NAKZHA": {
+      "scored": true,
+      "scored_at": "2026-12-09T16:32:00.477Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09VARLEE": {
+      "scored": true,
+      "scored_at": "2026-12-09T18:37:35.758Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09MATLEE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09LINMUS": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:52:13.433Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09YOSKAE": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:44:20.953Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09NISNAK": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:44:20.953Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09WANONO": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:44:20.953Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09CHEZHA": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:42:14.434Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC09LANLIN": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:42:14.434Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC09MINJOH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09PRIDOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09BOHADA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09VANMCK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09BIANAG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPMATCH-26DEC09CINBLA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.768Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09BALDEA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09MEDBOB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09KUJZIA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09ALLMUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08MAGGOM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09FAJPOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09NAHSOT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09OCOKOB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09CATSFI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MELDEM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09TORBER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09STOZAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09RODPES": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09MASMIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09GARRUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09CHAFET": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09LATEXS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MOTKON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPSETWINNER-26DEC09CINBLA-1": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPSETWINNER-26DEC09CINBLA-2": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09BENALU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ALVCON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09KUCSED": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09TEIELJ": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09NGOKLE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09BRACEX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09DEABRU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09ALVAGAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09FABBAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09ANDCOV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09KAPZEI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09JOHFEL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09REGMIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09KORSLA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MOYHER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09OSOAGA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MCAGAI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ZAVMON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09ZUCAZA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09SCOSTR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MARVAI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09HIGGUA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09LARREI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09GOBCAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09RODRIB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09LANLUC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09RICDAE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09RETRIU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09FICBIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPMATCH-26DEC09SAKKUM": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.848Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09BURIVA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09BENKOH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09ANGHRD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09TAREWA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09ROTMAX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09MOLWAL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09BRUKRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09SAHMIX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09STHGRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09VOGOBR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09MACGAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09RODKLY": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09LOPTRU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09PEDGAT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09CRIBAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09HEREGO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09JERPON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09LEIVIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPMATCH-26DEC09KOUBAS": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:49.237Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09VODJAE": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09WALELF": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09LIVNID": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09MARELA": {
+      "scored": true,
+      "scored_at": "2026-12-09T06:24:28.775Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09AGUROD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09GIATOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09CEUNIE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09MARGSC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09IVAMAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09HOOBEC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09GARDOU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09VISVLA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09TERMAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MADBER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MEDKAW": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09WEIPIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ERICOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09CORDUG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ALOFIG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MARBAL": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09MONGUA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09LEOVAL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09TEPGON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09CUCSCH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09DEOVE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09KARGHI": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:21:00.392Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09MAXTAL": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:21:00.394Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09SAMLEE": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09KRAATA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09KRAOKO": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:21:00.393Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09BALTAB": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:21:00.390Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09MANBER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09RAYJON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09PLEBER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09SHAPAS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09GATJAM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09RADHEI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09MILLEW": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ALTSAL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09BERPER": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09BERLAG": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09BARREC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09TUPKAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09DARVAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09WEISCI": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:27:55.449Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09SINPAL": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:21:00.395Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09GADREJ": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:21:00.391Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09IFISEN": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:02:57.716Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09MIRBAR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09KHODZH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09VAJTSU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09SHAMAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09TRENOG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09VALROS": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:56:29.627Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09WISURS": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09EIGDAT": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:26.131Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09HAUVER": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09DURARC": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09IVAEHR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09BOUSMI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09ZELZAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09MORTHI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09WAGVAN": {
+      "scored": true,
+      "scored_at": "2026-12-08T23:07:53.124Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09PANPER": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09DECOET": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09DOIABI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09ROSRIN": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09KUZSNI": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:36.915Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09KHAPAL": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:36.914Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09MISMOR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09SUBIMX": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09ANDSPA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:36.915Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09JIAUJV": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09VOSBEN": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:26.131Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09MARCIR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:26.131Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09BELGAS": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.500Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09LIMDVO": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09AUNTOR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09PURIBR": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:53:12.264Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09MABANA": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:33:32.350Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09KOMMAD": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:33:32.347Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09OBRBOR": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.906Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09DOMGRA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:42:46.150Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09AFFBAR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09SZCRUT": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:16.934Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09CLAALH": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09POPHUS": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09SEMZOL": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:36.915Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09EZZPER": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09SOUARG": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.500Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09ZAKWER": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:26:26.203Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09PENYAZ": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09CHESIB": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09HAXLEE": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09ELEALE": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09YORVAL": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.500Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09BIETUR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09WANCHO": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09VILQUR": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.771Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09POPCAV": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09SATKIT": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09HOELAN": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09CIRXIA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.500Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09ASAKHA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09SHYVAV": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09DIABAB": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.770Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC08AIKHON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09IVAALK": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:25.634Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC08NGXSHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09CIARIS": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:25.634Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09STAHEJ": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:25.634Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09TODMIC": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:56.970Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09VISHAM": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:16.934Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC08LIUCHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09IUTSHO": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:36.915Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC08ARIZHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09KIRDOL": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC08CHUARA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08LEEDES": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08LUXKRY": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08HOUTRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08SANJON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08GOMCIG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08ROBBEA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08KARLOU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08OSADAS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08JOVPUG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08DINZAM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08NAKMIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08GOVFUX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08MEHOHX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08MURYAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08HONJON": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:25.634Z",
+      "basis": "feed-pre"
+    },
+    "KXITFMATCH-26DEC08WERBRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08WEBTHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08VARTAD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08LOPOHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08ATKRYE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08WONPAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08BROSHE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08MUKDAC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08YODYOS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08SUKJIM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08UCHBAX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08MARALA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08BOUMIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08TZETSA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08DELDEL2": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08ISHFAL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09ALIYIL": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:18:45.414Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC08YANSHE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08JANONO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08BUCBAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08CHEWUX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08BAIKOI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08NAIYAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08CARGOG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08NISSUV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09NICKHA": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:15.499Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC08CHAZIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08LINKIC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08BECSTE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08HASBRU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08DONVIC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08GAGMAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08HAYMAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08SIKVAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08VILREX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08BROFER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08CHOARI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08SEGAND": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08BOSSTO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08GUIREM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08CHLALV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08HERAMB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08KRAAZI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08BOUROJ": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08FARTEI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08BENTIS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08CAZALK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08DVOCAV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08KIKZIA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08GURRAM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08RAIGIB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08AGUSAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08KUJPUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08PREAZA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08PERECH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08COCVAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ODOLEB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08OVCTAB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08EHRGIM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08ROCDUT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08NOCBEL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08SORVIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08ALTKIR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08GUALIO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08COURIB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08MARFOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08FARGAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08SEDWIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08ELAPET": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08CLAABO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08LUKSAH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08BARAGU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08ANDCUE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08CUNROD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08DELBER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08HAUKOL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08JARMAC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08SALABD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08REJFRI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08MARHEI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08CHEZAM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08IVAVAS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08HUEVIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08FICPER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08CUNGON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08VIEANG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08SANAHO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08BARARN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08LEISAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08MABVER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08CASROD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08BINHAI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08DJOCAD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08MARMCH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08OUAPIA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ELSROT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08COUAJD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08GALRIC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08GRASKV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ZANVAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08GOMMEL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08KARSCH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ELJWIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08HUSKOZ": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ZUCBEN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08HAYBAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08PASGET": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ALLMUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08STHDEP": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08KUCPET": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08TERIVA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08BELDIA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08VANNID": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08DELPER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08ROWMAT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08JOHYES": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08WAGTRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC08MURBUT": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08EHRSHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07MORBAX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC08STADEL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07IBRNIC": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07PESOCA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07FURVIE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07HEROSO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07ETOKOS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07COVCHE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07PODVLA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07YULKAE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07ALBLIO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07BAKMCK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07KHANAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07VRSGAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07TENAGU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07BECSCH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07FUXSHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07JEOLEE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07NISCIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07RODVAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07RODCOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07REMCUN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07FEHLES": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07GIAAPI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07ISHHAM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07LAHDUN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07LINLIM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07DANMUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07MESYUA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07DELVAL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07LAWLEF": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07NURBER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07PLASIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07BOBRIN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07BARPAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07BIAKAW": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC06BOGCUN": {
+      "scored": false,
+      "scored_at": null,
+      "basis": "ticker-day-after"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07MARGRI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07MCDGOM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07SHEOVE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07BARPUL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07BINURR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07GAGSCH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07ALVATUR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07WILPER": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07KUJRUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07HERNAV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC07NAJPUS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07REJFRI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC07TAZLUN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07IANBAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC06TENWON": {
+      "scored": false,
+      "scored_at": null,
+      "basis": "ticker-day-after"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07GRAKAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07POTBLA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07PALMCH": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11JONUCH": {
+      "scored": true,
+      "scored_at": "2026-12-10T17:21:06.742Z",
+      "basis": "feed-pre"
+    },
+    "KXITFWMATCH-26DEC10FULSTR": {
+      "scored": true,
+      "scored_at": "2026-12-10T06:42:39.219Z",
+      "basis": "feed-pre"
+    },
+    "KXATPCHALLENGERMATCH-26DEC09BARHEM": {
+      "scored": true,
+      "scored_at": "2026-12-08T22:10:33.905Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC09GRUHUX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC09LAWSAF": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC09CARTEI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC08JARCLA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07DAMSAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC07GONMAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11MAXPOK": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:46:54.736Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11WISMCH": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:46:54.736Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11SIMTRE": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:12:52.810Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11SPAMIL": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:12:52.810Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC09STEGOV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11NAILUX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11YOSNAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11LEECHE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11ZOLITO": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11WEBOHX": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11ALKKUN": {
+      "scored": true,
+      "scored_at": "2026-12-11T12:40:45.496Z",
+      "basis": "state-pre"
+    },
+    "KXITFMATCH-26DEC11CHEALE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11BAIOGU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11STOROD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11NISSIM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11LAHTSE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXTENNISEXHIBITION-26DEC12NAKRUB": {
+      "scored": true,
+      "scored_at": "2026-12-11T06:30:01.726Z",
+      "basis": "ticker-day-before"
+    },
+    "KXTENNISEXHIBITION-26DEC12RUNBUB": {
+      "scored": true,
+      "scored_at": "2026-12-11T06:30:01.726Z",
+      "basis": "ticker-day-before"
+    },
+    "KXTENNISEXHIBITION-26DEC12AUGBOR": {
+      "scored": true,
+      "scored_at": "2026-12-11T06:30:01.726Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11ABOALV": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11FICAND": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11ROCGUI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11MOLCAZ": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11DEAMB": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11ALVAAGA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11SEGALM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11MARBAL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11PIEVAN": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11GADDE": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11OCOZAM": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11GOMBAR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11RODVIL": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11PRETHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11MCAKOR": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11MOYELA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11GABROD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11TORDLI": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11BOCNAK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11AHONAG": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPCHALLENGERMATCH-26DEC11MIYMON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC11CRICON": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC11XUXROD": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:47:15.262Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11TEIBUR": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:47:15.262Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11HUXMAT": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:47:15.262Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11GATEGO": {
+      "scored": false,
+      "scored_at": null,
+      "basis": "feed-post"
+    },
+    "KXITFWMATCH-26DEC11BRAROU": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:47:15.262Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11VAIRUS": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:47:15.262Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11BARFUL": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:47:15.262Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11LOPPLU": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:46:54.736Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11VOGFAJ": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:46:54.736Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11RUBKOH": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:36:33.919Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11MASJOH": {
+      "scored": true,
+      "scored_at": "2026-12-10T23:36:33.919Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11LARCAN": {
+      "scored": true,
+      "scored_at": "2026-12-10T22:12:49.689Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11ZAPDRE": {
+      "scored": true,
+      "scored_at": "2026-12-10T22:12:30.057Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11GARVAL": {
+      "scored": true,
+      "scored_at": "2026-12-10T21:39:25.181Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11FERALU": {
+      "scored": true,
+      "scored_at": "2026-12-10T21:39:25.181Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11ALEGSC": {
+      "scored": true,
+      "scored_at": "2026-12-10T21:39:25.181Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11GARRIV": {
+      "scored": true,
+      "scored_at": "2026-12-10T21:12:38.188Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11YORBAL": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11POPVOD": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:15:15.099Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11UJVPEN": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:12:52.810Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFMATCH-26DEC11MISMAZ": {
+      "scored": true,
+      "scored_at": "2026-12-10T15:12:52.810Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC10MELHRD": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10STEDAS": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFWMATCH-26DEC10BAKZHA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10BROLOU": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10BEABRA": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXITFMATCH-26DEC10BAKATK": {
+      "scored": null,
+      "scored_at": null,
+      "basis": "same-day-unknown"
+    },
+    "KXATPSETWINNER-26DEC10LANCIN-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10LANCIN-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10KUMBAS-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10KOUSAK-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10KOUSAK-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10BLASCH-2": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10BLASCH-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPMATCH-26DEC10LANCIN": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.771Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPMATCH-26DEC10BLASCH": {
+      "scored": true,
+      "scored_at": "2026-12-08T21:19:07.771Z",
+      "basis": "ticker-day-before"
+    },
+    "KXWTTTEAMMATCH-15DEC26NYFLA": {
+      "scored": false,
+      "scored_at": null,
+      "basis": "ticker-day-after"
+    },
+    "KXWTTTEAMMATCH-14DEC26TORFLA": {
+      "scored": false,
+      "scored_at": null,
+      "basis": "ticker-day-after"
+    },
+    "KXATPMATCH-26DEC10KUMBAS": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPMATCH-26DEC10KOUSAK": {
+      "scored": true,
+      "scored_at": "2026-12-08T08:03:21.849Z",
+      "basis": "ticker-day-before"
+    },
+    "KXATPSETWINNER-26DEC10KUMBAS-1": {
+      "scored": true,
+      "scored_at": "2026-12-09T17:20:20.507Z",
+      "basis": "ticker-day-before"
+    },
+    "KXITFWMATCH-26DEC11BERLEW": {
+      "scored": true,
+      "scored_at": "2026-12-10T16:57:40.187Z",
+      "basis": "ticker-day-before"
+    }
+  }
+}

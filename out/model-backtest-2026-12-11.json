@@ -1,14 +1,16 @@
 {
-  "generated_at": "2026-12-11T13:28:31.433Z",
+  "generated_at": "2026-12-11T13:43:37.599Z",
   "command": "node scripts/model-backtest.mjs --ledger-file=<ledger snapshot>",
   "feed_rows": 345,
   "settled_markets": 3776,
   "settled_events": 1888,
   "ledger_graded": 625,
+  "ledger_rows_total": 721,
   "joined_records": 139,
   "joined_records_total": 139,
   "lookahead_rows": 0,
-  "flagged_unscored_rows": 0,
+  "unflagged_joined_rows": 0,
+  "flag_true_post_start_rows": 0,
   "duplicate_rows_dropped": 0,
   "model_fix_at": "2026-12-11T10:27:31.000Z",
   "all": {

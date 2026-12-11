@@ -12,11 +12,15 @@ import {
 } from './src/utils/tennisNames';
 import arbExitRule from './shared/arb-exit-bands.json';
 import {
+  applyScoredFlagMap,
   applyScoredPredictionPatch,
   firstPredictionScoredFlag,
   ledgerRowIsScored,
   markLaterDuplicateRowsUnscored,
 } from './shared/ledger-scored-row';
+// Legacy rows written before the scored flag existed. The map is derived from
+// the deployed book and the feed archive by scripts/backfill-scored-flags.mjs.
+import scoredFlagMap from './fixtures/scored-flags-1211.json';
 
 // Injected by worker/build.mjs. They let /api/health and the entry check prove
 // which source the live bundle runs. Under tsx the typeof guard is safe and
@@ -2625,6 +2629,24 @@ function loadLedger(): PersistedLedger {
             predicted_winner: cleanPlayerName(r.predicted_winner),
             actual_winner: r.actual_winner ? cleanPlayerName(r.actual_winner) : null,
           }));
+        // One-time, idempotent flag pass for rows written before the flag
+        // existed. It sets only scored/scored_at and writes once.
+        const flaggedLegacy = applyScoredFlagMap(
+          cleanedRecords,
+          (scoredFlagMap as { rows: Record<string, { scored: boolean | null; scored_at?: string | null }> }).rows
+        );
+        if (flaggedLegacy > 0) {
+          try {
+            fs.mkdirSync(DATA_DIR, { recursive: true });
+            fs.writeFileSync(
+              LEDGER_PATH,
+              JSON.stringify({ ...parsed, records: cleanedRecords }, null, 2),
+              'utf8'
+            );
+          } catch {
+            // Ignore write errors; the in-memory flags still apply.
+          }
+        }
 
         if (parsed.version === 2) {
           // Migrate corrupted v2 weights cleanly to v3 while keeping honest graded record history
@@ -9891,16 +9913,31 @@ async function startServer() {
       scoredRefused.includes('predicted_prob_a') &&
       scoredRefused.includes('scored');
     const scoredEligibilityOk =
-      ledgerRowIsScored({ created_at: '2026-12-11T09:59:59.000Z' }, '2026-12-11T10:00:00.000Z') &&
-      !ledgerRowIsScored({ created_at: '2026-12-11T10:00:00.000Z' }, '2026-12-11T10:00:00.000Z') &&
-      !ledgerRowIsScored(
-        { created_at: '2026-12-11T09:00:00.000Z', scored: false },
-        '2026-12-11T10:00:00.000Z'
-      ) &&
+      ledgerRowIsScored({ scored: true }) &&
+      !ledgerRowIsScored({ scored: false }) &&
+      !ledgerRowIsScored({}) &&
       firstPredictionScoredFlag('pre') === true &&
       firstPredictionScoredFlag('in') === false &&
       firstPredictionScoredFlag('post') === false &&
       firstPredictionScoredFlag(null) === undefined;
+    // The legacy map sets only the flag and is idempotent.
+    const legacyRows = [
+      { event_ticker: 'A', created_at: '2026-12-11T09:00:00.000Z', predicted_prob_a: 70 },
+      { event_ticker: 'B', created_at: '2026-12-11T12:00:00.000Z', predicted_prob_a: 40 },
+    ] as Array<{ event_ticker: string; created_at: string; predicted_prob_a: number; scored?: boolean; scored_at?: string | null }>;
+    const legacyMap = {
+      A: { scored: true, scored_at: '2026-12-11T09:00:00.000Z' },
+      B: { scored: false, scored_at: null },
+    };
+    const legacyFirst = applyScoredFlagMap(legacyRows, legacyMap);
+    const legacySecond = applyScoredFlagMap(legacyRows, legacyMap);
+    const legacyFlagOk =
+      legacyFirst === 2 &&
+      legacySecond === 0 &&
+      legacyRows[0].scored === true &&
+      legacyRows[1].scored === false &&
+      legacyRows[0].predicted_prob_a === 70 &&
+      legacyRows[1].predicted_prob_a === 40;
     // A plain value fill needs 5c of ITF edge even when it is not marginal.
     const itfThinEdge = paperEntryFilterIssues({
       entryPriceCents: 60,
@@ -10219,6 +10256,11 @@ async function startServer() {
       {
         name: 'scored-row-eligibility-is-pre-match-only',
         reasons: scoredEligibilityOk ? [] : ['scored-eligibility-wrong'],
+        expect: 'accept',
+      },
+      {
+        name: 'legacy-flag-map-is-idempotent',
+        reasons: legacyFlagOk ? [] : ['legacy-flag-map-wrong'],
         expect: 'accept',
       },
       {

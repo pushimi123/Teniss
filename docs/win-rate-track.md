@@ -75,36 +75,67 @@ prediction.
   replay test read it.
 - A first write is `scored: true` when the feed says pre-match, `scored: false`
   when the match is live or finished, and `scored: undefined` when the feed has
-  no state. The scorer then falls back to `created_at` before the start.
+  no state.
 - Every later write goes through `applyScoredPredictionPatch`. It refuses the
   prediction fields and lets the result fields through.
 - The pre-match refresh is gone: it moved the probability of a row that had
   already been recorded, which made the scored prediction a moving target.
 - The duplicate rows older builds left in the book are marked unscored on save,
   so one event cannot score twice.
+- The scorer reads only `scored === true`. There is no timestamp fallback, so a
+  flag and the score cannot disagree.
+- Legacy rows get their flag once from `scripts/backfill-scored-flags.mjs` and
+  the committed map `fixtures/scored-flags-1211.json`. The server applies the
+  map on load, only to rows with no flag, and writes once. It never changes a
+  probability, winner, edge, features or `created_at`.
 
 Proof: `npx tsx scripts/scored-row-replay.ts` runs 7 checks. A scan refresh, an
 in-play re-prediction, the settlement job, a duplicate row and a legacy row all
 leave the scored prediction in place (7/7 pass).
 
+## The 139-of-139 deployed result, re-derived
+
+The earlier 29-of-46 problem was the local runtime book, not the deployed book.
+The deployed book is a different, older ledger. I re-derived its join from the
+real rows:
+
+- 729 rows, 644 graded, 139 joined to a settled event and a finished feed match.
+- 0 joined rows have no start time.
+- 0 joined rows were written at or after the match start, by the first feed
+  match and by the earliest feed match.
+- 2 joined rows have two feed matches. Both matches start after the row was
+  written, so the result does not depend on which one is chosen.
+
+So 139 of 139 is genuine for this book. The check was not silently passing
+rows: every joined row has a start time and was written before it.
+
 ## Before and after, on real rows
 
 Fixture `fixtures/ledger-live-1211-before-scored-row.json` is the live ledger
-with old-code rows: 363 rows, no flags, 10 of 21 joined rows post-start.
+with old-code rows: 363 rows, 21 joined, 10 post-start. It is flagged by the
+same derivation, so the flag-only scorer can read it.
 
 | run | joined total | pre-match eligible | excluded | scored win% | n |
 | --- | --- | --- | --- | --- | --- |
 | old scorer, before the fix | 21 | 0 (run refused) | 10 post-start | refused | 0 |
-| new scorer, same rows | 21 | 11 | 10 post-start | 63.6 | 11 |
-| new scorer, live ledger after new scans | 44 | 13 | 29 post-start + 2 flagged | 69.2 | 13 |
-| deployed ledger, `--ledger-url` | 139 | 139 | 0 | 69.1 | 139 |
+| timestamp rule, same rows | 21 | 11 | 10 post-start | 63.6 | 11 |
+| flag-only rule, same rows | 21 | 10 | 10 post-start + 1 duplicate | 60.0 | 10 |
+| deployed book, `--ledger-url` | 139 | 139 | 0 | 69.1 | 139 |
 | backtest snapshot | 139 | 139 | 0 | 69.1 | 139 |
 
-The live scored number uses the same definition as the backtest: a graded row
+The flag-only rule drops one more row than the timestamp rule: a duplicate row
+whose first row for the same event is still pending. The first row is the scored
+row, so the duplicate cannot score. The deployed book has no such duplicate.
+
+The live scored number uses the same definition as the backtest: a flag-true row
 joined to a settled event in the same 3776-market snapshot and a finished feed
-match, first pre-match prediction only. The only difference is the ledger
-window: the backtest uses the 721-row snapshot, the live run uses the deployed
-book.
+match, one row per event. The only difference is the ledger window: the
+backtest uses the 721-row snapshot, the live run uses the deployed book.
+
+Flag derivation on the deployed book: 322 true (feed pre-match or written on an
+earlier day than the match), 5 false (written after the feed start), and 402
+unflagged. The 402 are same-day rows with no feed match, so their start time is
+unknown; they are not scored. The map is applied once and is idempotent.
 
 Two live scans under the new code added 49 rows: 25 `scored: true` (feed state
 pre) and 24 `scored: false` (live). The second scan moved the prediction fields
@@ -112,13 +143,11 @@ of 0 of 342 events and left 0 events with more than one scored row.
 
 Caveats:
 
-- Post-start rows from old builds stay in the book and are excluded by their
-  `created_at`. They are not deleted, so the joined total stays higher than the
-  scored set until those rows age out.
+- 402 deployed rows have no determinable start time. They stay unflagged and
+  are not scored. A later feed archive can flag them with a new map.
+- Post-start rows from old builds stay in the book and are flagged false. They
+  are not deleted.
 - A row created just before the start but flagged unscored (the feed already
   said live) is excluded. That is conservative and can lose a valid row.
-- Old rows have no flag. The scorer and the freeze treat them as scored when
-  they are pre-match by `created_at`; the flag is exact only for rows written
-  after this change.
-- The deployed book's 724 rows were all written before this change, so the
-  deployed run scores its pre-match rows by timestamp. New scans add flags.
+- The flag map is a snapshot of the deployed book. Rows added after it was
+  generated get their flag at creation, not from the map.

@@ -59,17 +59,34 @@ export function firstPredictionScoredFlag(
   return undefined;
 }
 
-// The scoring rule. A row is eligible when it is not marked unscored and it was
-// written before the match started. A row with no start time stays eligible,
-// as it did before. scripts/model-backtest.mjs states the same rule inline
-// because it is a plain Node script.
-export function ledgerRowIsScored(
-  row: { scored?: boolean; created_at?: string },
-  matchStartIso?: string | null
-): boolean {
-  if (row.scored === false) return false;
-  if (!row.created_at || !matchStartIso) return true;
-  return Date.parse(row.created_at) < Date.parse(matchStartIso);
+// The scoring rule. Only a row whose flag is true is scored. There is no
+// timestamp fallback: the flag is derived once from the row's own first-write
+// time and the feed state, and the scorer cannot disagree with it.
+// scripts/model-backtest.mjs states the same rule inline because it is a plain
+// Node script.
+export function ledgerRowIsScored(row: { scored?: boolean; [key: string]: unknown }): boolean {
+  return row.scored === true;
+}
+
+// Apply the committed legacy flag map to rows that have no flag yet. It never
+// changes a probability, winner, edge, features or created_at, and it is
+// idempotent: a flagged row is skipped. Returns the number of rows changed.
+export function applyScoredFlagMap<
+  T extends { event_ticker: string; created_at?: string; scored?: boolean; scored_at?: string | null },
+>(
+  rows: T[],
+  map: Record<string, { scored: boolean | null; scored_at?: string | null }>
+): number {
+  let changed = 0;
+  for (const row of rows) {
+    if (row.scored !== undefined) continue;
+    const entry = map[row.event_ticker];
+    if (!entry || entry.scored === null) continue;
+    row.scored = entry.scored;
+    row.scored_at = entry.scored ? entry.scored_at ?? row.created_at ?? null : null;
+    changed += 1;
+  }
+  return changed;
 }
 
 // Older builds and concurrent scans left more than one row for an event. Keep

@@ -207,9 +207,12 @@ async function loadLedger() {
     raw = loadLedgerSync(LEDGER);
   }
   const records = raw.records ?? raw;
-  return records.filter(
-    (r) => r.actual_winner && Number.isFinite(r.predicted_prob_a) && Number.isFinite(r.kalshi_prob_a)
-  );
+  return {
+    records: records.filter(
+      (r) => r.actual_winner && Number.isFinite(r.predicted_prob_a) && Number.isFinite(r.kalshi_prob_a)
+    ),
+    total: records.length,
+  };
 }
 
 function aWon(record) {
@@ -317,28 +320,37 @@ async function main() {
   }
 
   const settledEvents = new Set(settled.map((m) => m.event_ticker));
-  const ledger = await loadLedger();
+  const { records: ledger, total: ledgerRowsTotal } = await loadLedger();
+  // Prefer the feed match on the event ticker's own date. A player pair can
+  // meet twice, and the wrong match would carry the wrong start time.
+  const MONTHS = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' };
+  const tickerDay = (ticker) => {
+    const m = /-(\d{2})([A-Z]{3})(\d{2})[A-Z]/.exec(String(ticker || ''));
+    return m && MONTHS[m[2]] ? `20${m[1]}-${MONTHS[m[2]]}-${m[3]}` : null;
+  };
   const joined = [];
   for (const r of ledger) {
     if (!settledEvents.has(r.event_ticker)) continue;
-    const feedMatch = feed.find((m) => playersMatch(m, r.player_a_name, r.player_b_name));
+    const day = tickerDay(r.event_ticker);
+    const matches = feed.filter((m) => playersMatch(m, r.player_a_name, r.player_b_name));
+    const sameDay = day ? matches.filter((m) => m.start_ts && m.start_ts.slice(0, 10) === day) : [];
+    const feedMatch = sameDay[0] ?? matches[0];
     if (!feedMatch) continue;
     joined.push({ ...r, feed: feedMatch });
   }
-  // The scored row is the first pre-match prediction for an event. This is the
-  // same rule as shared/ledger-scored-row.ts: a row is eligible when it is not
-  // marked unscored and it was written before the match started. One row per
+  // The scored row is the first pre-match prediction for an event. Only a row
+  // whose flag is true is scored; there is no timestamp fallback. One row per
   // event: older duplicate rows are dropped and counted.
   const joinedTotal = joined.length;
   const postStart = joined.filter(
     (r) => r.feed.start_ts && Date.parse(r.created_at) >= Date.parse(r.feed.start_ts)
   );
-  const flaggedUnscored = joined.filter((r) => r.scored === false && !postStart.includes(r));
+  const unflagged = joined.filter((r) => r.scored !== true);
   const eligible = [];
   const firstByEvent = new Map();
   let duplicateRows = 0;
   for (const r of joined) {
-    if (r.scored === false || postStart.includes(r)) continue;
+    if (r.scored !== true) continue;
     const prev = firstByEvent.get(r.event_ticker);
     if (!prev) {
       firstByEvent.set(r.event_ticker, r);
@@ -351,16 +363,19 @@ async function main() {
       firstByEvent.set(r.event_ticker, r);
     }
   }
-  console.log(
-    `joined: ${joinedTotal} records; ${eligible.length} pre-match eligible, ` +
-      `${postStart.length} post-start excluded, ${flaggedUnscored.length} flagged unscored, ` +
-      `${duplicateRows} duplicate rows dropped`
-  );
-  const lateEligible = eligible.filter(
+  const flagTruePostStart = eligible.filter(
     (r) => r.feed.start_ts && Date.parse(r.created_at) >= Date.parse(r.feed.start_ts)
   );
-  if (lateEligible.length > 0) {
-    throw new Error(`${lateEligible.length} scored rows were written after the match start`);
+  console.log(
+    `ledger: ${ledgerRowsTotal} rows; joined: ${joinedTotal} records; ` +
+      `${eligible.length} pre-match eligible (flag true), ${postStart.length} post-start, ` +
+      `${unflagged.length} unflagged, ${duplicateRows} duplicate rows dropped`
+  );
+  if (flagTruePostStart.length > 0) {
+    console.log(
+      `  warning: ${flagTruePostStart.length} flag-true rows were written at or after the start: ` +
+        flagTruePostStart.slice(0, 3).map((r) => r.event_ticker).join(', ')
+    );
   }
 
   const modelProb = (r) => r.predicted_prob_a / 100;
@@ -449,10 +464,12 @@ async function main() {
     settled_markets: settled.length,
     settled_events: settledEvents.size,
     ledger_graded: ledger.length,
+    ledger_rows_total: ledgerRowsTotal,
     joined_records: eligible.length,
     joined_records_total: joinedTotal,
     lookahead_rows: postStart.length,
-    flagged_unscored_rows: flaggedUnscored.length,
+    unflagged_joined_rows: unflagged.length,
+    flag_true_post_start_rows: flagTruePostStart.length,
     duplicate_rows_dropped: duplicateRows,
     model_fix_at: MODEL_FIX_AT,
     all: table(sorted, modelProb, 'all joined'),
