@@ -261,7 +261,6 @@ async function fetchKalshiJson<T>(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    outboundFetchCount += 1;
     const res = await fetch(url.toString(), {
       headers: {
         Accept: 'application/json',
@@ -269,10 +268,14 @@ async function fetchKalshiJson<T>(
       },
       signal: controller.signal,
     });
+    // Count only a fetch the platform allowed. A refused call throws above the
+    // count, so this number is the real subrequest spend.
+    outboundFetchCount += 1;
 
-    if (res.status === 429 && attempt < 6) {
-      // Exponential, with jitter, so two isolates cannot retry in lockstep.
-      await sleep(500 * 2 ** attempt + Math.floor(Math.random() * 250));
+    if (res.status === 429 && attempt < 3) {
+      // Retries are subrequests too: three is the most a serial board build
+      // can spend without starving the series at the end of the list.
+      await sleep(700 * (attempt + 1) + Math.floor(Math.random() * 200));
       return fetchKalshiJson<T>(endpointPath, query, attempt + 1);
     }
 
@@ -6226,9 +6229,11 @@ async function fetchEventsForSeriesList(
       : seriesTickers;
   const answeredSeries = new Set<string>();
   const failedTickers: SeriesFetchFailure[] = [];
-  // Three at a time with a longer pause: the deployed Worker shares its egress
-  // address, so a burst of 4 reads is the first thing Kalshi rate-limits.
-  const batchSize = 3;
+  // One at a time, 350 ms apart. The deployed Worker shares its egress address
+  // and Kalshi rate-limits a burst hard: 3-at-a-time reads returned 429 until
+  // the retries spent the Worker's whole subrequest budget, and the board lost
+  // every series after the 12th. Serial reads cost about 9 s and no 429.
+  const batchSize = 1;
   for (let i = 0; i < requestedSeries.length; i += batchSize) {
     const batch = requestedSeries.slice(i, i + batchSize);
     const results = await Promise.allSettled(
@@ -6249,7 +6254,7 @@ async function fetchEventsForSeriesList(
     }
 
     if (i + batchSize < requestedSeries.length) {
-      await sleep(300);
+      await sleep(350);
     }
   }
 
