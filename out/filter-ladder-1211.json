@@ -1,0 +1,424 @@
+{
+  "generated_at": "2026-12-11T09:50:14.777Z",
+  "files": 19,
+  "builds": 19,
+  "unique_fresh_markets": 266,
+  "settled_any": 0,
+  "live_thresholds": {
+    "spread_value": 4,
+    "spread_anytime": 6,
+    "volume": 500,
+    "volume_live": 200,
+    "ask": 3,
+    "bid": 2
+  },
+  "populations": {
+    "gate_passers": {
+      "label": "fresh gate passers",
+      "markets": 0,
+      "at_live": {
+        "pass": 0,
+        "placeable": 0,
+        "settled": 0,
+        "wins": 0
+      },
+      "spread": [
+        {
+          "value": 2,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 4,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 6,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 8,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 10,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 100,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        }
+      ],
+      "volume": [
+        {
+          "value": 2000,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 1000,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 500,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 200,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 100,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 0,
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        }
+      ],
+      "depth": [
+        {
+          "value": "4/3",
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "3/2",
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "2/1",
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "1/1",
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "0/0",
+          "pass": 0,
+          "placeable": 0,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        }
+      ]
+    },
+    "edge_only": {
+      "label": "one gate check away (edge floor only)",
+      "markets": 44,
+      "at_live": {
+        "pass": 14,
+        "placeable": 14,
+        "settled": 0,
+        "wins": 0
+      },
+      "spread": [
+        {
+          "value": 2,
+          "pass": 13,
+          "placeable": 13,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 4,
+          "pass": 14,
+          "placeable": 14,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 6,
+          "pass": 14,
+          "placeable": 14,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 8,
+          "pass": 14,
+          "placeable": 14,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 10,
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 100,
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        }
+      ],
+      "volume": [
+        {
+          "value": 2000,
+          "pass": 10,
+          "placeable": 10,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 1000,
+          "pass": 13,
+          "placeable": 13,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 500,
+          "pass": 14,
+          "placeable": 14,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 200,
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 100,
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": 0,
+          "pass": 16,
+          "placeable": 16,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        }
+      ],
+      "depth": [
+        {
+          "value": "4/3",
+          "pass": 13,
+          "placeable": 13,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "3/2",
+          "pass": 14,
+          "placeable": 14,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "2/1",
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "1/1",
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        },
+        {
+          "value": "0/0",
+          "pass": 15,
+          "placeable": 15,
+          "settled": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "price_baseline_pct": null,
+          "hold_pnl_cents": null
+        }
+      ]
+    }
+  },
+  "note": "Counts are deduped by market ticker across builds. The live column is the shipped rule. No threshold changed."
+}

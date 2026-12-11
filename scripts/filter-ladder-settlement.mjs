@@ -136,8 +136,18 @@ const passes = (row, spreadCap, volumeFloor, askFloor, bidFloor) =>
   (row.bid_size ?? 0) >= bidFloor;
 
 function population(rows, label) {
-  const bucket = (spreadCap, volumeFloor, askFloor, bidFloor) => {
-    const kept = rows.filter((row) => passes(row, spreadCap, volumeFloor, askFloor, bidFloor));
+  // The varied value comes from the ladder; the other two stay at the row's
+  // lane live value, taken from the scan itself.
+  const bucket = (vary) => {
+    const kept = rows.filter((row) =>
+      passes(
+        row,
+        vary.spread ?? row.lane_spread_cap ?? LIVE.spread_value,
+        vary.volume ?? row.lane_volume_floor ?? LIVE.volume,
+        vary.ask ?? LIVE.ask,
+        vary.bid ?? LIVE.bid
+      )
+    );
     const settled = kept.filter((r) => results[r.market_ticker] === 'yes' || results[r.market_ticker] === 'no');
     const wins = settled.filter((r) => results[r.market_ticker] === 'yes').length;
     const entry = settled.reduce((s, r) => s + r.bid, 0);
@@ -181,15 +191,15 @@ function population(rows, label) {
     },
     spread: LADDER.spread.map((cap) => ({
       value: cap,
-      ...bucket(cap, LIVE.volume, LIVE.ask, LIVE.bid),
+      ...bucket({ spread: cap }),
     })),
     volume: LADDER.volume.map((floor) => ({
       value: floor,
-      ...bucket(LIVE.spread_value, floor, LIVE.ask, LIVE.bid),
+      ...bucket({ volume: floor }),
     })),
     depth: LADDER.depth.map(([ask, bid]) => ({
       value: `${ask}/${bid}`,
-      ...bucket(LIVE.spread_value, LIVE.volume, ask, bid),
+      ...bucket({ ask, bid }),
     })),
   };
 }
