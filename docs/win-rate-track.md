@@ -367,6 +367,15 @@ fills, 13.5%, so the rate describes the final gate, not every fill. The samples
 are small: value 11, arb 20, anytime 8, and only 4 non-ITF arb fills. Treat the
 rate as a direction until more fills close under these rules.
 
+## Volume audit, 11 Dec
+
+Few bets is the gate working, not a bug. The ledger test in
+`docs/volume-audit-1211.md` buys the model's pick at the market price: the
+picks win 65.9% and lose 11.31 net units over 129 rows, with no fee. At 80-100¢
+they win 87.5% and still lose 1.42 units. A win rate without an edge is already
+in the price. Relaxing one gate at a time adds at most 6 fills; every option
+either loses money or sits inside noise, so no entry rule changed.
+
 ## Model-support gate and the loss audit, 11 Dec
 
 Run: `node scripts/paper-model-support.mjs --book-file=out/paper-archive-live-1211c.json`.

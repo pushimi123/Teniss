@@ -1,0 +1,1256 @@
+{
+  "generated_at": "2026-12-11T16:33:40.144036Z",
+  "archive": "out/paper-archive-live-1211d.json",
+  "closed_fills": {
+    "fills": 296,
+    "wins": 142,
+    "losses": 154,
+    "win_rate_pct": 48.0,
+    "pnl_cents": -224,
+    "roi_pct": -1.8
+  },
+  "shipped": {
+    "fills": 37,
+    "wins": 30,
+    "losses": 7,
+    "win_rate_pct": 81.1,
+    "pnl_cents": 822,
+    "roi_pct": 24.5
+  },
+  "candidates": [
+    {
+      "change": "confidence 68 -> 60",
+      "config": {
+        "value_fair_floor": 60
+      },
+      "extra": {
+        "fills": 6,
+        "wins": 4,
+        "losses": 2,
+        "win_rate_pct": 66.7,
+        "pnl_cents": 27,
+        "roi_pct": 6.0
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 43,
+        "wins": 34,
+        "losses": 9,
+        "win_rate_pct": 79.1,
+        "pnl_cents": 849,
+        "roi_pct": 22.3
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 3,
+          "wins": 2,
+          "losses": 1,
+          "win_rate_pct": 66.7,
+          "pnl_cents": 4,
+          "roi_pct": 2.3
+        },
+        "second": {
+          "fills": 3,
+          "wins": 2,
+          "losses": 1,
+          "win_rate_pct": 66.7,
+          "pnl_cents": 23,
+          "roi_pct": 8.3
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 21,
+          "wins": 15,
+          "losses": 6,
+          "win_rate_pct": 71.4,
+          "pnl_cents": 79,
+          "roi_pct": 5.6
+        },
+        "second": {
+          "fills": 22,
+          "wins": 19,
+          "losses": 3,
+          "win_rate_pct": 86.4,
+          "pnl_cents": 770,
+          "roi_pct": 32.1
+        }
+      },
+      "delta_pnl_cents": 27,
+      "delta_fills": 6
+    },
+    {
+      "change": "confidence 68 -> 65",
+      "config": {
+        "value_fair_floor": 65
+      },
+      "extra": {
+        "fills": 2,
+        "wins": 1,
+        "losses": 1,
+        "win_rate_pct": 50.0,
+        "pnl_cents": -21,
+        "roi_pct": -17.4
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 39,
+        "wins": 31,
+        "losses": 8,
+        "win_rate_pct": 79.5,
+        "pnl_cents": 801,
+        "roi_pct": 23.1
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 1,
+          "wins": 0,
+          "losses": 1,
+          "win_rate_pct": 0.0,
+          "pnl_cents": -60,
+          "roi_pct": -100.0
+        },
+        "second": {
+          "fills": 1,
+          "wins": 1,
+          "losses": 0,
+          "win_rate_pct": 100.0,
+          "pnl_cents": 39,
+          "roi_pct": 63.9
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 19,
+          "wins": 13,
+          "losses": 6,
+          "win_rate_pct": 68.4,
+          "pnl_cents": 17,
+          "roi_pct": 1.4
+        },
+        "second": {
+          "fills": 20,
+          "wins": 18,
+          "losses": 2,
+          "win_rate_pct": 90.0,
+          "pnl_cents": 784,
+          "roi_pct": 35.1
+        }
+      },
+      "delta_pnl_cents": -21,
+      "delta_fills": 2
+    },
+    {
+      "change": "fair floor 55 -> 50 (arb)",
+      "config": {
+        "fair_floor": 50
+      },
+      "extra": {
+        "fills": 5,
+        "wins": 2,
+        "losses": 3,
+        "win_rate_pct": 40.0,
+        "pnl_cents": -34,
+        "roi_pct": -12.9
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 42,
+        "wins": 32,
+        "losses": 10,
+        "win_rate_pct": 76.2,
+        "pnl_cents": 788,
+        "roi_pct": 21.8
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 2,
+          "wins": 2,
+          "losses": 0,
+          "win_rate_pct": 100.0,
+          "pnl_cents": 113,
+          "roi_pct": 129.9
+        },
+        "second": {
+          "fills": 3,
+          "wins": 0,
+          "losses": 3,
+          "win_rate_pct": 0.0,
+          "pnl_cents": -147,
+          "roi_pct": -83.1
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 21,
+          "wins": 15,
+          "losses": 6,
+          "win_rate_pct": 71.4,
+          "pnl_cents": 227,
+          "roi_pct": 18.3
+        },
+        "second": {
+          "fills": 21,
+          "wins": 17,
+          "losses": 4,
+          "win_rate_pct": 81.0,
+          "pnl_cents": 561,
+          "roi_pct": 23.6
+        }
+      },
+      "delta_pnl_cents": -34,
+      "delta_fills": 5
+    },
+    {
+      "change": "fair floor 55 -> 52 (arb)",
+      "config": {
+        "fair_floor": 52
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "price floor 40 -> 35",
+      "config": {
+        "price_floor": 35,
+        "anytime_price_floor": 35
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "price floor 40 -> 30",
+      "config": {
+        "price_floor": 30,
+        "anytime_price_floor": 30
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "edge floor 5 -> 3 (ITF)",
+      "config": {
+        "edge_floor_itf": 3
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "edge floor 5 -> 2 (ITF)",
+      "config": {
+        "edge_floor_itf": 2
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "edge floor 5 -> 0 (ITF)",
+      "config": {
+        "edge_floor_itf": 0
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "edge floor 7.5 -> 5 (other)",
+      "config": {
+        "edge_floor_other": 5
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "edge floor 7.5 -> 0 (other)",
+      "config": {
+        "edge_floor_other": 0
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "edge cap 20 -> 25",
+      "config": {
+        "edge_cap": 25
+      },
+      "extra": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 37,
+        "wins": 30,
+        "losses": 7,
+        "win_rate_pct": 81.1,
+        "pnl_cents": 822,
+        "roi_pct": 24.5
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        },
+        "second": {
+          "fills": 0,
+          "wins": 0,
+          "losses": 0,
+          "win_rate_pct": null,
+          "pnl_cents": 0,
+          "roi_pct": null
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 18,
+          "wins": 13,
+          "losses": 5,
+          "win_rate_pct": 72.2,
+          "pnl_cents": 145,
+          "roi_pct": 13.0
+        },
+        "second": {
+          "fills": 19,
+          "wins": 17,
+          "losses": 2,
+          "win_rate_pct": 89.5,
+          "pnl_cents": 677,
+          "roi_pct": 30.2
+        }
+      },
+      "delta_pnl_cents": 0,
+      "delta_fills": 0
+    },
+    {
+      "change": "band cap 10 -> 12 under 50c",
+      "config": {
+        "band_edge_cap": 12
+      },
+      "extra": {
+        "fills": 2,
+        "wins": 2,
+        "losses": 0,
+        "win_rate_pct": 100.0,
+        "pnl_cents": 100,
+        "roi_pct": 100.0
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 39,
+        "wins": 32,
+        "losses": 7,
+        "win_rate_pct": 82.1,
+        "pnl_cents": 922,
+        "roi_pct": 26.7
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 1,
+          "wins": 1,
+          "losses": 0,
+          "win_rate_pct": 100.0,
+          "pnl_cents": 51,
+          "roi_pct": 104.1
+        },
+        "second": {
+          "fills": 1,
+          "wins": 1,
+          "losses": 0,
+          "win_rate_pct": 100.0,
+          "pnl_cents": 49,
+          "roi_pct": 96.1
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 19,
+          "wins": 15,
+          "losses": 4,
+          "win_rate_pct": 78.9,
+          "pnl_cents": 271,
+          "roi_pct": 23.2
+        },
+        "second": {
+          "fills": 20,
+          "wins": 17,
+          "losses": 3,
+          "win_rate_pct": 85.0,
+          "pnl_cents": 651,
+          "roi_pct": 28.5
+        }
+      },
+      "delta_pnl_cents": 100,
+      "delta_fills": 2
+    },
+    {
+      "change": "arb on every tour",
+      "config": {
+        "arb_itf_only": false
+      },
+      "extra": {
+        "fills": 2,
+        "wins": 1,
+        "losses": 1,
+        "win_rate_pct": 50.0,
+        "pnl_cents": -98,
+        "roi_pct": -58.3
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 39,
+        "wins": 31,
+        "losses": 8,
+        "win_rate_pct": 79.5,
+        "pnl_cents": 724,
+        "roi_pct": 20.6
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 1,
+          "wins": 1,
+          "losses": 0,
+          "win_rate_pct": 100.0,
+          "pnl_cents": 4,
+          "roi_pct": 6.1
+        },
+        "second": {
+          "fills": 1,
+          "wins": 0,
+          "losses": 1,
+          "win_rate_pct": 0.0,
+          "pnl_cents": -102,
+          "roi_pct": -100.0
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 19,
+          "wins": 14,
+          "losses": 5,
+          "win_rate_pct": 73.7,
+          "pnl_cents": 149,
+          "roi_pct": 12.6
+        },
+        "second": {
+          "fills": 20,
+          "wins": 17,
+          "losses": 3,
+          "win_rate_pct": 85.0,
+          "pnl_cents": 575,
+          "roi_pct": 24.6
+        }
+      },
+      "delta_pnl_cents": -98,
+      "delta_fills": 2
+    },
+    {
+      "change": "trade doubles again",
+      "config": {
+        "skip_doubles": false
+      },
+      "extra": {
+        "fills": 3,
+        "wins": 1,
+        "losses": 2,
+        "win_rate_pct": 33.3,
+        "pnl_cents": -42,
+        "roi_pct": -25.1
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 40,
+        "wins": 31,
+        "losses": 9,
+        "win_rate_pct": 77.5,
+        "pnl_cents": 780,
+        "roi_pct": 22.2
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 1,
+          "wins": 0,
+          "losses": 1,
+          "win_rate_pct": 0.0,
+          "pnl_cents": -43,
+          "roi_pct": -78.2
+        },
+        "second": {
+          "fills": 2,
+          "wins": 1,
+          "losses": 1,
+          "win_rate_pct": 50.0,
+          "pnl_cents": 1,
+          "roi_pct": 0.9
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 20,
+          "wins": 14,
+          "losses": 6,
+          "win_rate_pct": 70.0,
+          "pnl_cents": 129,
+          "roi_pct": 10.5
+        },
+        "second": {
+          "fills": 20,
+          "wins": 17,
+          "losses": 3,
+          "win_rate_pct": 85.0,
+          "pnl_cents": 651,
+          "roi_pct": 28.5
+        }
+      },
+      "delta_pnl_cents": -42,
+      "delta_fills": 3
+    },
+    {
+      "change": "anytime fair floor 55 -> 50",
+      "config": {
+        "anytime_fair_floor": 50
+      },
+      "extra": {
+        "fills": 3,
+        "wins": 1,
+        "losses": 2,
+        "win_rate_pct": 33.3,
+        "pnl_cents": -21,
+        "roi_pct": -7.1
+      },
+      "removed": {
+        "fills": 0,
+        "wins": 0,
+        "losses": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "after": {
+        "fills": 40,
+        "wins": 31,
+        "losses": 9,
+        "win_rate_pct": 77.5,
+        "pnl_cents": 801,
+        "roi_pct": 22.0
+      },
+      "extra_halves": {
+        "first": {
+          "fills": 1,
+          "wins": 0,
+          "losses": 1,
+          "win_rate_pct": 0.0,
+          "pnl_cents": -26,
+          "roi_pct": -56.5
+        },
+        "second": {
+          "fills": 2,
+          "wins": 1,
+          "losses": 1,
+          "win_rate_pct": 50.0,
+          "pnl_cents": 5,
+          "roi_pct": 2.0
+        }
+      },
+      "after_halves": {
+        "first": {
+          "fills": 20,
+          "wins": 13,
+          "losses": 7,
+          "win_rate_pct": 65.0,
+          "pnl_cents": -9,
+          "roi_pct": -0.7
+        },
+        "second": {
+          "fills": 20,
+          "wins": 18,
+          "losses": 2,
+          "win_rate_pct": 90.0,
+          "pnl_cents": 810,
+          "roi_pct": 34.3
+        }
+      },
+      "delta_pnl_cents": -21,
+      "delta_fills": 3
+    }
+  ],
+  "no_edge_ledger_test": {
+    "rule": "buy the model pick at the market mid, no fee, win pays 100c per 100c staked",
+    "all": {
+      "rows": 129,
+      "wins": 85,
+      "losses": 44,
+      "win_rate_pct": 65.9,
+      "avg_price_cents": 68.7,
+      "net_units_per_unit_staked": -11.31
+    },
+    "by_edge": {
+      "-20..-5": {
+        "rows": 35,
+        "wins": 28,
+        "losses": 7,
+        "win_rate_pct": 80.0,
+        "avg_price_cents": 79.7,
+        "net_units_per_unit_staked": 0.13
+      },
+      "-5..0": {
+        "rows": 42,
+        "wins": 26,
+        "losses": 16,
+        "win_rate_pct": 61.9,
+        "avg_price_cents": 70.1,
+        "net_units_per_unit_staked": -4.96
+      },
+      "0..2": {
+        "rows": 6,
+        "wins": 5,
+        "losses": 1,
+        "win_rate_pct": 83.3,
+        "avg_price_cents": 52.8,
+        "net_units_per_unit_staked": 3.72
+      },
+      "2..5": {
+        "rows": 6,
+        "wins": 4,
+        "losses": 2,
+        "win_rate_pct": 66.7,
+        "avg_price_cents": 58.5,
+        "net_units_per_unit_staked": 0.97
+      },
+      "5..10": {
+        "rows": 4,
+        "wins": 1,
+        "losses": 3,
+        "win_rate_pct": 25.0,
+        "avg_price_cents": 61.5,
+        "net_units_per_unit_staked": -2.46
+      },
+      "10..20": {
+        "rows": 4,
+        "wins": 2,
+        "losses": 2,
+        "win_rate_pct": 50.0,
+        "avg_price_cents": 42.0,
+        "net_units_per_unit_staked": 0.65
+      },
+      "20..100": {
+        "rows": 12,
+        "wins": 1,
+        "losses": 11,
+        "win_rate_pct": 8.3,
+        "avg_price_cents": 15.0,
+        "net_units_per_unit_staked": -8.55
+      }
+    },
+    "by_price": {
+      "0..40": {
+        "rows": 12,
+        "wins": 1,
+        "losses": 11,
+        "win_rate_pct": 8.3,
+        "avg_price_cents": 15.0,
+        "net_units_per_unit_staked": -8.55
+      },
+      "40..50": {
+        "rows": 5,
+        "wins": 3,
+        "losses": 2,
+        "win_rate_pct": 60.0,
+        "avg_price_cents": 42.8,
+        "net_units_per_unit_staked": 1.83
+      },
+      "50..60": {
+        "rows": 16,
+        "wins": 9,
+        "losses": 7,
+        "win_rate_pct": 56.2,
+        "avg_price_cents": 53.7,
+        "net_units_per_unit_staked": 0.93
+      },
+      "60..70": {
+        "rows": 29,
+        "wins": 17,
+        "losses": 12,
+        "win_rate_pct": 58.6,
+        "avg_price_cents": 64.6,
+        "net_units_per_unit_staked": -2.87
+      },
+      "70..80": {
+        "rows": 19,
+        "wins": 13,
+        "losses": 6,
+        "win_rate_pct": 68.4,
+        "avg_price_cents": 73.9,
+        "net_units_per_unit_staked": -1.23
+      },
+      "80..101": {
+        "rows": 48,
+        "wins": 42,
+        "losses": 6,
+        "win_rate_pct": 87.5,
+        "avg_price_cents": 90.2,
+        "net_units_per_unit_staked": -1.42
+      }
+    },
+    "note": "A net unit at or below zero means the wins do not pay for the losses at that price. Fees make it worse."
+  },
+  "live_funnel": {
+    "latest_scan": {
+      "at": "2026-12-11T16:30:12.670Z",
+      "source": "github-actions",
+      "events": 106,
+      "markets": 204,
+      "gate_passing": 1,
+      "proposed": 0,
+      "placed": 0
+    },
+    "trade_history_rows": 200,
+    "fills_by_day": {
+      "2026-12-11": 18,
+      "2026-12-10": 54,
+      "2026-12-09": 186,
+      "2026-12-08": 38
+    },
+    "fills_by_lane": {
+      "arb": 73,
+      "anytime-profit": 33,
+      "value": 189,
+      "momentum": 1
+    }
+  }
+}
