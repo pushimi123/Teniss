@@ -1,0 +1,504 @@
+{
+  "generated_at": "2026-12-11T15:57:43.445Z",
+  "source": "https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper/archive",
+  "raw_count": 310,
+  "closed": {
+    "n": 296,
+    "wins_count": 142,
+    "losses_count": 154,
+    "win_rate_pct": 48,
+    "pnl_cents": -224,
+    "roi_pct": -1.8
+  },
+  "value_lane": {
+    "n": 189,
+    "wins_count": 91,
+    "losses_count": 98,
+    "win_rate_pct": 48.1,
+    "pnl_cents": 142,
+    "roi_pct": 2.1
+  },
+  "value_current_gate": {
+    "kept": {
+      "n": 11,
+      "wins_count": 10,
+      "losses_count": 1,
+      "win_rate_pct": 90.9,
+      "pnl_cents": 234,
+      "roi_pct": 21.7
+    },
+    "dropped": {
+      "n": 178,
+      "wins_count": 81,
+      "losses_count": 97,
+      "win_rate_pct": 45.5,
+      "pnl_cents": -92,
+      "roi_pct": -1.7
+    }
+  },
+  "candidates": [
+    {
+      "name": "price >=45c",
+      "actionable": true,
+      "kept": {
+        "n": 11,
+        "wins_count": 10,
+        "losses_count": 1,
+        "win_rate_pct": 90.9,
+        "pnl_cents": 234,
+        "roi_pct": 21.7
+      },
+      "dropped": {
+        "n": 0,
+        "wins_count": 0,
+        "losses_count": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "delta_vs_current_kept": {
+        "n": 0,
+        "pnl_cents": 0,
+        "win_rate_pts": 0
+      }
+    },
+    {
+      "name": "price >=50c",
+      "actionable": true,
+      "kept": {
+        "n": 11,
+        "wins_count": 10,
+        "losses_count": 1,
+        "win_rate_pct": 90.9,
+        "pnl_cents": 234,
+        "roi_pct": 21.7
+      },
+      "dropped": {
+        "n": 0,
+        "wins_count": 0,
+        "losses_count": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "delta_vs_current_kept": {
+        "n": 0,
+        "pnl_cents": 0,
+        "win_rate_pts": 0
+      }
+    },
+    {
+      "name": "price >=55c",
+      "actionable": true,
+      "kept": {
+        "n": 11,
+        "wins_count": 10,
+        "losses_count": 1,
+        "win_rate_pct": 90.9,
+        "pnl_cents": 234,
+        "roi_pct": 21.7
+      },
+      "dropped": {
+        "n": 0,
+        "wins_count": 0,
+        "losses_count": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "delta_vs_current_kept": {
+        "n": 0,
+        "pnl_cents": 0,
+        "win_rate_pts": 0
+      }
+    },
+    {
+      "name": "fair >=70%",
+      "actionable": true,
+      "kept": {
+        "n": 10,
+        "wins_count": 9,
+        "losses_count": 1,
+        "win_rate_pct": 90,
+        "pnl_cents": 197,
+        "roi_pct": 19.4
+      },
+      "dropped": {
+        "n": 1,
+        "wins_count": 1,
+        "losses_count": 0,
+        "win_rate_pct": 100,
+        "pnl_cents": 37,
+        "roi_pct": 58.7
+      },
+      "delta_vs_current_kept": {
+        "n": -1,
+        "pnl_cents": -37,
+        "win_rate_pts": -0.9
+      }
+    },
+    {
+      "name": "fair >=75%",
+      "actionable": true,
+      "kept": {
+        "n": 8,
+        "wins_count": 7,
+        "losses_count": 1,
+        "win_rate_pct": 87.5,
+        "pnl_cents": 185,
+        "roi_pct": 20.7
+      },
+      "dropped": {
+        "n": 3,
+        "wins_count": 3,
+        "losses_count": 0,
+        "win_rate_pct": 100,
+        "pnl_cents": 49,
+        "roi_pct": 26.3
+      },
+      "delta_vs_current_kept": {
+        "n": -3,
+        "pnl_cents": -49,
+        "win_rate_pts": -3.4
+      }
+    },
+    {
+      "name": "edge <=10c",
+      "actionable": true,
+      "kept": {
+        "n": 10,
+        "wins_count": 9,
+        "losses_count": 1,
+        "win_rate_pct": 90,
+        "pnl_cents": 230,
+        "roi_pct": 22.5
+      },
+      "dropped": {
+        "n": 1,
+        "wins_count": 1,
+        "losses_count": 0,
+        "win_rate_pct": 100,
+        "pnl_cents": 4,
+        "roi_pct": 7
+      },
+      "delta_vs_current_kept": {
+        "n": -1,
+        "pnl_cents": -4,
+        "win_rate_pts": -0.9
+      }
+    },
+    {
+      "name": "edge <=8c",
+      "actionable": true,
+      "kept": {
+        "n": 10,
+        "wins_count": 9,
+        "losses_count": 1,
+        "win_rate_pct": 90,
+        "pnl_cents": 230,
+        "roi_pct": 22.5
+      },
+      "dropped": {
+        "n": 1,
+        "wins_count": 1,
+        "losses_count": 0,
+        "win_rate_pct": 100,
+        "pnl_cents": 4,
+        "roi_pct": 7
+      },
+      "delta_vs_current_kept": {
+        "n": -1,
+        "pnl_cents": -4,
+        "win_rate_pts": -0.9
+      }
+    },
+    {
+      "name": "non-ITF",
+      "actionable": true,
+      "kept": {
+        "n": 0,
+        "wins_count": 0,
+        "losses_count": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      },
+      "dropped": {
+        "n": 11,
+        "wins_count": 10,
+        "losses_count": 1,
+        "win_rate_pct": 90.9,
+        "pnl_cents": 234,
+        "roi_pct": 21.7
+      },
+      "delta_vs_current_kept": {
+        "n": -11,
+        "pnl_cents": -234,
+        "win_rate_pts": null
+      }
+    },
+    {
+      "name": "price >=50c and fair >=70%",
+      "actionable": true,
+      "kept": {
+        "n": 10,
+        "wins_count": 9,
+        "losses_count": 1,
+        "win_rate_pct": 90,
+        "pnl_cents": 197,
+        "roi_pct": 19.4
+      },
+      "dropped": {
+        "n": 1,
+        "wins_count": 1,
+        "losses_count": 0,
+        "win_rate_pct": 100,
+        "pnl_cents": 37,
+        "roi_pct": 58.7
+      },
+      "delta_vs_current_kept": {
+        "n": -1,
+        "pnl_cents": -37,
+        "win_rate_pts": -0.9
+      }
+    },
+    {
+      "name": "hold <6h (not usable at entry)",
+      "actionable": false,
+      "kept": {
+        "n": 10,
+        "wins_count": 9,
+        "losses_count": 1,
+        "win_rate_pct": 90,
+        "pnl_cents": 226,
+        "roi_pct": 22.3
+      },
+      "dropped": {
+        "n": 1,
+        "wins_count": 1,
+        "losses_count": 0,
+        "win_rate_pct": 100,
+        "pnl_cents": 8,
+        "roi_pct": 12.1
+      },
+      "delta_vs_current_kept": {
+        "n": -1,
+        "pnl_cents": -8,
+        "win_rate_pts": -0.9
+      }
+    }
+  ],
+  "arb_lane": {
+    "n": 73,
+    "wins_count": 34,
+    "losses_count": 39,
+    "win_rate_pct": 46.6,
+    "pnl_cents": -392,
+    "roi_pct": -9.6
+  },
+  "arb_current_gate": {
+    "kept": {
+      "n": 24,
+      "wins_count": 15,
+      "losses_count": 9,
+      "win_rate_pct": 62.5,
+      "pnl_cents": 121,
+      "roi_pct": 6.5
+    },
+    "dropped": {
+      "n": 49,
+      "wins_count": 19,
+      "losses_count": 30,
+      "win_rate_pct": 38.8,
+      "pnl_cents": -513,
+      "roi_pct": -23
+    }
+  },
+  "arb_non_itf_gate": {
+    "kept": {
+      "n": 20,
+      "wins_count": 14,
+      "losses_count": 6,
+      "win_rate_pct": 70,
+      "pnl_cents": 317,
+      "roi_pct": 19.9
+    },
+    "dropped": {
+      "n": 4,
+      "wins_count": 1,
+      "losses_count": 3,
+      "win_rate_pct": 25,
+      "pnl_cents": -196,
+      "roi_pct": -71.5
+    }
+  },
+  "accepted_book": {
+    "rule": "value 40/55/68, anytime 40/55, arb 40/55 plus ITF-only, momentum as is",
+    "value": {
+      "n": 11,
+      "wins_count": 10,
+      "losses_count": 1,
+      "win_rate_pct": 90.9,
+      "pnl_cents": 234,
+      "roi_pct": 21.7
+    },
+    "anytime": {
+      "n": 8,
+      "wins_count": 6,
+      "losses_count": 2,
+      "win_rate_pct": 75,
+      "pnl_cents": 145,
+      "roi_pct": 20.6
+    },
+    "arb": {
+      "n": 20,
+      "wins_count": 14,
+      "losses_count": 6,
+      "win_rate_pct": 70,
+      "pnl_cents": 317,
+      "roi_pct": 19.9
+    },
+    "momentum": {
+      "n": 1,
+      "wins_count": 1,
+      "losses_count": 0,
+      "win_rate_pct": 100,
+      "pnl_cents": 84,
+      "roi_pct": 57.1
+    },
+    "total": {
+      "n": 40,
+      "wins_count": 31,
+      "losses_count": 9,
+      "win_rate_pct": 77.5,
+      "pnl_cents": 780,
+      "roi_pct": 22.2
+    }
+  },
+  "under_20": {
+    "all": {
+      "n": 80,
+      "wins_count": 29,
+      "losses_count": 51,
+      "win_rate_pct": 36.3,
+      "pnl_cents": -92,
+      "roi_pct": -5.4
+    },
+    "by_lane": {
+      "arb": {
+        "n": 14,
+        "wins_count": 5,
+        "losses_count": 9,
+        "win_rate_pct": 35.7,
+        "pnl_cents": -68,
+        "roi_pct": -15.7
+      },
+      "anytime-profit": {
+        "n": 10,
+        "wins_count": 2,
+        "losses_count": 8,
+        "win_rate_pct": 20,
+        "pnl_cents": -101,
+        "roi_pct": -34.7
+      },
+      "value": {
+        "n": 56,
+        "wins_count": 22,
+        "losses_count": 34,
+        "win_rate_pct": 39.3,
+        "pnl_cents": 77,
+        "roi_pct": 7.9
+      },
+      "momentum": {
+        "n": 0,
+        "wins_count": 0,
+        "losses_count": 0,
+        "win_rate_pct": null,
+        "pnl_cents": 0,
+        "roi_pct": null
+      }
+    },
+    "anytime_detail": [
+      {
+        "opened_at": "2026-12-10T07:41:25.533Z",
+        "price_cents": 10,
+        "fair_pct": 20.8,
+        "edge_cents": 9.8,
+        "hold_hours": 2.3,
+        "pnl_cents": -20
+      },
+      {
+        "opened_at": "2026-12-10T07:08:52.655Z",
+        "price_cents": 19,
+        "fair_pct": 33,
+        "edge_cents": 13,
+        "hold_hours": 0.1,
+        "pnl_cents": 28
+      },
+      {
+        "opened_at": "2026-12-09T20:06:03.400Z",
+        "price_cents": 17,
+        "fair_pct": 34.3,
+        "edge_cents": 16.3,
+        "hold_hours": 0.1,
+        "pnl_cents": -34
+      },
+      {
+        "opened_at": "2026-12-09T20:01:18.929Z",
+        "price_cents": 19,
+        "fair_pct": 27.6,
+        "edge_cents": 7.6,
+        "hold_hours": 0.3,
+        "pnl_cents": -10
+      },
+      {
+        "opened_at": "2026-12-09T19:47:32.369Z",
+        "price_cents": 18,
+        "fair_pct": 27.9,
+        "edge_cents": 8.9,
+        "hold_hours": 0.4,
+        "pnl_cents": 20
+      },
+      {
+        "opened_at": "2026-12-09T19:56:47.870Z",
+        "price_cents": 16,
+        "fair_pct": 27.3,
+        "edge_cents": 10.3,
+        "hold_hours": 0.1,
+        "pnl_cents": -19
+      },
+      {
+        "opened_at": "2026-12-09T19:57:01.798Z",
+        "price_cents": 13,
+        "fair_pct": 21.5,
+        "edge_cents": 7.5,
+        "hold_hours": 0.1,
+        "pnl_cents": -15
+      },
+      {
+        "opened_at": "2026-12-09T19:11:56.780Z",
+        "price_cents": 12,
+        "fair_pct": 21,
+        "edge_cents": 7,
+        "hold_hours": 0.6,
+        "pnl_cents": -15
+      },
+      {
+        "opened_at": "2026-12-09T19:05:14.901Z",
+        "price_cents": 17,
+        "fair_pct": 27.6,
+        "edge_cents": 8.6,
+        "hold_hours": 0.1,
+        "pnl_cents": -21
+      },
+      {
+        "opened_at": "2026-12-09T19:02:52.417Z",
+        "price_cents": 14,
+        "fair_pct": 22.5,
+        "edge_cents": 7.5,
+        "hold_hours": 0.1,
+        "pnl_cents": -15
+      }
+    ]
+  }
+}
