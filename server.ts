@@ -1041,7 +1041,9 @@ async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
     }
   }
 
-  return setCached('espn_scoreboard_matches', matches, 90 * 1000);
+  // A 30-second cache keeps the sports feed ahead of the five-minute scan and
+  // ahead of the Kalshi board it is compared with.
+  return setCached('espn_scoreboard_matches', matches, 30 * 1000);
 }
 
 function normalizeName(s: string): string {
@@ -3127,6 +3129,100 @@ function paperExecutionFilterHits(input: {
     bid_depth: bidDepth,
     thin_book: askDepth || bidDepth,
   };
+}
+
+// Looser values for the three placement filters. None of these values is live.
+// The scan counts what each filter would add at each value, with the other two
+// held at their lane live value, so the cost of the shipped thresholds is
+// visible. The live value is always in the list and marked `live`.
+const PAPER_FILTER_LADDER = {
+  spread_cap_cents: [2, 4, 6, 8, 10, 100],
+  volume_floor: [2000, 1000, 500, 200, 100, 0],
+  depth: [
+    { ask: 4, bid: 3 },
+    { ask: 3, bid: 2 },
+    { ask: 2, bid: 1 },
+    { ask: 1, bid: 1 },
+    { ask: 0, bid: 0 },
+  ],
+};
+
+function paperFilterLadderRows() {
+  return {
+    markets: 0,
+    at_live_pass: 0,
+    at_live_placeable: 0,
+    spread_cap: PAPER_FILTER_LADDER.spread_cap_cents.map((value) => ({
+      value,
+      live: value === PAPER_RULES.max_spread_cents,
+      pass: 0,
+      placeable: 0,
+    })),
+    volume_floor: PAPER_FILTER_LADDER.volume_floor.map((value) => ({
+      value,
+      live: value === 500,
+      pass: 0,
+      placeable: 0,
+    })),
+    depth: PAPER_FILTER_LADDER.depth.map((d) => ({
+      value: `${d.ask}/${d.bid}`,
+      ask: d.ask,
+      bid: d.bid,
+      live: d.ask === 3 && d.bid === 2,
+      pass: 0,
+      placeable: 0,
+    })),
+  };
+}
+
+type PaperFilterLadderRows = ReturnType<typeof paperFilterLadderRows>;
+
+// Count one market into a ladder. `otherLimit` is the number of non-filter
+// blockers (event open, position cap, cash reserve and so on), so `placeable`
+// means this filter value alone would let the bet place.
+function paperFilterLadderCount(
+  rows: PaperFilterLadderRows,
+  input: {
+    spread: number;
+    volume: number;
+    askSize: number;
+    bidSize: number;
+    isLiveMatch: boolean;
+    anytimeLane: boolean;
+  },
+  otherLimit: number
+) {
+  const live = paperExecutionFilterHits(input);
+  const passes = (
+    spreadCap: number,
+    volumeFloor: number,
+    askFloor: number,
+    bidFloor: number
+  ) =>
+    input.spread <= spreadCap &&
+    input.volume >= volumeFloor &&
+    input.askSize >= askFloor &&
+    input.bidSize >= bidFloor;
+  rows.markets += 1;
+  PAPER_FILTER_LADDER.spread_cap_cents.forEach((cap, i) => {
+    const ok = passes(cap, live.volume_floor, live.ask_size_floor, live.bid_size_floor);
+    if (ok) rows.spread_cap[i].pass += 1;
+    if (ok && otherLimit === 0) rows.spread_cap[i].placeable += 1;
+  });
+  PAPER_FILTER_LADDER.volume_floor.forEach((floor, i) => {
+    const ok = passes(live.spread_cap, floor, live.ask_size_floor, live.bid_size_floor);
+    if (ok) rows.volume_floor[i].pass += 1;
+    if (ok && otherLimit === 0) rows.volume_floor[i].placeable += 1;
+  });
+  PAPER_FILTER_LADDER.depth.forEach((d, i) => {
+    const ok = passes(live.spread_cap, live.volume_floor, d.ask, d.bid);
+    if (ok) rows.depth[i].pass += 1;
+    if (ok && otherLimit === 0) rows.depth[i].placeable += 1;
+  });
+  const atLive = !live.volume && !live.spread && !live.thin_book;
+  if (atLive) rows.at_live_pass += 1;
+  if (atLive && otherLimit === 0) rows.at_live_placeable += 1;
+  return rows;
 }
 
 function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
@@ -8378,6 +8474,27 @@ async function startServer() {
       const round1 = (n: number) => Math.round(n * 10) / 10;
       const freshMarketRows: Array<Record<string, unknown>> = [];
       const heldMarketRows: Array<Record<string, unknown>> = [];
+      // Sports feed freshness. ESPN's scoreboard is refreshed every 30 seconds
+      // and is read for every board event, so this block shows how much of the
+      // board a faster-than-Kalshi source already covers, and where it says a
+      // match is live while the board still shows a pre-match prior.
+      const fastFeed = {
+        source: 'ESPN tennis scoreboard (no key)',
+        scoreboard_cache_ms: 30_000,
+        core_cache_ms: 180_000,
+        espn_snapshot_matches: 0,
+        board_events: 0,
+        espn_matched: 0,
+        espn_in_play: 0,
+        espn_pre: 0,
+        espn_post: 0,
+        board_in_play: 0,
+        espn_in_board_pre: 0,
+        espn_post_board_open: 0,
+        itf_board_events: 0,
+        itf_espn_matched: 0,
+        sample: [] as Array<Record<string, unknown>>,
+      };
       const accounting = {
         fetched_events: events.length,
         fetched_markets: 0,
@@ -8420,6 +8537,16 @@ async function startServer() {
           placeable_if_all_three_removed: 0,
           detail: [] as Array<Record<string, unknown>>,
         },
+        // Counts only. Each value is tested with the other two filters at the
+        // lane live value. No value here is live and nothing here places a bet.
+        filter_ladder: {
+          note: 'What each placement filter would add at a looser value. The gate and every live threshold stay unchanged.',
+          pass_definition:
+            'pass = clears all three filters with this one value and the other two at the lane live value',
+          values: PAPER_FILTER_LADDER,
+          gate_passers: paperFilterLadderRows(),
+          edge_only: paperFilterLadderRows(),
+        },
       };
 
       for (const ev of events) {
@@ -8444,6 +8571,33 @@ async function startServer() {
             ap.live_score ||
             ap.in_play_progression === 'In-Play Dynamic'
         );
+        // Fast-feed coverage. The feed is read for every event, so this shows
+        // how much of the board it covers and where it is ahead of the board.
+        fastFeed.board_events += 1;
+        if (ev.tour_group === 'ITF') fastFeed.itf_board_events += 1;
+        const espnState = ap.match_state ?? null;
+        if (espnState) {
+          fastFeed.espn_matched += 1;
+          if (ev.tour_group === 'ITF') fastFeed.itf_espn_matched += 1;
+          if (espnState === 'in') fastFeed.espn_in_play += 1;
+          else if (espnState === 'post') fastFeed.espn_post += 1;
+          else fastFeed.espn_pre += 1;
+        }
+        if (ap.in_play_progression === 'In-Play Dynamic' || ap.live_score) {
+          fastFeed.board_in_play += 1;
+        }
+        if (espnState === 'in' && ap.in_play_progression !== 'In-Play Dynamic') {
+          fastFeed.espn_in_board_pre += 1;
+          if (fastFeed.sample.length < 10) {
+            fastFeed.sample.push({
+              event_ticker: ev.event_ticker,
+              tour_group: ev.tour_group,
+              espn_state: espnState,
+              board_progression: ap.in_play_progression ?? null,
+              espn_score: ap.live_score ?? null,
+            });
+          }
+        }
         const eventVolume = Math.max(
           ev.total_volume_24h,
           ev.markets.reduce((sum, m) => sum + m.volume, 0)
@@ -8719,14 +8873,37 @@ async function startServer() {
             const gatePassedRow = entryReasons.length === 0;
             if (gatePassedRow) accounting.fresh_passed += 1;
             else accounting.fresh_failed += 1;
+            const bookLimit = blockers.filter(
+              (b) =>
+                b !== 'low-volume' &&
+                b !== 'thin-book' &&
+                !/^spread-\d+-above-\d+$/.test(b)
+            ).length;
+            // Two ladder populations. `gate_passers` is the asked set. The
+            // edge-only set fails the gate on no check but the tour edge floor,
+            // so it shows what the filters would cost if that floor let it by.
+            const edgeOnlyRow =
+              entryReasons.length > 0 &&
+              entryReasons.every((r) => /^(itf-edge-below-|non-itf-edge-below-)/.test(r));
+            if (gatePassedRow || edgeOnlyRow) {
+              paperFilterLadderCount(
+                gatePassedRow
+                  ? accounting.filter_ladder.gate_passers
+                  : accounting.filter_ladder.edge_only,
+                {
+                  spread,
+                  volume: eventVolume,
+                  askSize: m.yes_ask_size ?? 0,
+                  bidSize: m.yes_bid_size ?? 0,
+                  isLiveMatch,
+                  anytimeLane: anytimeProfit,
+                },
+                bookLimit
+              );
+            }
+            if (i === 0 && espnState === 'post') fastFeed.espn_post_board_open += 1;
             if (gatePassedRow) {
               const exec = accounting.execution_filters;
-              const bookLimit = blockers.filter(
-                (b) =>
-                  b !== 'low-volume' &&
-                  b !== 'thin-book' &&
-                  !/^spread-\d+-above-\d+$/.test(b)
-              ).length;
               const execHits =
                 Number(execFilter.volume) +
                 Number(execFilter.spread) +
@@ -8800,6 +8977,9 @@ async function startServer() {
                 ask_size: m.yes_ask_size ?? 0,
                 bid_size: m.yes_bid_size ?? 0,
                 volume: Math.round(eventVolume),
+                is_live_match: isLiveMatch,
+                lane_spread_cap: execFilter.spread_cap,
+                lane_volume_floor: execFilter.volume_floor,
                 gate_reasons: entryReasons,
                 blockers,
                 near_miss: {
@@ -8985,6 +9165,10 @@ async function startServer() {
           series_fetch_failed: getOpenBoardSeriesFailures(),
           outbound_fetches: outboundFetchCount,
           futures: getLastFuturesBuild(),
+          fast_feed: {
+            ...fastFeed,
+            espn_snapshot_matches: (await getEspnScoreboardMatches()).length,
+          },
           accounting: {
             ...accounting,
             fresh_markets_detail: freshMarketRows,
@@ -9492,6 +9676,47 @@ async function startServer() {
           if (anytimeCap.spread) bad.push('anytime-6c-cap-wrong');
           if (all.spread_cap !== PAPER_RULES.max_spread_cents) bad.push('spread-cap-drift');
           if (all.volume_floor !== 500) bad.push('volume-floor-drift');
+          return bad;
+        })(),
+        expect: 'accept',
+      },
+      {
+        // The ladder is counts only, so it must be monotone: a looser value can
+        // never pass fewer markets than a tighter one, and the lane live value
+        // must agree with the live filter.
+        name: 'filter-ladder-monotone',
+        reasons: (() => {
+          const rows = paperFilterLadderRows();
+          const base = {
+            spread: 7,
+            volume: 120,
+            askSize: 2,
+            bidSize: 1,
+            isLiveMatch: false,
+            anytimeLane: false,
+          };
+          paperFilterLadderCount(rows, base, 0);
+          paperFilterLadderCount(
+            rows,
+            { ...base, spread: 3, volume: 900, askSize: 9, bidSize: 9 },
+            1
+          );
+          const bad: string[] = [];
+          const rising = (list: Array<{ pass: number; placeable: number }>) => {
+            for (let i = 1; i < list.length; i += 1) {
+              if (list[i].pass < list[i - 1].pass) return false;
+              if (list[i].placeable < list[i - 1].placeable) return false;
+            }
+            return true;
+          };
+          if (!rising(rows.spread_cap)) bad.push('spread-ladder-not-rising');
+          if (!rising(rows.volume_floor)) bad.push('volume-ladder-not-rising');
+          if (!rising(rows.depth)) bad.push('depth-ladder-not-rising');
+          if (rows.markets !== 2) bad.push('ladder-market-count-wrong');
+          if (rows.at_live_pass !== 1) bad.push('ladder-live-pass-wrong');
+          if (rows.at_live_placeable !== 0) bad.push('ladder-blocked-market-counted-placeable');
+          const liveRow = rows.spread_cap.find((r) => r.live);
+          if (!liveRow || liveRow.pass !== 1) bad.push('ladder-live-spread-wrong');
           return bad;
         })(),
         expect: 'accept',
