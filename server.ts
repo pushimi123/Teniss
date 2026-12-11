@@ -54,6 +54,11 @@ const LEDGER_PATH = path.resolve(DATA_DIR, 'prediction_ledger.json');
 const PAPER_PORTFOLIO_PATH = path.resolve(DATA_DIR, 'paper_portfolio.json');
 const PAPER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'paper_archive.jsonl');
 const LEDGER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'prediction_archive.jsonl');
+// Per-market quote history. One row per market per scan (about five minutes).
+// A rule that needs price drift, spread or depth change before entry has no
+// input without this, so every scan appends here and never blocks on it.
+const MARKET_HISTORY_PATH = path.resolve(DATA_DIR, 'market_history.jsonl');
+const MARKET_HISTORY_CADENCE_MS = 4.5 * 60_000;
 const STARTING_PAPER_BANKROLL_CENTS = 1000;
 
 const CORE_MATCH_SERIES = [
@@ -8944,6 +8949,133 @@ async function startServer() {
     res.json(buildPaperPortfolioResponse(fast));
   });
 
+  // Quotes seen in this process, so a page-load scan does not write a second
+  // row for the same market inside the five-minute cadence.
+  const marketHistorySeen = new Map<string, { at: number; key: string }>();
+
+  function buildMarketHistoryRow(
+    ev: ReturnType<typeof normalizeEvent>,
+    m: ReturnType<typeof normalizeMarket>,
+    ts: number
+  ) {
+    const spread =
+      m.yes_bid !== null && m.yes_ask !== null
+        ? Math.round((m.yes_ask - m.yes_bid) * 100) / 100
+        : null;
+    return {
+      ts,
+      market_ticker: m.ticker,
+      event_ticker: ev.event_ticker,
+      series_ticker: ev.series_ticker,
+      tour_group: ev.tour_group,
+      bid: m.yes_bid,
+      ask: m.yes_ask,
+      last: m.last_price,
+      spread,
+      bid_depth: m.yes_bid_size,
+      ask_depth: m.yes_ask_size,
+      volume: m.volume,
+      open_interest: m.open_interest,
+      close_time: m.close_time,
+      expected_expiration_time: m.expected_expiration_time,
+      status: m.status,
+    };
+  }
+
+  // The Worker sends rows to D1; a local server appends JSONL. Either path is
+  // wrapped, so a missing column or a database error cannot fail the scan.
+  async function recordMarketHistory(
+    events: Array<ReturnType<typeof normalizeEvent>>
+  ): Promise<number> {
+    const now = Date.now();
+    const rows: Array<Record<string, unknown>> = [];
+    for (const ev of events) {
+      for (const m of ev.markets) {
+        if (m.yes_bid === null && m.yes_ask === null && m.last_price === null) continue;
+        const key = [
+          m.yes_bid,
+          m.yes_ask,
+          m.last_price,
+          m.volume,
+          m.open_interest,
+          m.close_time,
+          m.expected_expiration_time,
+          m.status,
+        ].join('|');
+        const prev = marketHistorySeen.get(m.ticker);
+        if (prev && prev.key === key && now - prev.at < MARKET_HISTORY_CADENCE_MS) continue;
+        marketHistorySeen.set(m.ticker, { at: now, key });
+        rows.push(buildMarketHistoryRow(ev, m, now));
+        if (rows.length >= 400) break;
+      }
+      if (rows.length >= 400) break;
+    }
+    if (!rows.length) return 0;
+    try {
+      const bridge = (globalThis as unknown as {
+        __courtTapeRecordMarketHistory?: (rows: Array<Record<string, unknown>>) => Promise<unknown>;
+      }).__courtTapeRecordMarketHistory;
+      if (typeof bridge === 'function') {
+        await bridge(rows);
+        return rows.length;
+      }
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.appendFileSync(
+        MARKET_HISTORY_PATH,
+        rows.map((row) => JSON.stringify(row)).join('\n') + '\n',
+        'utf8'
+      );
+      return rows.length;
+    } catch {
+      return 0;
+    }
+  }
+
+  app.get('/api/kalshi/tennis/market-history', async (req, res) => {
+    try {
+      const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 50));
+      const reader = (globalThis as unknown as {
+        __courtTapeReadMarketHistory?: (limit: number) => Promise<unknown>;
+      }).__courtTapeReadMarketHistory;
+      if (typeof reader === 'function') {
+        return res.json(await reader(limit));
+      }
+      if (!fs.existsSync(MARKET_HISTORY_PATH)) {
+        return res.json({
+          source: 'file',
+          rows_total: 0,
+          markets: 0,
+          first_ts: null,
+          last_ts: null,
+          recent: [],
+        });
+      }
+      const rows = fs
+        .readFileSync(MARKET_HISTORY_PATH, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => {
+          try {
+            return JSON.parse(line) as Record<string, unknown>;
+          } catch {
+            return null;
+          }
+        })
+        .filter((row): row is Record<string, unknown> => row !== null);
+      return res.json({
+        source: 'file',
+        rows_total: rows.length,
+        markets: new Set(rows.map((row) => row.market_ticker)).size,
+        first_ts: rows[0]?.ts ?? null,
+        last_ts: rows[rows.length - 1]?.ts ?? null,
+        recent: rows.slice(-limit).reverse(),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to read market history';
+      return res.status(500).json({ error: message });
+    }
+  });
+
   app.get('/api/kalshi/tennis/paper/archive', (_req, res) => {
     try {
       if (!fs.existsSync(PAPER_ARCHIVE_PATH)) {
@@ -8998,6 +9130,11 @@ async function startServer() {
         await getBoardPayload('open', true);
         events = getCached<Array<ReturnType<typeof normalizeEvent>>>('board_events_open') || [];
       }
+
+      // Snapshot every priced market before the gate runs. This is the only
+      // input for pre-entry drift, spread and depth rules; it must never fail
+      // the scan, so the helper catches its own errors.
+      await recordMarketHistory(events);
 
       const openPositions = paperPortfolio.open_positions;
       const openCost = openPositions.reduce((sum, p) => sum + p.total_cost_cents, 0);

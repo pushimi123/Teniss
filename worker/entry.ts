@@ -53,6 +53,90 @@ async function ensureTable(env: any): Promise<void> {
   await env.DB.prepare(
     'CREATE TABLE IF NOT EXISTS book_locks (name TEXT PRIMARY KEY, owner TEXT NOT NULL, expires_at INTEGER NOT NULL)'
   ).run();
+  // One row per market per scan. Append-only, so the table grows with the book
+  // and an older row is never rewritten. Missing upstream fields stay NULL.
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS market_history (
+       ts INTEGER NOT NULL,
+       market_ticker TEXT NOT NULL,
+       event_ticker TEXT,
+       series_ticker TEXT,
+       tour_group TEXT,
+       bid REAL,
+       ask REAL,
+       last REAL,
+       spread REAL,
+       bid_depth REAL,
+       ask_depth REAL,
+       volume REAL,
+       open_interest REAL,
+       close_time TEXT,
+       expected_expiration_time TEXT,
+       status TEXT,
+       PRIMARY KEY (ts, market_ticker)
+     )`
+  ).run();
+  await env.DB.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_market_history_ticker ON market_history (market_ticker, ts)'
+  ).run();
+}
+
+// D1 write path for the per-market quote history. Chunked so a busy scan stays
+// under the statement limit, and INSERT OR IGNORE so a retried scan cannot make
+// duplicate rows.
+async function recordMarketHistory(env: any, rows: Array<Record<string, any>>): Promise<number> {
+  const capped = rows.slice(0, 500);
+  if (!capped.length) return 0;
+  const statement = env.DB.prepare(
+    `INSERT OR IGNORE INTO market_history
+       (ts, market_ticker, event_ticker, series_ticker, tour_group, bid, ask, last, spread,
+        bid_depth, ask_depth, volume, open_interest, close_time, expected_expiration_time, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const statements = capped.map((r) =>
+    statement.bind(
+      Number(r.ts) || Date.now(),
+      String(r.market_ticker ?? ''),
+      r.event_ticker ?? null,
+      r.series_ticker ?? null,
+      r.tour_group ?? null,
+      r.bid ?? null,
+      r.ask ?? null,
+      r.last ?? null,
+      r.spread ?? null,
+      r.bid_depth ?? null,
+      r.ask_depth ?? null,
+      r.volume ?? null,
+      r.open_interest ?? null,
+      r.close_time ?? null,
+      r.expected_expiration_time ?? null,
+      r.status ?? null
+    )
+  );
+  for (let i = 0; i < statements.length; i += 100) {
+    await env.DB.batch(statements.slice(i, i + 100));
+  }
+  return capped.length;
+}
+
+async function readMarketHistory(env: any, limit: number): Promise<unknown> {
+  const countRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS n, COUNT(DISTINCT market_ticker) AS m, MIN(ts) AS min_ts, MAX(ts) AS max_ts FROM market_history'
+  ).first();
+  const recent = await env.DB.prepare(
+    'SELECT * FROM market_history ORDER BY ts DESC, market_ticker ASC LIMIT ?'
+  )
+    .bind(limit)
+    .all();
+  const row: any = countRow ?? {};
+  return {
+    source: 'd1',
+    rows_total: Number(row.n ?? row.N ?? 0),
+    markets: Number(row.m ?? row.M ?? 0),
+    first_ts: row.min_ts ?? row.MIN_TS ?? null,
+    last_ts: row.max_ts ?? row.MAX_TS ?? null,
+    recent: recent.results ?? [],
+  };
 }
 
 async function saveFiles(env: any, keys: string[]): Promise<void> {
@@ -141,6 +225,20 @@ async function boot(env: any): Promise<any> {
     }
   }
   hydrate(entries);
+
+  // The app cannot hold a D1 handle, so the quote-history paths cross this
+  // bridge. Both are optional: a local run writes JSONL instead.
+  globalAny.__courtTapeRecordMarketHistory = (rows: Array<Record<string, any>>) =>
+    recordMarketHistory(env, rows).catch(() => 0);
+  globalAny.__courtTapeReadMarketHistory = (limit: number) =>
+    readMarketHistory(env, Math.max(1, Math.min(200, Number(limit) || 50))).catch(() => ({
+      source: 'd1',
+      rows_total: 0,
+      markets: 0,
+      first_ts: null,
+      last_ts: null,
+      recent: [],
+    }));
 
   // Must run after hydrate(): the app reads the files at import time.
   await import('../server.ts');
