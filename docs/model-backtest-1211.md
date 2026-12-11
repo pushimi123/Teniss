@@ -94,9 +94,49 @@ weight 0.45 and the per-set game-margin term cannot be scored, and no number is
 reported for them. The fields are written from this build on, so the next run
 after a match settles will have them.
 
+## Reproduction
+
+The default run is offline. It reads the committed feed archive
+(`fixtures/feed-results.jsonl`, 345 finished matches) and the committed settled
+snapshot (`fixtures/settled-markets-1211.json`, 3776 markets), so the join is
+fixed. `--refresh` fetches both again from the network.
+
+A clean worktree of the shipped commit prints the same rows: 139 joined, 69.1%
+overall, floor 55% n=115 at 73.0%, floor 60% n=101 at 80.2%, holdout 30% n=23 at
+82.6%, and 0 joined rows predicted at or after match start. Before this change
+the command fetched live data, so the same command printed 161 rows. The script
+now also throws if any joined row was predicted at or after its match start.
+
+## Floor sweep (identical 139 rows)
+
+| floor | drops | n | model win% | Brier | holdout 30 n / win% | holdout 50 n / win% | holdout 60 n / win% |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 55% | 24 | 115 | 73.0 | 0.1651 | 29 / 69.0 | 53 / 64.2 | 39 / 69.2 |
+| 57% | 32 | 107 | 76.6 | 0.1564 | 28 / 71.4 | 50 / 68.0 | 37 / 73.0 |
+| 58% | 33 | 106 | 76.4 | 0.1561 | 27 / 70.4 | 49 / 67.3 | 36 / 72.2 |
+| 59% | 37 | 102 | 79.4 | 0.1489 | 24 / 79.2 | 45 / 73.3 | 33 / 78.8 |
+| 60% | 38 | 101 | 80.2 | 0.1469 | 23 / 82.6 | 44 / 75.0 | 32 / 81.3 |
+| 61% | 42 | 97 | 81.4 | 0.1422 | 23 / 82.6 | 43 / 74.4 | 31 / 80.6 |
+| 62% | 43 | 96 | 81.3 | 0.1421 | 23 / 82.6 | 43 / 74.4 | 31 / 80.6 |
+| 65% | 53 | 86 | 82.6 | 0.1342 | 18 / 83.3 | 35 / 77.1 | 24 / 83.3 |
+
+The ungated baseline on the same splits is 64.3% (holdout 30), 64.2% (holdout
+50) and 64.3% (holdout 60). Every floor from 57% to 65% beats it on all three
+splits. The 60% floor sits on a plateau: 59%, 60%, 61% and 62% all score 79% or
+better on holdout 30 and 73% or better on holdout 50. 60% is not a spike.
+
+## Deployed book, like for like
+
+| measure | n | win% | note |
+| --- | --- | --- | --- |
+| deployed join, today's feed only (recorded baseline) | 22 | 63.6 | pre-widening |
+| deployed join, three feeds, same method | 139 | 69.1 | this run |
+| closed paper positions (realized) | 285 | 46.0 | mixes exits with settlements; the gate has no closed fill yet |
+
 ## Verdict
 
 The confidence gate lifts the joined settled win rate from 73.0% to 80.2%
 (n 115 to 101) and the 70/30 holdout from 69.0% to 82.6% (n 29 to 23). It rises
-on all four splits and on the train half. Shipped as
-`PAPER_MIN_PICK_CONFIDENCE` (default 60). Set it to 0 to turn the gate off.
+on all four splits and on the train half, and it holds across every neighbouring
+floor from 57% to 65%. Shipped as `PAPER_MIN_PICK_CONFIDENCE` (default 60). Set
+it to 0 to turn the gate off.

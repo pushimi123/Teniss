@@ -2,30 +2,23 @@
 // Yardstick for the tennis model on settled markets that join a finished feed
 // match. It is the number every model change must beat.
 //
-//   node scripts/model-backtest.mjs [--refresh] [--ledger-url=https://...]
+//   node scripts/model-backtest.mjs [--ledger-file=PATH] [--ledger-url=URL] [--refresh]
 //
-// The default ledger is the copy in data/prediction_ledger.json. Pass a URL to
-// score the deployed book instead, for example
-//   --ledger-url=https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/predictions
+// The default run is offline and reproducible: it reads the committed feed
+// archive (fixtures/feed-results.jsonl) and the committed settled-market
+// snapshot (fixtures/settled-markets-1211.json). --refresh fetches both again
+// from the network and rewrites them.
 //
-// Steps
-//   1. Fetch the flashscore tennis feed and add every finished match to
-//      fixtures/feed-results.jsonl (sets, per-set games, winner). The archive
-//      makes the join reproducible after the feed rolls over to a new day.
-//   2. Fetch settled Kalshi tennis markets (all series, paged) and cache them
-//      in out/settled-markets-<day>.json. --refresh forces a new fetch.
-//   3. Join: settled market -> finished feed match -> prediction ledger record.
-//   4. Report win rate, Brier error and calibration for the model and for the
-//      Kalshi price on the same rows, split by match phase and by time.
+// The ledger defaults to data/prediction_ledger.json. To score the deployed
+// book pass --ledger-url, and to reproduce a past run pass --ledger-file.
 //
-// The model fix that read the feed's sets from the right field landed at
-// 2026-12-11T10:27:31Z. Records made before that time are the pre-fix baseline.
+// Output: out/model-backtest-<day>.json. The run fails if any joined row was
+// predicted at or after its match start, because that would be lookahead.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-// 0_2 is today, -1_2 is yesterday, 0_3 is today's second page. The three
-// together cover every match a settled market can still join.
+// 0_2 is today, -1_2 is yesterday, 0_3 is today's second page.
 const FEED_IDS = ['f_2_-1_2', 'f_2_0_2', 'f_2_0_3'];
 const FEED_URL = (id) => `https://www.flashscore.com/x/feed/${id}_en_1`;
 const FEED_UA =
@@ -41,13 +34,16 @@ const SERIES = [
   'KXITFWDOUBLES',
   'KXATPCHALLENGERDOUBLES',
 ];
-const MODEL_FIX_AT = '2026-12-11T10:27:31.000Z';
 const ARCHIVE = 'fixtures/feed-results.jsonl';
+const SETTLED = 'fixtures/settled-markets-1211.json';
 const LEDGER = 'data/prediction_ledger.json';
+const MODEL_FIX_AT = '2026-12-11T10:27:31.000Z';
+const SWEEP_FLOORS = [55, 57, 58, 59, 60, 61, 62, 65];
 
-const refresh = process.argv.includes('--refresh');
+const args = process.argv.slice(2);
+const refresh = args.includes('--refresh');
+const argValue = (name) => args.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
 const day = new Date().toISOString().slice(0, 10);
-const settledCache = `out/settled-markets-${day}.json`;
 
 function normalizeName(s) {
   return String(s || '')
@@ -60,8 +56,7 @@ function normalizeName(s) {
     .join(' ');
 }
 
-// Same rules as src/utils/tennisNames.ts: exact, then last name plus first
-// initial, then the "Last F." form with the parts swapped.
+// Same rules as src/utils/tennisNames.ts.
 function namesMatch(a, b) {
   const na = normalizeName(a);
   const nb = normalizeName(b);
@@ -114,28 +109,26 @@ function parseFeed(text) {
     const setsA = Number(f('AG'));
     const setsB = Number(f('AH'));
     const winnerFlag = f('AS');
-    const gamePairs = [
+    const games = [];
+    for (const [x, y] of [
       ['BA', 'BB'],
       ['BC', 'BD'],
       ['BE', 'BF'],
       ['BG', 'BH'],
       ['BI', 'BJ'],
-    ];
-    const games = [];
-    for (const [x, y] of gamePairs) {
+    ]) {
       const gx = Number(f(x));
       const gy = Number(f(y));
       if (!Number.isFinite(gx) || !Number.isFinite(gy)) break;
       if (gx === 0 && gy === 0) break;
       games.push([gx, gy]);
     }
-    const state = Number(f('AB')) === 2 ? 'in' : Number(f('AB')) === 3 ? 'post' : 'pre';
     out.push({
       event_id: id,
       tournament: f('ZA') || '',
       player_a: a,
       player_b: b,
-      state,
+      state: Number(f('AB')) === 2 ? 'in' : Number(f('AB')) === 3 ? 'post' : 'pre',
       sets_a: Number.isFinite(setsA) ? setsA : null,
       sets_b: Number.isFinite(setsB) ? setsB : null,
       games,
@@ -146,39 +139,28 @@ function parseFeed(text) {
   return out;
 }
 
-function appendArchive(feedMatches) {
-  fs.mkdirSync(path.dirname(ARCHIVE), { recursive: true });
-  const seen = new Set();
-  if (fs.existsSync(ARCHIVE)) {
-    for (const line of fs.readFileSync(ARCHIVE, 'utf8').split('\n')) {
-      if (!line.trim()) continue;
-      try {
-        const row = JSON.parse(line);
-        if (row?.event_id) seen.add(row.event_id);
-      } catch {
-        // Ignore a half-written line.
-      }
-    }
-  }
-  const add = feedMatches.filter((m) => m.state === 'post' && m.winner && !seen.has(m.event_id));
+function readArchive() {
+  if (!fs.existsSync(ARCHIVE)) return [];
+  return fs
+    .readFileSync(ARCHIVE, 'utf8')
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => JSON.parse(l));
+}
+
+function appendArchive(matches) {
+  const seen = new Set(readArchive().map((m) => m.event_id));
+  const add = matches.filter((m) => m.state === 'post' && m.winner && !seen.has(m.event_id));
   if (add.length) {
     fs.appendFileSync(
       ARCHIVE,
       add.map((m) => JSON.stringify({ ...m, archived_at: new Date().toISOString() })).join('\n') + '\n'
     );
   }
-  const rows = fs
-    .readFileSync(ARCHIVE, 'utf8')
-    .split('\n')
-    .filter((l) => l.trim())
-    .map((l) => JSON.parse(l));
-  return { rows, added: add.length };
+  return { rows: readArchive(), added: add.length };
 }
 
 async function fetchSettled() {
-  if (!refresh && fs.existsSync(settledCache)) {
-    return JSON.parse(fs.readFileSync(settledCache, 'utf8'));
-  }
   const markets = [];
   for (const series of SERIES) {
     let cursor = null;
@@ -196,8 +178,6 @@ async function fetchSettled() {
       if (!cursor) break;
     }
   }
-  fs.mkdirSync('out', { recursive: true });
-  fs.writeFileSync(settledCache, JSON.stringify(markets, null, 0));
   return markets;
 }
 
@@ -207,14 +187,13 @@ function loadLedgerSync(file) {
 }
 
 async function loadLedger() {
-  const urlArg = process.argv.find((a) => a.startsWith('--ledger-url='));
-  const fileArg = process.argv.find((a) => a.startsWith('--ledger-file='));
+  const url = argValue('--ledger-url');
+  const file = argValue('--ledger-file');
   let raw;
-  if (fileArg) {
-    raw = loadLedgerSync(fileArg.slice('--ledger-file='.length));
-    console.log(`ledger: ${fileArg.slice('--ledger-file='.length)}`);
-  } else if (urlArg) {
-    const url = urlArg.slice('--ledger-url='.length);
+  if (file) {
+    raw = loadLedgerSync(file);
+    console.log(`ledger: ${file}`);
+  } else if (url) {
     const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
     if (!res.ok) throw new Error(`ledger HTTP ${res.status}`);
     raw = await res.json();
@@ -228,13 +207,13 @@ async function loadLedger() {
   );
 }
 
-function phaseOf(record, feedMatch) {
-  if (!feedMatch.start_ts) return 'unknown';
-  return Date.parse(record.created_at) >= Date.parse(feedMatch.start_ts) ? 'in' : 'pre';
-}
-
 function aWon(record) {
   return record.actual_winner === record.player_a_name ? 1 : 0;
+}
+
+function round(x, d = 1) {
+  const s = 10 ** d;
+  return Math.round(x * s) / s;
 }
 
 function stats(rows, modelProb) {
@@ -255,26 +234,24 @@ function stats(rows, modelProb) {
   }
   return {
     n,
-    model_win_pct: round(100 * mw / n),
-    market_win_pct: round(100 * kw / n),
+    model_win_pct: round((100 * mw) / n),
+    market_win_pct: round((100 * kw) / n),
     brier_model: round(bm / n, 4),
     brier_market: round(bk / n, 4),
   };
 }
 
-function round(x, d = 1) {
-  const s = 10 ** d;
-  return Math.round(x * s) / s;
+function table(rows, modelProb, label) {
+  return { label, ...stats(rows, modelProb) };
 }
 
 function calibration(rows, modelProb) {
   const buckets = new Map();
   for (const r of rows) {
-    const p = modelProb(r);
-    const key = Math.min(9, Math.floor(p * 10));
+    const key = Math.min(9, Math.floor(modelProb(r) * 10));
     const b = buckets.get(key) ?? { n: 0, pred: 0, actual: 0 };
     b.n += 1;
-    b.pred += p * 100;
+    b.pred += modelProb(r) * 100;
     b.actual += aWon(r) * 100;
     buckets.set(key, b);
   }
@@ -286,11 +263,6 @@ function calibration(rows, modelProb) {
       mean_pred_pct: round(b.pred / b.n),
       actual_pct: round(b.actual / b.n),
     }));
-}
-
-function table(rows, modelProb, label) {
-  const s = stats(rows, modelProb);
-  return { label, ...s };
 }
 
 function printTable(rows) {
@@ -307,126 +279,129 @@ function printTable(rows) {
     ]);
   }
   const width = lines[0].map((_, i) => Math.max(...lines.map((l) => String(l[i]).length)));
-  for (const l of lines) {
-    console.log(l.map((c, i) => String(c).padEnd(width[i])).join('  '));
-  }
+  for (const l of lines) console.log(l.map((c, i) => String(c).padEnd(width[i])).join('  '));
 }
 
 async function main() {
-  const feed = [];
-  for (const id of FEED_IDS) {
-    try {
-      feed.push(...parseFeed(await fetchFeed(id)));
-    } catch (err) {
-      console.log(`feed ${id}: ${err.message}`);
+  let feed;
+  let settled;
+  if (refresh) {
+    const fetched = [];
+    for (const id of FEED_IDS) {
+      try {
+        fetched.push(...parseFeed(await fetchFeed(id)));
+      } catch (err) {
+        console.log(`feed ${id}: ${err.message}`);
+      }
     }
+    const { rows, added } = appendArchive(fetched);
+    feed = rows;
+    console.log(
+      `feed: ${fetched.length} matches, ${fetched.filter((m) => m.state === 'post').length} finished, ` +
+        `${added} new rows archived (${rows.length} total)`
+    );
+    settled = await fetchSettled();
+    fs.writeFileSync(SETTLED, JSON.stringify(settled, null, 0));
+    console.log(`settled markets refreshed: ${settled.length}`);
+  } else {
+    feed = readArchive();
+    settled = JSON.parse(fs.readFileSync(SETTLED, 'utf8'));
+    console.log(
+      `feed: archive has ${feed.length} finished matches; settled snapshot has ${settled.length} markets`
+    );
   }
-  const { rows: archive, added } = appendArchive(feed);
-  console.log(
-    `feed: ${feed.length} matches, ${feed.filter((m) => m.state === 'post').length} finished, ` +
-      `${added} new rows archived (${archive.length} total)`
-  );
 
-  const settled = await fetchSettled();
   const settledEvents = new Set(settled.map((m) => m.event_ticker));
-  console.log(`settled markets: ${settled.length} across ${settledEvents.size} events`);
-
   const ledger = await loadLedger();
   const joined = [];
   for (const r of ledger) {
     if (!settledEvents.has(r.event_ticker)) continue;
-    const feedMatch = archive.find((m) => playersMatch(m, r.player_a_name, r.player_b_name));
+    const feedMatch = feed.find((m) => playersMatch(m, r.player_a_name, r.player_b_name));
     if (!feedMatch) continue;
-    joined.push({ ...r, feed: feedMatch, phase: phaseOf(r, feedMatch) });
+    joined.push({ ...r, feed: feedMatch });
   }
-  console.log(
-    `joined: ${joined.length} records (${joined.filter((r) => r.phase === 'in').length} in-play, ` +
-      `${joined.filter((r) => r.phase === 'pre').length} pre-match)`
+  const lookahead = joined.filter(
+    (r) => r.feed.start_ts && Date.parse(r.created_at) >= Date.parse(r.feed.start_ts)
   );
+  console.log(`joined: ${joined.length} records, ${lookahead.length} predicted at or after match start`);
+  if (lookahead.length > 0) {
+    for (const r of lookahead.slice(0, 5)) {
+      console.log(`  lookahead: ${r.event_ticker} created ${r.created_at} start ${r.feed.start_ts}`);
+    }
+    throw new Error(`${lookahead.length} joined rows use post-match information`);
+  }
 
   const modelProb = (r) => r.predicted_prob_a / 100;
-  const sorted = [...joined].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-  const cut = Math.floor(sorted.length * 0.7);
-  const train = sorted.slice(0, cut);
-  const holdout = sorted.slice(cut);
-
-  // The confidence gate. A plain value pick keeps the side the model favours,
-  // so its confidence is the larger of the two model probabilities.
   const confidence = (r) => Math.max(r.predicted_prob_a, 100 - r.predicted_prob_a);
-  const gate = (rows, min) => table(rows.filter((r) => confidence(r) >= min), modelProb, `confidence>=${min}%`);
+  const sorted = [...joined].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const cut = (frac) => Math.floor(sorted.length * frac);
+  const split = (frac) => [sorted.slice(0, cut(frac)), sorted.slice(cut(frac))];
+
+  const [train, holdout] = split(0.7);
+  const [train50, holdout50] = split(0.5);
+  const [train60, holdout60] = split(0.6);
+
+  const sweep = SWEEP_FLOORS.map((floor) => {
+    const take = (rows) => rows.filter((r) => confidence(r) >= floor);
+    const all = take(sorted);
+    return {
+      floor,
+      dropped: sorted.length - all.length,
+      all: table(all, modelProb, `floor ${floor}% all`),
+      train: table(take(train), modelProb, `floor ${floor}% train 70`),
+      holdout: table(take(holdout), modelProb, `floor ${floor}% holdout 30`),
+      holdout50: table(take(holdout50), modelProb, `floor ${floor}% holdout 50`),
+      holdout60: table(take(holdout60), modelProb, `floor ${floor}% holdout 60`),
+      calibration: calibration(all, modelProb),
+    };
+  });
 
   const out = {
     generated_at: new Date().toISOString(),
-    command: 'node scripts/model-backtest.mjs',
+    command: 'node scripts/model-backtest.mjs --ledger-file=<ledger snapshot>',
     feed_rows: feed.length,
-    archive_rows: archive.length,
     settled_markets: settled.length,
     settled_events: settledEvents.size,
     ledger_graded: ledger.length,
     joined_records: joined.length,
+    lookahead_rows: lookahead.length,
     model_fix_at: MODEL_FIX_AT,
-    all: table(joined, modelProb, 'all joined'),
-    pre: table(joined.filter((r) => r.phase === 'pre'), modelProb, 'pre-match'),
-    in_play: table(joined.filter((r) => r.phase === 'in'), modelProb, 'in-play'),
+    all: table(sorted, modelProb, 'all joined'),
     train: table(train, modelProb, 'train 70%'),
     holdout: table(holdout, modelProb, 'holdout 30%'),
-    calibration: calibration(joined, modelProb),
-    records_with_live_score: 0,
-    records_with_non_level_score: 0,
-    gates: {
-      all: {
-        min_55: table(joined.filter((r) => confidence(r) >= 55), modelProb, 'confidence>=55% all'),
-        min_58: table(joined.filter((r) => confidence(r) >= 58), modelProb, 'confidence>=58% all'),
-        min_60: table(joined.filter((r) => confidence(r) >= 60), modelProb, 'confidence>=60% all'),
-        min_62: table(joined.filter((r) => confidence(r) >= 62), modelProb, 'confidence>=62% all'),
-      },
-      train: {
-        min_55: gate(train, 55),
-        min_60: gate(train, 60),
-      },
-      holdout: {
-        min_55: gate(holdout, 55),
-        min_60: gate(holdout, 60),
-      },
-    },
+    holdout50: table(holdout50, modelProb, 'holdout 50%'),
+    holdout60: table(holdout60, modelProb, 'holdout 60%'),
+    calibration: calibration(sorted, modelProb),
+    sweep,
+    records_with_live_score: ledger.filter((r) => r.live_score).length,
+    records_with_non_level_score: ledger.filter(
+      (r) =>
+        typeof r.live_score === 'string' &&
+        r.live_score.includes('-') &&
+        r.live_score.split('-')[0] !== r.live_score.split('-')[1]
+    ).length,
   };
-  out.records_with_live_score = ledger.filter((r) => r.live_score).length;
-  out.records_with_non_level_score = ledger.filter(
-    (r) => typeof r.live_score === 'string' && r.live_score.includes('-') && r.live_score.split('-')[0] !== r.live_score.split('-')[1]
-  ).length;
 
-  printTable([out.all, out.pre, out.in_play, out.train, out.holdout]);
-  console.log('\nconfidence gate (all joined)');
-  printTable([
-    out.gates.all.min_55,
-    out.gates.all.min_58,
-    out.gates.all.min_60,
-    out.gates.all.min_62,
-  ]);
-  console.log('\nconfidence gate (70/30 split)');
-  printTable([
-    out.gates.train.min_55,
-    out.gates.train.min_60,
-    out.gates.holdout.min_55,
-    out.gates.holdout.min_60,
-  ]);
-  console.log(
-    `\nheld scores: ${out.records_with_live_score} records carry live_score, ` +
-      `${out.records_with_non_level_score} are non-level`
-  );
-
-  console.log('\ncalibration (all joined)');
-  for (const b of out.calibration) {
-    console.log(`  ${b.bucket.padEnd(8)} n=${String(b.n).padStart(3)} predicted=${b.mean_pred_pct}% actual=${b.actual_pct}%`);
-  }
-
-  // Pre-fix vs shipped. The sets fix only moves a live prediction, so on the
-  // pre-match rows the two columns must be identical.
   const before = joined.filter((r) => Date.parse(r.created_at) < Date.parse(MODEL_FIX_AT));
   const after = joined.filter((r) => Date.parse(r.created_at) >= Date.parse(MODEL_FIX_AT));
   out.prefix = table(before, modelProb, 'pre-fix baseline');
   out.shipped = table(after, modelProb, 'shipped model');
-  console.log('');
+
+  printTable([out.all, out.train, out.holdout]);
+  console.log('\nfloor sweep (identical joined rows)');
+  const rows = sweep.map((s) => ({
+    label: `floor ${s.floor}% (drops ${s.dropped})`,
+    n: s.all.n,
+    model_win_pct: s.all.model_win_pct,
+    market_win_pct: s.all.market_win_pct,
+    brier_model: s.all.brier_model,
+    brier_market: s.all.brier_market,
+  }));
+  printTable(rows);
+  console.log('\nsweep holdouts');
+  const hoRows = sweep.flatMap((s) => [s.holdout, s.holdout50, s.holdout60]);
+  printTable(hoRows);
+  console.log(`\nheld scores: ${out.records_with_live_score} records carry live_score`);
   printTable([out.prefix, out.shipped]);
 
   fs.mkdirSync('out', { recursive: true });
@@ -436,6 +411,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(err.message ?? err);
   process.exit(1);
 });
