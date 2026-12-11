@@ -86,6 +86,24 @@ One live scan on the same commit:
 The scan's `fast_feed` block carries `parsed_matches`, `live_matches`,
 `itf_matches`, `feed_status`, `feed_fetched_at` and `feed_age_ms`.
 
+## Correction: the parser read the wrong sets field (fixed 11 Dec)
+
+The first parser read the home sets from `AG` and the away sets from `AT`. The
+feed repeats the home value in `AT`, so **every match looked level** and the
+model's set-lead term (`(setsA - setsB) * 0.45`) was always zero. The winner
+field was also unused.
+
+Fixed: the away sets come from `AH`, and the winner comes from `AS` (1 home,
+2 away). A self-test case (`fast-feed-sets-parsed`) locks the fields.
+
+Evidence the fix is right: of the finished feed matches that join a settled
+Kalshi market, the feed's winner now agrees with Kalshi's result in **22 of 22**
+cases. With the old field it agreed in 6 of 22.
+
+The score string now carries sets only (`2-1`). The model reads per-set games
+only when the score holds a game list (a space-separated pair), so a sets-only
+string is not counted twice.
+
 ## Checks
 
 - `tsc --noEmit`: 0.

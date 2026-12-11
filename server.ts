@@ -1073,8 +1073,13 @@ function parseFlashscoreFeed(text: string): FastFeedMatch[] {
     const status = Number(field('AB'));
     const start = Number(field('AD'));
     const updated = Number(field('AO'));
+    // The feed puts the home player's sets in AG and the away player's sets
+    // in AH. AT/AU repeat the home value, so reading AT for the away side
+    // made every match look level. AS marks the winner on a finished match:
+    // 1 is the home side, 2 is the away side.
     const setsA = Number(field('AG'));
-    const setsB = Number(field('AT'));
+    const setsB = Number(field('AH'));
+    const winnerFlag = field('AS');
     const state: 'pre' | 'in' | 'post' =
       status === 2 ? 'in' : status === 3 ? 'post' : 'pre';
     const knownSets = Number.isFinite(setsA) && Number.isFinite(setsB);
@@ -1089,9 +1094,19 @@ function parseFlashscoreFeed(text: string): FastFeedMatch[] {
       state,
       sets_a: knownSets ? setsA : null,
       sets_b: knownSets ? setsB : null,
+      // Sets only. The feed's per-set game fields are not mapped with
+      // confidence yet, and a made-up game score would move the model.
       score: knownSets ? `${setsA}-${setsB}` : '',
       winner:
-        state === 'post' && knownSets && setsA !== setsB ? (setsA > setsB ? 'a' : 'b') : null,
+        winnerFlag === '1'
+          ? 'a'
+          : winnerFlag === '2'
+            ? 'b'
+            : state === 'post' && knownSets && setsA !== setsB
+              ? setsA > setsB
+                ? 'a'
+                : 'b'
+              : null,
     });
   }
   return matches;
@@ -6151,7 +6166,12 @@ function computeDynamicInPlayProb(params: {
     const setsB = p1IsA ? scoreMatch.setsWon2 : scoreMatch.setsWon1;
     z += (setsA - setsB) * 0.45;
 
-    const pairs = scoreMatch.score.match(/(\d+)\s*-\s*(\d+)/g) || [];
+    // Only read per-set games from a real game list. A sets-only score such as
+    // "2-1" (what the fast feed supplies) is not a game score, and reading it
+    // as one would count the set lead twice.
+    const pairs = scoreMatch.score.includes(' ')
+      ? scoreMatch.score.match(/(\d+)\s*-\s*(\d+)/g) || []
+      : [];
     let gamesA = 0;
     let gamesB = 0;
     let currentSetLead = 0;
@@ -10125,6 +10145,36 @@ async function startServer() {
           if (anytimeCap.spread) bad.push('anytime-6c-cap-wrong');
           if (all.spread_cap !== PAPER_RULES.max_spread_cents) bad.push('spread-cap-drift');
           if (all.volume_floor !== 500) bad.push('volume-floor-drift');
+          return bad;
+        })(),
+        expect: 'accept',
+      },
+      {
+        // The feed parser must read the away player's sets from AH, not AT,
+        // and the winner from AS. Reading AT made every match look level and
+        // zeroed the model's set-lead term.
+        name: 'fast-feed-sets-parsed',
+        reasons: (() => {
+          const text = [
+            'ZA÷ITF - SINGLES: Test',
+            'AA÷e1¬AD÷1796976000¬AB÷3¬AG÷2¬AH÷0¬AS÷1¬AE÷Senn N.¬AF÷Dzhavakian Y.',
+            'AA÷e2¬AD÷1796977000¬AB÷3¬AG÷1¬AH÷2¬AS÷2¬AE÷Marterer M.¬AF÷Bailly P. Y.',
+            'AA÷e3¬AD÷1796978000¬AB÷2¬AG÷1¬AH÷1¬AE÷Kunitsyn A.¬AF÷Palan D.',
+          ].join('~');
+          const parsed = parseFlashscoreFeed(text);
+          const bad: string[] = [];
+          if (parsed.length !== 3) bad.push('parse-count-wrong');
+          const [home, away, live] = parsed;
+          if (home?.sets_a !== 2 || home?.sets_b !== 0) bad.push('home-sets-wrong');
+          if (home?.winner !== 'a') bad.push('home-winner-wrong');
+          if (home?.score !== '2-0') bad.push('home-score-wrong');
+          if (away?.sets_a !== 1 || away?.sets_b !== 2) bad.push('away-sets-wrong');
+          if (away?.winner !== 'b') bad.push('away-winner-wrong');
+          if (away?.score !== '1-2') bad.push('away-score-wrong');
+          if (live?.state !== 'in' || live?.sets_a !== 1 || live?.sets_b !== 1) {
+            bad.push('live-state-wrong');
+          }
+          if (live?.winner !== null) bad.push('live-winner-set');
           return bad;
         })(),
         expect: 'accept',
