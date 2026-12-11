@@ -2931,6 +2931,19 @@ export function paperHeldEventTickers(book?: {
   );
 }
 
+// Why a fetched market cannot reach the gate. A market with no usable
+// two-sided quote is not judged, so the scan names the reason and counts it
+// instead of dropping it quietly.
+export function paperQuoteDropReason(
+  ask: number | null,
+  bid: number | null
+): 'no_ask' | 'no_bid' | 'zero_bid' | null {
+  if (ask === null) return 'no_ask';
+  if (bid === null) return 'no_bid';
+  if (bid <= 0) return 'zero_bid';
+  return null;
+}
+
 // Shared "do not chase a market that already paid its target" test. The arb
 // gate and the main entry path both use it.
 function paperMarketAlreadyWon(marketTicker: string): boolean {
@@ -6174,11 +6187,33 @@ async function getTennisSeriesList() {
 // between deploys is scanned on the next board build, without a code change.
 // A failed /series read keeps the curated list, so discovery can never empty
 // the board.
-// The deployed Worker allows 20 subrequests per request. One /series read plus
-// this many series reads leave room for the book and the model: a build that
-// asked 25 series lost everything after the 12th with "too many subrequests".
-const MAX_OPEN_SERIES_PER_BUILD = 12;
+// The deployed Worker allows 20 subrequests per request. One /series read, one
+// futures read, the settlement lookups and the model leave about 13 series
+// reads: a build that asked 25 series lost everything after the 12th with
+// "too many subrequests". The plan below reports exactly what the cap skips.
+const MAX_OPEN_SERIES_PER_BUILD = 13;
 const SERIES_ACTIVITY_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+// What the last series plan asked for and what the cap left out. A thin board
+// must be explainable as a budget drop, not just a quiet market.
+let lastOpenSeriesPlan: {
+  requested: string[];
+  skipped: string[];
+  active: number;
+  quiet: number;
+  known: number;
+} = { requested: [], skipped: [], active: 0, quiet: 0, known: 0 };
+
+export function getOpenSeriesPlan() {
+  return {
+    requested: [...lastOpenSeriesPlan.requested],
+    skipped: [...lastOpenSeriesPlan.skipped],
+    active: lastOpenSeriesPlan.active,
+    quiet: lastOpenSeriesPlan.quiet,
+    known: lastOpenSeriesPlan.known,
+    cap: MAX_OPEN_SERIES_PER_BUILD,
+  };
+}
 
 async function getOpenMatchSeriesTickers(): Promise<string[]> {
   const cached = getCached<string[]>('open_match_series');
@@ -6216,6 +6251,13 @@ async function getOpenMatchSeriesTickers(): Promise<string[]> {
   const rotatedQuiet = [...quiet.slice(rotation), ...quiet.slice(0, rotation)];
   const ordered = [...new Set([...active, ...rotatedQuiet, ...known])];
   const capped = ordered.slice(0, MAX_OPEN_SERIES_PER_BUILD);
+  lastOpenSeriesPlan = {
+    requested: capped,
+    skipped: ordered.slice(MAX_OPEN_SERIES_PER_BUILD),
+    active: active.length,
+    quiet: quiet.length,
+    known: known.length,
+  };
   return setCached('open_match_series', capped, 10 * 60 * 1000);
 }
 
@@ -6230,6 +6272,11 @@ export interface SeriesFetchFailure {
 // board build that reports it, never by a later settled-board read.
 let lastOpenBoardSeriesFailures: SeriesFetchFailure[] = [];
 
+// Series whose event page still had a cursor when the page limit ran out. A
+// truncated series is a silent tail drop inside a single series, so it is
+// reported next to the failed reads.
+let lastPagingTruncated: string[] = [];
+
 // What the last open board build did with futures. A report needs this to show
 // futures stayed reachable inside the subrequest budget.
 let lastFuturesBuild: {
@@ -6238,6 +6285,11 @@ let lastFuturesBuild: {
   snapshot_events: number;
   refreshed_series_count: number;
   refreshed_series: string[];
+  stale_after_ms?: number;
+  stale_series?: string[];
+  oldest_series?: { series: string; age_ms: number | null } | null;
+  expired_rows?: number;
+  row_ttl_ms?: number;
 } = {
   mode: 'none',
   rotation_series: '',
@@ -6291,6 +6343,9 @@ async function fetchSeriesRawEvents(
     if (!cursor || (res.events || []).length === 0) break;
     if (page + 1 < pagesPerSeries) await sleep(140);
   }
+  // A cursor left after the last page means the series held more events than
+  // the build read. Report it instead of losing the tail quietly.
+  if (cursor) lastPagingTruncated.push(seriesTicker);
   return collected;
 }
 
@@ -7568,6 +7623,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         // past 50 events; the 200-event page and 3 pages hold 600 events per
         // series, and discovery adds a series Kalshi lists after a deploy.
           outboundFetchCount = 0;
+        lastPagingTruncated = [];
         openSeriesScanned = await getOpenMatchSeriesTickers();
         let matchSeriesFailed: SeriesFetchFailure[] = [];
         const matchEvents = await fetchEventsForSeriesList(
@@ -7637,12 +7693,45 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
             futuresMode = `rotate:${futuresRotationSeries}`;
           }
         }
+        // A series that has not been refreshed in a day is no longer a row
+        // worth showing: drop it and say so, instead of keeping stale prices.
+        const FUTURES_ROW_TTL_MS = 24 * 60 * 60 * 1000;
+        const FUTURES_STALE_MS = 2 * 60 * 60 * 1000;
+        const nowMs = Date.now();
+        const ageOf = (series: string) => {
+          const at = Date.parse(futuresRefreshed[series] ?? '');
+          return Number.isFinite(at) ? Math.max(0, nowMs - at) : Infinity;
+        };
+        const expiredRows = futuresEvents.filter(
+          (ev) => ageOf(ev.series_ticker) > FUTURES_ROW_TTL_MS
+        );
+        if (expiredRows.length > 0) {
+          futuresEvents = futuresEvents.filter(
+            (ev) => ageOf(ev.series_ticker) <= FUTURES_ROW_TTL_MS
+          );
+        }
+        const seriesAges = Object.entries(futuresRefreshed)
+          .map(([series, at]) => {
+            const parsed = Date.parse(at);
+            return {
+              series,
+              age_ms: Number.isFinite(parsed) ? Math.max(0, nowMs - parsed) : null,
+            };
+          })
+          .sort((a, b) => (b.age_ms ?? 0) - (a.age_ms ?? 0));
         lastFuturesBuild = {
           mode: futuresMode,
           rotation_series: futuresRotationSeries,
           snapshot_events: futuresEvents.length,
           refreshed_series_count: Object.keys(futuresRefreshed).length,
           refreshed_series: Object.keys(futuresRefreshed).sort(),
+          stale_after_ms: FUTURES_STALE_MS,
+          stale_series: seriesAges
+            .filter((s) => (s.age_ms ?? Infinity) > FUTURES_STALE_MS)
+            .map((s) => s.series),
+          oldest_series: seriesAges[0] ?? null,
+          expired_rows: expiredRows.length,
+          row_ttl_ms: FUTURES_ROW_TTL_MS,
         };
         // Store the merged board for the next build. JSON round-trip: the book
         // is persisted as JSON, and a live object would carry class state.
@@ -8233,9 +8322,44 @@ async function startServer() {
       let arbClosestReached = -1;
       let arbClosestEdge = -Infinity;
 
+      // Full per-build accounting. Every market the build fetched must end in
+      // one place: judged by the unchanged gate, held, or an explicit drop
+      // (quote-less, excluded event). Nothing may vanish between fetch and gate.
+      const FRESH_DETAIL_CAP = 400;
+      const round1 = (n: number) => Math.round(n * 10) / 10;
+      const freshMarketRows: Array<Record<string, unknown>> = [];
+      const accounting = {
+        fetched_events: events.length,
+        fetched_markets: 0,
+        excluded_events: { futures_group: 0, not_two_markets: 0, no_prediction: 0 },
+        excluded_markets: 0,
+        quote_less_markets: 0,
+        quote_less_by_reason: {} as Record<string, number>,
+        quote_less_samples: [] as Array<Record<string, unknown>>,
+        judged_markets: 0,
+        held_open_markets: 0,
+        traded_closed_markets: 0,
+        fresh_markets: 0,
+        fresh_passed: 0,
+        fresh_failed: 0,
+        fresh_detail_returned: 0,
+        fresh_detail_capped: false,
+        identity: null as null | Record<string, unknown>,
+      };
+
       for (const ev of events) {
-        if (ev.tour_group === 'Grand Slam & Futures') continue;
-        if (ev.markets.length !== 2 || !ev.auto_prediction) continue;
+        accounting.fetched_markets += ev.markets.length;
+        if (ev.tour_group === 'Grand Slam & Futures') {
+          accounting.excluded_events.futures_group += 1;
+          accounting.excluded_markets += ev.markets.length;
+          continue;
+        }
+        if (ev.markets.length !== 2 || !ev.auto_prediction) {
+          if (ev.markets.length !== 2) accounting.excluded_events.not_two_markets += 1;
+          if (!ev.auto_prediction) accounting.excluded_events.no_prediction += 1;
+          accounting.excluded_markets += ev.markets.length;
+          continue;
+        }
         const ap = ev.auto_prediction;
         evaluatedEvents += 1;
         const seriesCoverage = boardSeriesCounts.get(ev.series_ticker);
@@ -8255,7 +8379,30 @@ async function startServer() {
           const oppM = ev.markets[1 - i];
           const ask = m.yes_ask;
           const bid = m.yes_bid;
-          if (ask === null || bid === null || bid <= 0) continue;
+          if (ask === null || bid === null || bid <= 0) {
+            // A fetched market without a usable two-sided quote is still
+            // counted, named and surfaced. It is not judged by the gate, so it
+            // must show as an explicit drop instead of disappearing.
+            accounting.quote_less_markets += 1;
+            const quoteReason = paperQuoteDropReason(ask, bid) ?? 'zero_bid';
+            accounting.quote_less_by_reason[quoteReason] =
+              (accounting.quote_less_by_reason[quoteReason] ?? 0) + 1;
+            if (accounting.quote_less_samples.length < 25) {
+              accounting.quote_less_samples.push({
+                event_ticker: ev.event_ticker,
+                market_ticker: m.ticker,
+                series_ticker: ev.series_ticker,
+                reason: quoteReason,
+                ask,
+                bid,
+                ask_size: m.yes_ask_size ?? null,
+                bid_size: m.yes_bid_size ?? null,
+                volume: m.volume ?? null,
+              });
+            }
+            continue;
+          }
+          accounting.judged_markets += 1;
           evaluatedMarkets += 1;
           if (seriesCoverage) seriesCoverage.evaluated_markets += 1;
 
@@ -8370,7 +8517,9 @@ async function startServer() {
           // below matches the live arb path in order, so the funnel shows the
           // real blocker.
           const arbDiscrepancy = Math.round((fairProb - ask) * 10) / 10;
-          if (paperArbIsEligible(arbDiscrepancy)) {
+          const arbEligibleRow = paperArbIsEligible(arbDiscrepancy);
+          let arbFailedAtRow: string | null = null;
+          if (arbEligibleRow) {
             arbFunnel.eligible += 1;
             // Same ordered gates the tick executes, so the funnel and the book
             // cannot disagree about the blocker.
@@ -8405,6 +8554,7 @@ async function startServer() {
             } else {
               arbFunnel.accepted += 1;
             }
+            arbFailedAtRow = failedAt;
             if (
               failedGate === null ||
               cleared > arbClosestReached ||
@@ -8460,6 +8610,78 @@ async function startServer() {
             blockers,
           };
 
+          // Held or fresh: the event's full ticker decides, never a series or
+          // a date bucket. A fresh market carries its near-miss numbers so the
+          // distance to every unchanged threshold is visible.
+          const heldOpenRow = openEventTickers.has(ev.event_ticker);
+          const tradedBeforeRow = tradedEventTickers.has(ev.event_ticker);
+          if (heldOpenRow) {
+            accounting.held_open_markets += 1;
+          } else if (tradedBeforeRow) {
+            accounting.traded_closed_markets += 1;
+          } else {
+            accounting.fresh_markets += 1;
+            if (entryReasons.length === 0) accounting.fresh_passed += 1;
+            else accounting.fresh_failed += 1;
+            if (freshMarketRows.length < FRESH_DETAIL_CAP) {
+              const tourEdgeFloor = ev.tour_group === 'ITF' ? 5 : 7.5;
+              freshMarketRows.push({
+                event_ticker: ev.event_ticker,
+                market_ticker: m.ticker,
+                series_ticker: ev.series_ticker,
+                tour_group: ev.tour_group,
+                ask,
+                bid,
+                fair_prob: fairProb,
+                spread,
+                edge_cents_vs_ask: askEdge,
+                edge_cents_vs_bid: bidEdge,
+                ask_size: m.yes_ask_size ?? 0,
+                bid_size: m.yes_bid_size ?? 0,
+                volume: Math.round(eventVolume),
+                gate_reasons: entryReasons,
+                blockers,
+                near_miss: {
+                  value_entry_price: bid,
+                  price_floor: PAPER_RULES.min_entry_price_cents,
+                  price_margin: round1(bid - PAPER_RULES.min_entry_price_cents),
+                  fair_floor: PAPER_RULES.min_model_fair_prob,
+                  fair_margin: round1(fairProb - PAPER_RULES.min_model_fair_prob),
+                  edge_cap: PAPER_RULES.max_model_edge_cents,
+                  edge_cap_margin: round1(PAPER_RULES.max_model_edge_cents - askEdge),
+                  band_cap:
+                    ask < PAPER_BAND_EDGE_CAP.below_price_cents
+                      ? PAPER_BAND_EDGE_CAP.max_edge_cents
+                      : null,
+                  band_cap_margin:
+                    ask < PAPER_BAND_EDGE_CAP.below_price_cents
+                      ? round1(PAPER_BAND_EDGE_CAP.max_edge_cents - askEdge)
+                      : null,
+                  margin_floor: PAPER_RULES.min_entry_margin_cents,
+                  margin_value: round1(fairProb - bid),
+                  tour_edge_floor: tourEdgeFloor,
+                  tour_edge_margin: round1(askEdge - tourEdgeFloor),
+                  spread,
+                  spread_cap: PAPER_RULES.max_spread_cents,
+                  spread_margin: PAPER_RULES.max_spread_cents - spread,
+                  arb: arbEligibleRow
+                    ? {
+                        entry_price: ask,
+                        band: [20, 85],
+                        spread_cap: PAPER_RULES.arb_max_spread_cents,
+                        spread_margin: PAPER_RULES.arb_max_spread_cents - spread,
+                        min_edge: 7.5,
+                        edge_margin: round1(askEdge - 7.5),
+                        min_ask_size: 3,
+                        ask_size_margin: (m.yes_ask_size ?? 0) - 3,
+                        failed_at: arbFailedAtRow,
+                      }
+                    : null,
+                },
+              });
+            }
+          }
+
           if (entryReasons.length === 0) rulePassing.push(record);
           if (entryReasons.length === 0 && blockers.length === 0) {
             accepted.push(record);
@@ -8471,6 +8693,22 @@ async function startServer() {
           }
         }
       }
+
+      const accountedMarkets =
+        accounting.excluded_markets + accounting.quote_less_markets + accounting.judged_markets;
+      accounting.fresh_detail_returned = freshMarketRows.length;
+      accounting.fresh_detail_capped = accounting.fresh_markets > freshMarketRows.length;
+      accounting.identity = {
+        fetched_equals_accounted: accounting.fetched_markets === accountedMarkets,
+        judged_equals_held_plus_fresh:
+          accounting.judged_markets ===
+          accounting.held_open_markets +
+            accounting.traded_closed_markets +
+            accounting.fresh_markets,
+        fresh_equals_passed_plus_failed:
+          accounting.fresh_markets === accounting.fresh_passed + accounting.fresh_failed,
+        accounted_markets: accountedMarkets,
+      };
 
       // Newest scan first, capped, so the deployed worker carries its own
       // record of when it ran and how many markets it evaluated.
@@ -8570,9 +8808,15 @@ async function startServer() {
           board_events: events.length,
           board_markets: events.reduce((sum, ev) => sum + ev.markets.length, 0),
           series_requested: (await getOpenMatchSeriesTickers()).length,
+          series_plan: getOpenSeriesPlan(),
+          paging_truncated: [...lastPagingTruncated],
           series_fetch_failed: getOpenBoardSeriesFailures(),
           outbound_fetches: outboundFetchCount,
           futures: getLastFuturesBuild(),
+          accounting: {
+            ...accounting,
+            fresh_markets_detail: freshMarketRows,
+          },
           series_activity: activityBefore,
           evaluated_events: evaluatedEvents,
           evaluated_markets: evaluatedMarkets,
@@ -9009,6 +9253,22 @@ async function startServer() {
             closedHeld
             ? []
             : ['held-event-key-collapsed'];
+        })(),
+        expect: 'accept',
+      },
+      {
+        // A fetched market with no usable two-sided quote is a named drop, not
+        // a silent one: the scan counts it by reason and names the ticker.
+        name: 'quote-less-markets-are-classified',
+        reasons: (() => {
+          const cases: Array<[number | null, number | null, string | null]> = [
+            [null, 40, 'no_ask'],
+            [40, null, 'no_bid'],
+            [40, 0, 'zero_bid'],
+            [40, 39, null],
+          ];
+          const bad = cases.filter(([ask, bid, want]) => paperQuoteDropReason(ask, bid) !== want);
+          return bad.length === 0 ? [] : ['quote-drop-reason-wrong'];
         })(),
         expect: 'accept',
       },
