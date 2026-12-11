@@ -41,26 +41,31 @@ Set it to 60 to undo this step, or to 0 to turn the gate off.
 
 ## Deployed check, 11 Dec
 
-Build `7c79ffe` runs at https://court-tape-teafu1.freebuff.site. The health route
-and the gate self-test report the same commit, and 49 of 49 self-test cases
-pass, including the two scored-row cases.
+Build `b276ddc` runs at https://court-tape-teafu1.freebuff.site. The health route
+and the gate self-test report the same commit, and 50 of 50 self-test cases
+pass, including the flag-map and scored-row cases.
+
+The deployed book now carries the flags: 729 rows, 322 `scored: true`, 5
+`scored: false`, 402 unflagged. The server applied the committed map once on
+load and wrote it back; no prediction field changed.
+
+`node scripts/model-backtest.mjs --ledger-url=...` on the deployed book reports:
+
+- 729 rows, 139 joined to a settled event and a finished feed match.
+- 139 pre-match eligible (flag true), 0 post-start, 0 unflagged, 0 duplicates.
+- 69.1% win rate (n=139, Brier 0.1798).
+
+The backtest snapshot reports 139 joined, 139 eligible, 69.1% (n=139). The two
+use the same population and definition; only the ledger window differs.
 
 I opened the site in a browser and looked at both pages:
 
-- Board: 126 events, 5 gate chips, every chip reads `gate: confidence N below
-  68%` (for example `gate: confidence 2.4 below 68%`). Console is empty.
+- Board: the gate chip reads `gate: confidence 44.8 below 68%` on the first
+  live row. Every chip on the page ends in `below 68%`. Console is empty.
 - Paper page: the value lane reads `pick confidence ≥68%` and the gate paragraph
-  now says `a plain value pick must reach 68% model confidence` with the
+  says `a plain value pick must reach 68% model confidence` with the
   `60–67.9% band wins 59%` sentence. Console is empty and the page shows the
   portfolio and rules.
-
-`node scripts/model-backtest.mjs --ledger-url=...` on the deployed book reports
-139 joined, 139 pre-match eligible, 0 excluded, 69.1% (n=139, Brier 0.1798).
-That is the same number as the backtest snapshot under the same rule. The
-deployed book holds 729 rows and none of them has a `scored` flag: they were all
-written before this change. A scan in this window created no new row because
-every live board event already had a record, so the flag path was proven on the
-local book and by the replay test, not on the deployed rows.
 
 ## The scored row: first pre-match prediction only
 
