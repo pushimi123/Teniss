@@ -23,6 +23,9 @@ for (let i = 1; i <= cycles; i++) {
   const a = c.accounting || {};
   const plan = c.series_plan || {};
   const fut = c.futures || {};
+  const ef = a.execution_filters || {};
+  const hit = ef.blocked_by || {};
+  const only = ef.blocked_only_by || {};
   const row = {
     cycle: `${tag}${i}`,
     at: d.scan_history?.[0]?.at,
@@ -44,6 +47,17 @@ for (let i = 1; i <= cycles; i++) {
     passed: a.fresh_passed,
     failed_gate: a.fresh_failed,
     identity: a.identity,
+    gate_passers: ef.gate_passers,
+    ef_clear: ef.clear,
+    ef_blocked: ef.blocked_by_any,
+    ef_spread: hit.spread,
+    ef_volume: hit.volume,
+    ef_thin: hit.thin_book,
+    ef_only_spread: only.spread,
+    ef_only_volume: only.volume,
+    ef_only_thin: only.thin_book,
+    ef_book_limit: ef.book_limit,
+    ef_placeable: ef.placeable_if_all_three_removed,
     futures_mode: fut.mode,
     futures_events: fut.snapshot_events,
     futures_stale: (fut.stale_series || []).length,

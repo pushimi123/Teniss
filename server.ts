@@ -3096,6 +3096,39 @@ function paperAnytimeLaneIssues(input: {
   return reasons;
 }
 
+// The three execution filters that sit between a gate-passing market and a
+// fill: the spread cap, the event volume floor, and the two-sided book depth.
+// The scan counts them over fresh gate passers so the cost of each filter is
+// visible. These are the live numbers. Nothing here changes a threshold.
+function paperExecutionFilterHits(input: {
+  spread: number;
+  volume: number;
+  askSize: number;
+  bidSize: number;
+  isLiveMatch: boolean;
+  anytimeLane: boolean;
+}) {
+  const volumeFloor = input.isLiveMatch ? 200 : 500;
+  const spreadCap = input.anytimeLane
+    ? PAPER_RULES.momentum_max_spread_cents
+    : PAPER_RULES.max_spread_cents;
+  const askSizeFloor = 3;
+  const bidSizeFloor = 2;
+  const askDepth = input.askSize < askSizeFloor;
+  const bidDepth = input.bidSize < bidSizeFloor;
+  return {
+    volume_floor: volumeFloor,
+    spread_cap: spreadCap,
+    ask_size_floor: askSizeFloor,
+    bid_size_floor: bidSizeFloor,
+    volume: input.volume < volumeFloor,
+    spread: input.spread > spreadCap,
+    ask_depth: askDepth,
+    bid_depth: bidDepth,
+    thin_book: askDepth || bidDepth,
+  };
+}
+
 function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
   if (contracts <= 0 || priceCents <= 0 || priceCents >= 100) return 0;
   const p = Math.max(0.01, Math.min(0.99, priceCents / 100));
@@ -8362,6 +8395,31 @@ async function startServer() {
         fresh_detail_returned: 0,
         fresh_detail_capped: false,
         identity: null as null | Record<string, unknown>,
+        // Cost of the three placement filters, measured only on markets that
+        // already cleared the unchanged gate. A market can hit more than one
+        // filter, so the totals overlap and each part is counted on its own.
+        execution_filters: {
+          scope: 'fresh markets whose entry_reasons are empty (the gate passed)',
+          thresholds: {
+            spread_cap_cents: PAPER_RULES.max_spread_cents,
+            spread_cap_anytime_cents: PAPER_RULES.momentum_max_spread_cents,
+            volume_floor: 500,
+            volume_floor_live: 200,
+            min_ask_size: 3,
+            min_bid_size: 2,
+          },
+          gate_passers: 0,
+          by_lane: { value: 0, anytime: 0 },
+          blocked_by: { spread: 0, volume: 0, thin_book: 0 },
+          thin_book_parts: { ask_size_below_floor: 0, bid_size_below_floor: 0 },
+          blocked_by_count: { one: 0, two: 0, three: 0 },
+          blocked_by_any: 0,
+          blocked_only_by: { spread: 0, volume: 0, thin_book: 0 },
+          clear: 0,
+          book_limit: 0,
+          placeable_if_all_three_removed: 0,
+          detail: [] as Array<Record<string, unknown>>,
+        },
       };
 
       for (const ev of events) {
@@ -8508,16 +8566,25 @@ async function startServer() {
           }
           coverageBands[bandOf(bid)] = bandRow;
 
+          // One source for the three placement filters and their counts, so a
+          // blocker string and its count cannot disagree.
+          const execFilter = paperExecutionFilterHits({
+            spread,
+            volume: eventVolume,
+            askSize: m.yes_ask_size ?? 0,
+            bidSize: m.yes_bid_size ?? 0,
+            isLiveMatch,
+            anytimeLane: anytimeProfit,
+          });
           const blockers: string[] = [];
           if (openEventTickers.has(ev.event_ticker)) blockers.push('event-already-open');
           if (openPositions.length >= PAPER_RULES.max_open_positions) blockers.push('position-cap');
           if (deployRoom <= ask) blockers.push('cash-reserve');
-          if (eventVolume < (isLiveMatch ? 200 : 500)) blockers.push('low-volume');
-          const spreadCap = anytimeProfit
-            ? PAPER_RULES.momentum_max_spread_cents
-            : PAPER_RULES.max_spread_cents;
-          if (spread > spreadCap) blockers.push(`spread-${spread}-above-${spreadCap}`);
-          if (m.yes_ask_size < 3 || m.yes_bid_size < 2) blockers.push('thin-book');
+          if (execFilter.volume) blockers.push('low-volume');
+          if (execFilter.spread) {
+            blockers.push(`spread-${spread}-above-${execFilter.spread_cap}`);
+          }
+          if (execFilter.thin_book) blockers.push('thin-book');
           const lastClosedMs = lastClosedByEvent.get(ev.event_ticker) ?? null;
           if (
             lastClosedMs !== null &&
@@ -8649,8 +8716,74 @@ async function startServer() {
             accounting.traded_closed_markets += 1;
           } else {
             accounting.fresh_markets += 1;
-            if (entryReasons.length === 0) accounting.fresh_passed += 1;
+            const gatePassedRow = entryReasons.length === 0;
+            if (gatePassedRow) accounting.fresh_passed += 1;
             else accounting.fresh_failed += 1;
+            if (gatePassedRow) {
+              const exec = accounting.execution_filters;
+              const bookLimit = blockers.filter(
+                (b) =>
+                  b !== 'low-volume' &&
+                  b !== 'thin-book' &&
+                  !/^spread-\d+-above-\d+$/.test(b)
+              ).length;
+              const execHits =
+                Number(execFilter.volume) +
+                Number(execFilter.spread) +
+                Number(execFilter.thin_book);
+              exec.gate_passers += 1;
+              exec.by_lane[anytimeProfit ? 'anytime' : 'value'] += 1;
+              if (execFilter.volume) exec.blocked_by.volume += 1;
+              if (execFilter.spread) exec.blocked_by.spread += 1;
+              if (execFilter.thin_book) exec.blocked_by.thin_book += 1;
+              if (execFilter.ask_depth) exec.thin_book_parts.ask_size_below_floor += 1;
+              if (execFilter.bid_depth) exec.thin_book_parts.bid_size_below_floor += 1;
+              if (execHits === 0) {
+                exec.clear += 1;
+              } else {
+                exec.blocked_by_any += 1;
+                if (execHits === 3) exec.blocked_by_count.three += 1;
+                else if (execHits === 2) exec.blocked_by_count.two += 1;
+                else exec.blocked_by_count.one += 1;
+                // Only a single-filter block with no other limit is what that
+                // one filter alone costs: removing it would place the bet.
+                if (execHits === 1 && bookLimit === 0) {
+                  if (execFilter.volume) exec.blocked_only_by.volume += 1;
+                  if (execFilter.spread) exec.blocked_only_by.spread += 1;
+                  if (execFilter.thin_book) exec.blocked_only_by.thin_book += 1;
+                }
+              }
+              if (bookLimit > 0) exec.book_limit += 1;
+              if (execHits === 0 && bookLimit === 0) {
+                exec.placeable_if_all_three_removed += 1;
+              }
+              if (exec.detail.length < 60) {
+                exec.detail.push({
+                  event_ticker: ev.event_ticker,
+                  market_ticker: m.ticker,
+                  lane: anytimeProfit ? 'anytime' : 'value',
+                  ask,
+                  bid,
+                  spread,
+                  volume: Math.round(eventVolume),
+                  ask_size: m.yes_ask_size ?? 0,
+                  bid_size: m.yes_bid_size ?? 0,
+                  spread_cap: execFilter.spread_cap,
+                  volume_floor: execFilter.volume_floor,
+                  hits: {
+                    spread: execFilter.spread,
+                    volume: execFilter.volume,
+                    thin_book: execFilter.thin_book,
+                  },
+                  other_blockers: blockers.filter(
+                    (b) =>
+                      b !== 'low-volume' &&
+                      b !== 'thin-book' &&
+                      !/^spread-\d+-above-\d+$/.test(b)
+                  ),
+                });
+              }
+            }
             if (freshMarketRows.length < FRESH_DETAIL_CAP) {
               const tourEdgeFloor = ev.tour_group === 'ITF' ? 5 : 7.5;
               freshMarketRows.push({
@@ -8735,6 +8868,16 @@ async function startServer() {
             accounting.fresh_markets,
         fresh_equals_passed_plus_failed:
           accounting.fresh_markets === accounting.fresh_passed + accounting.fresh_failed,
+        // The filter counts must close: every fresh gate passer either clears
+        // all three filters or is blocked by at least one.
+        execution_filters_closed:
+          accounting.execution_filters.gate_passers ===
+            accounting.execution_filters.clear +
+              accounting.execution_filters.blocked_by_any &&
+          accounting.execution_filters.blocked_by_any ===
+            accounting.execution_filters.blocked_by_count.one +
+              accounting.execution_filters.blocked_by_count.two +
+              accounting.execution_filters.blocked_by_count.three,
         accounted_markets: accountedMarkets,
       };
 
@@ -9299,6 +9442,57 @@ async function startServer() {
           ];
           const bad = cases.filter(([ask, bid, want]) => paperQuoteDropReason(ask, bid) !== want);
           return bad.length === 0 ? [] : ['quote-drop-reason-wrong'];
+        })(),
+        expect: 'accept',
+      },
+      {
+        // The three placement filters must be counted with the live thresholds:
+        // 4c spread (6c on the any-time lane), 500 volume (200 live), and a
+        // 3-contract ask with a 2-contract bid. A market can hit all three.
+        name: 'execution-filters-counted',
+        reasons: (() => {
+          const all = paperExecutionFilterHits({
+            spread: 8,
+            volume: 82,
+            askSize: 1,
+            bidSize: 1,
+            isLiveMatch: false,
+            anytimeLane: false,
+          });
+          const none = paperExecutionFilterHits({
+            spread: 2,
+            volume: 600,
+            askSize: 5,
+            bidSize: 5,
+            isLiveMatch: false,
+            anytimeLane: false,
+          });
+          const liveFloor = paperExecutionFilterHits({
+            spread: 2,
+            volume: 250,
+            askSize: 5,
+            bidSize: 5,
+            isLiveMatch: true,
+            anytimeLane: false,
+          });
+          const anytimeCap = paperExecutionFilterHits({
+            spread: 5,
+            volume: 600,
+            askSize: 5,
+            bidSize: 5,
+            isLiveMatch: false,
+            anytimeLane: true,
+          });
+          const bad: string[] = [];
+          if (!(all.volume && all.spread && all.thin_book && all.ask_depth && all.bid_depth)) {
+            bad.push('all-three-not-flagged');
+          }
+          if (none.volume || none.spread || none.thin_book) bad.push('clear-market-flagged');
+          if (liveFloor.volume) bad.push('live-200-floor-wrong');
+          if (anytimeCap.spread) bad.push('anytime-6c-cap-wrong');
+          if (all.spread_cap !== PAPER_RULES.max_spread_cents) bad.push('spread-cap-drift');
+          if (all.volume_floor !== 500) bad.push('volume-floor-drift');
+          return bad;
         })(),
         expect: 'accept',
       },
