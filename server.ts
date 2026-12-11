@@ -970,12 +970,12 @@ async function probeFastFeeds(): Promise<FastFeedProbe[]> {
   if (fastFeedProbeCache && Date.now() - fastFeedProbeCache.at < 2 * 60 * 1000) {
     return fastFeedProbeCache.rows;
   }
+  // One subrequest per host, and three hosts only: the deployed Worker hit its
+  // per-invocation subrequest cap with five probes on top of the board reads.
   const urls = [
     `${ESPN_WEB_URL}/apis/site/v2/sports/tennis/atp/scoreboard`,
-    `${ESPN_CORE_BASE}/atp/events?limit=5`,
     'https://www.tennisexplorer.com/live/',
     'https://www.flashscore.com/tennis/',
-    'https://www.livescore.com/en/tennis/live/',
   ];
   const rows = await Promise.all(
     urls.map(async (url): Promise<FastFeedProbe> => {
