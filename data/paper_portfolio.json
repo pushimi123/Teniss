@@ -44,15 +44,15 @@
       "target_exit_cents": 63,
       "stop_loss_cents": 28,
       "rationale": "Maker limit @ 56¢ Bid (0¢ fee, +1¢ spread captured, saved 4¢ taker fee) · Fair 63.7% vs 57¢ Ask (+6.7¢ net edge, 8% EV) · 1¢ spread · 32129.32 ask depth · Awaiting deeper tour stats",
-      "current_bid_cents": 91,
-      "current_ask_cents": 92,
-      "unrealized_pnl_cents": 68,
+      "current_bid_cents": 81,
+      "current_ask_cents": 82,
+      "unrealized_pnl_cents": 47,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-11T05:59:19.838Z",
-      "updated_at": "2026-12-11T06:17:54.559Z",
+      "updated_at": "2026-12-11T06:22:05.482Z",
       "closed_at": null,
       "peak_bid_cents": 91,
       "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"
@@ -83,15 +83,15 @@
       "target_exit_cents": 80,
       "stop_loss_cents": 36,
       "rationale": "Maker limit @ 72¢ Bid (0¢ fee, +4¢ spread captured, saved 3¢ taker fee) · Fair 81% vs 76¢ Ask (+5¢ net edge, 3.8% EV) · 4¢ spread · 25.22 ask depth · Awaiting deeper tour stats",
-      "current_bid_cents": 76,
+      "current_bid_cents": 77,
       "current_ask_cents": 86,
-      "unrealized_pnl_cents": 5,
+      "unrealized_pnl_cents": 7,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-11T01:01:01.329Z",
-      "updated_at": "2026-12-11T06:17:54.559Z",
+      "updated_at": "2026-12-11T06:22:05.482Z",
       "closed_at": null,
       "peak_bid_cents": 83,
       "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"
@@ -123,14 +123,14 @@
       "stop_loss_cents": 36,
       "rationale": "Maker limit @ 72¢ Bid (0¢ fee, +1¢ spread captured, saved 2¢ taker fee) · Fair 79.4% vs 73¢ Ask (+6.4¢ net edge, 5.9% EV) · 1¢ spread · 346.71 ask depth · Kalshi W-L Form (1W-0L vs 1W-0L)",
       "current_bid_cents": 70,
-      "current_ask_cents": 72,
+      "current_ask_cents": 71,
       "unrealized_pnl_cents": -4,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T14:26:05.517Z",
-      "updated_at": "2026-12-11T06:17:54.559Z",
+      "updated_at": "2026-12-11T06:22:05.482Z",
       "closed_at": null,
       "peak_bid_cents": 78,
       "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits"
@@ -160,17 +160,17 @@
       "stop_loss_cents": 14,
       "rationale": "Cross-Feed Arbitrage: Model probability 40.2% vs 31¢ Kalshi Ask (+9.2¢ edge, 29.7% ROI)",
       "current_bid_cents": 31,
-      "current_ask_cents": 49,
+      "current_ask_cents": 41,
       "unrealized_pnl_cents": -6,
       "exit_price_cents": null,
       "exit_fee_cents": 0,
       "realized_pnl_cents": null,
       "status": "open",
       "opened_at": "2026-12-10T06:57:28.479Z",
-      "updated_at": "2026-12-11T06:17:54.559Z",
+      "updated_at": "2026-12-11T06:22:05.482Z",
       "closed_at": null,
       "peak_bid_cents": 35,
-      "settlement_error": "Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits",
+      "settlement_error": null,
       "entry_lane": "arb",
       "exit_style": "settlement"
     }
@@ -42879,6 +42879,195 @@
       "cash_cents": 1961,
       "unrealized_cents": 63,
       "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:17:55.485Z",
+      "equity_cents": 2411,
+      "cash_cents": 1961,
+      "unrealized_cents": 57,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:18:16.956Z",
+      "equity_cents": 2417,
+      "cash_cents": 1961,
+      "unrealized_cents": 63,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:18:21.026Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:18:22.628Z",
+      "equity_cents": 2417,
+      "cash_cents": 1961,
+      "unrealized_cents": 63,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:18:59.982Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:07.381Z",
+      "equity_cents": 2415,
+      "cash_cents": 1961,
+      "unrealized_cents": 61,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:08.829Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:16.279Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:19.472Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:30.538Z",
+      "equity_cents": 2415,
+      "cash_cents": 1961,
+      "unrealized_cents": 61,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:31.956Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:33.114Z",
+      "equity_cents": 2415,
+      "cash_cents": 1961,
+      "unrealized_cents": 61,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:34.597Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:57.868Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:19:59.847Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:03.410Z",
+      "equity_cents": 2413,
+      "cash_cents": 1961,
+      "unrealized_cents": 59,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:05.284Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:06.660Z",
+      "equity_cents": 2415,
+      "cash_cents": 1961,
+      "unrealized_cents": 61,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:10.800Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:34.598Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:37.606Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:38.773Z",
+      "equity_cents": 2402,
+      "cash_cents": 1961,
+      "unrealized_cents": 48,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:40.633Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:44.255Z",
+      "equity_cents": 2402,
+      "cash_cents": 1961,
+      "unrealized_cents": 48,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:20:52.210Z",
+      "equity_cents": 2406,
+      "cash_cents": 1961,
+      "unrealized_cents": 52,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:21:38.418Z",
+      "equity_cents": 2398,
+      "cash_cents": 1961,
+      "unrealized_cents": 44,
+      "realized_pnl_cents": -646
+    },
+    {
+      "ts": "2026-12-11T06:21:53.446Z",
+      "equity_cents": 2398,
+      "cash_cents": 1961,
+      "unrealized_cents": 44,
+      "realized_pnl_cents": -646
     }
   ],
   "archive_stats": {
@@ -42886,7 +43075,7 @@
     "archived_snapshots": 3,
     "archive_file": "data/paper_archive.jsonl"
   },
-  "last_tick_at": "2026-12-11T06:17:54.559Z",
+  "last_tick_at": "2026-12-11T06:22:05.482Z",
   "last_action_summary": "WON Patcharin Cheapchandej 2x @ 100¢ (+$0.98) | WON Ryan Seggerman 2x @ 100¢ (+$0.96) | WON Kayo Nishimura 1x @ 100¢ (+$0.51)",
-  "updated_at": "2026-12-11T06:17:54.909Z"
+  "updated_at": "2026-12-11T06:22:05.753Z"
 }

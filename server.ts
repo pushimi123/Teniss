@@ -6133,14 +6133,14 @@ async function getOpenMatchSeriesTickers(): Promise<string[]> {
   return setCached('open_match_series', merged, 10 * 60 * 1000);
 }
 
-// Series a board build could not read, newest build only. A failed read used
-// to drop a series from the board with no trace, which defeats discovery: the
-// one series nobody notices missing is the new series. The board reports this
-// list, so a thin board can be told apart from a quiet market.
-let lastSeriesFetchFailures: string[] = [];
+// Series the last open board could not read. A failed read used to drop a
+// series from the board with no trace, which defeats discovery: the one series
+// nobody notices missing is the new series. It is set by the board build that
+// reports it, never by a later settled-board read.
+let lastOpenBoardSeriesFailures: string[] = [];
 
-export function getLastSeriesFetchFailures(): string[] {
-  return [...lastSeriesFetchFailures];
+export function getOpenBoardSeriesFailures(): string[] {
+  return [...lastOpenBoardSeriesFailures];
 }
 
 async function fetchSeriesRawEvents(
@@ -6175,7 +6175,8 @@ async function fetchEventsForSeriesList(
   seriesTickers: string[],
   status: 'open' | 'settled',
   limitPerSeries?: number,
-  pagesPerSeries = 1
+  pagesPerSeries = 1,
+  onFailures?: (failed: string[]) => void
 ) {
   const seriesList = await getTennisSeriesList();
   const seriesMap = new Map(seriesList.map((s) => [s.ticker, s]));
@@ -6230,7 +6231,7 @@ async function fetchEventsForSeriesList(
       stillFailed.push(seriesTicker);
     }
   }
-  lastSeriesFetchFailures = stillFailed;
+  onFailures?.(stillFailed);
 
   return events;
 }
@@ -7420,20 +7421,37 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         // past 50 events; the 200-event page and 3 pages hold 600 events per
         // series, and discovery adds a series Kalshi lists after a deploy.
         openSeriesScanned = await getOpenMatchSeriesTickers();
-        const matchEvents = await fetchEventsForSeriesList(openSeriesScanned, 'open', 200, 3);
-        const matchSeriesFailed = getLastSeriesFetchFailures();
+        let matchSeriesFailed: string[] = [];
+        const matchEvents = await fetchEventsForSeriesList(
+          openSeriesScanned,
+          'open',
+          200,
+          3,
+          (failed) => {
+            matchSeriesFailed = failed;
+          }
+        );
 
         let futuresEvents = bypassCache
           ? null
           : getCached<ReturnType<typeof normalizeEvent>[]>('open_futures_events');
         if (!futuresEvents) {
-          futuresEvents = await fetchEventsForSeriesList(CORE_FUTURES_SERIES, 'open');
+          let futuresSeriesFailed: string[] = [];
+          futuresEvents = await fetchEventsForSeriesList(
+            CORE_FUTURES_SERIES,
+            'open',
+            undefined,
+            1,
+            (failed) => {
+              futuresSeriesFailed = failed;
+            }
+          );
           setCached('open_futures_events', futuresEvents, 60 * 1000);
-          openSeriesFailed = [
-            ...new Set([...matchSeriesFailed, ...getLastSeriesFetchFailures()]),
-          ];
+          openSeriesFailed = [...new Set([...matchSeriesFailed, ...futuresSeriesFailed])];
+        } else {
+          openSeriesFailed = matchSeriesFailed;
         }
-        if (!openSeriesFailed.length) openSeriesFailed = matchSeriesFailed;
+        lastOpenBoardSeriesFailures = openSeriesFailed;
 
         events = [...matchEvents, ...futuresEvents];
       } else {
@@ -8291,7 +8309,7 @@ async function startServer() {
           board_events: events.length,
           board_markets: events.reduce((sum, ev) => sum + ev.markets.length, 0),
           series_requested: (await getOpenMatchSeriesTickers()).length,
-          series_fetch_failed: getLastSeriesFetchFailures(),
+          series_fetch_failed: getOpenBoardSeriesFailures(),
           evaluated_events: evaluatedEvents,
           evaluated_markets: evaluatedMarkets,
           series: [...boardSeriesCounts.entries()]
