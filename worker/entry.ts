@@ -326,9 +326,14 @@ export default {
             headers: request.headers,
             body,
           });
-        // A paper read answers from the stored book, not from whatever copy
-        // this instance booted with.
-        if (request.method === 'GET' && apiPathname === '/api/kalshi/tennis/paper') {
+        // A paper read and every scan answer from the stored book, not from
+        // whatever copy this instance booted with. A stale copy would judge
+        // "already held" on old positions and could open a duplicate fill.
+        if (
+          request.method === 'GET' &&
+          (apiPathname === '/api/kalshi/tennis/paper' ||
+            apiPathname === '/api/kalshi/tennis/paper/scan')
+        ) {
           await refreshPaperBook(env);
         }
         // Pause and reset rewrite the whole book, so they take the same lock.

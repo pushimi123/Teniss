@@ -107,6 +107,24 @@ export function isMoneylineSeriesTicker(ticker: string): boolean {
   return !NOT_MONEYLINE_TOKEN_RE.test(t);
 }
 
+// The futures series a build should read: the one refreshed longest ago, or
+// never refreshed. One series per build keeps futures on the board, and a full
+// pass of the list costs one subrequest per build instead of twelve in one
+// build the platform will refuse.
+export function futuresSeriesToRefresh(refreshedAt: Record<string, string>): string {
+  let best = CORE_FUTURES_SERIES[0];
+  let bestTs = Number.POSITIVE_INFINITY;
+  for (const ticker of CORE_FUTURES_SERIES) {
+    const parsed = Date.parse(refreshedAt[ticker] ?? '');
+    const ts = Number.isFinite(parsed) ? parsed : 0;
+    if (ts < bestTs) {
+      bestTs = ts;
+      best = ticker;
+    }
+  }
+  return best;
+}
+
 const CORE_SETTLED_SERIES = [
   'KXATPMATCH',
   'KXWTAMATCH',
@@ -2593,6 +2611,14 @@ interface PersistedPaperPortfolio {
   // series reads, so a build asks the series that held events in the last 12
   // hours first and probes the quiet ones in turn.
   series_activity?: Record<string, string>;
+  // Futures board snapshot. Futures cannot be traded and cost 12 of the 20
+  // subrequests a Worker request may spend, so a build refreshes one futures
+  // series and serves the rest from this snapshot.
+  futures_board?: {
+    updated_at: string;
+    series_refreshed_at: Record<string, string>;
+    events: unknown[];
+  };
   updated_at: string;
 }
 
@@ -2888,6 +2914,21 @@ const PAPER_ARB_MIN_EDGE_CENTS = 7.5;
 
 function paperArbIsEligible(edgeCents: number): boolean {
   return edgeCents >= PAPER_ARB_MIN_EDGE_CENTS;
+}
+
+// The "already traded" key. It is the full event ticker, and that ticker
+// carries the series, the match date and the player codes:
+// KXITFMATCH-26DEC10WEBMAT is one match. Two matches on the same day in the
+// same series get different tickers, so a fresh event is never collapsed into
+// an older one by a series or a date bucket. The gate self-test locks this.
+export function paperHeldEventTickers(book?: {
+  open_positions: Array<{ event_ticker: string }>;
+  closed_positions: Array<{ event_ticker: string }>;
+}): Set<string> {
+  const source = book ?? paperPortfolio;
+  return new Set(
+    [...source.open_positions, ...source.closed_positions].map((p) => p.event_ticker)
+  );
 }
 
 // Shared "do not chase a market that already paid its target" test. The arb
@@ -3753,6 +3794,11 @@ function buildPaperPortfolioResponse() {
       (sum, d) => sum + d.amount_cents,
       0
     ),
+    // Learned board knowledge. It must travel with the book, or a seed restore
+    // or a cold start forgets which series to read and which futures rows it
+    // already has, and the next builds start blind.
+    series_activity: paperPortfolio.series_activity ?? {},
+    futures_board: paperPortfolio.futures_board ?? null,
     gate_win_rate: {
       rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less`,
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
@@ -4523,10 +4569,7 @@ async function paperTradingTickCore(
       paperPortfolio.bot_enabled &&
       paperPortfolio.open_positions.length < PAPER_RULES.max_open_positions
     ) {
-      const alreadyTradedEvents = new Set<string>([
-        ...paperPortfolio.open_positions.map((p) => p.event_ticker),
-        ...paperPortfolio.closed_positions.map((p) => p.event_ticker),
-      ]);
+      const alreadyTradedEvents = paperHeldEventTickers();
       // A hot surge may re-enter an event after its earlier position closed.
       const openEventTickers = new Set(paperPortfolio.open_positions.map((p) => p.event_ticker));
       const lastClosedByEvent = new Map<string, number>();
@@ -6187,6 +6230,26 @@ export interface SeriesFetchFailure {
 // board build that reports it, never by a later settled-board read.
 let lastOpenBoardSeriesFailures: SeriesFetchFailure[] = [];
 
+// What the last open board build did with futures. A report needs this to show
+// futures stayed reachable inside the subrequest budget.
+let lastFuturesBuild: {
+  mode: string;
+  rotation_series: string;
+  snapshot_events: number;
+  refreshed_series_count: number;
+  refreshed_series: string[];
+} = {
+  mode: 'none',
+  rotation_series: '',
+  snapshot_events: 0,
+  refreshed_series_count: 0,
+  refreshed_series: [],
+};
+
+export function getLastFuturesBuild() {
+  return { ...lastFuturesBuild, refreshed_series: [...lastFuturesBuild.refreshed_series] };
+}
+
 // A series that answered with no open event is not asked again for this long.
 // The Worker allows 50 subrequests per request and the board build needs that
 // room for series that do have markets. A failed read is not remembered here:
@@ -6236,7 +6299,11 @@ async function fetchEventsForSeriesList(
   status: 'open' | 'settled',
   limitPerSeries?: number,
   pagesPerSeries = 1,
-  onFailures?: (failed: SeriesFetchFailure[]) => void
+  onFailures?: (failed: SeriesFetchFailure[]) => void,
+  // The empty-series cooldown exists to save the open board's budget. A single
+  // futures read must always ask its series, or a skipped read would look like
+  // an empty answer and the snapshot would mark it fresh.
+  skipEmptyCooldown = false
 ) {
   const seriesList = await getTennisSeriesList();
   const seriesMap = new Map(seriesList.map((s) => [s.ticker, s]));
@@ -6253,10 +6320,10 @@ async function fetchEventsForSeriesList(
   };
 
   const nowMs = Date.now();
-  const requestedSeries =
-    status === 'open'
-      ? seriesTickers.filter((t) => (emptyOpenSeriesUntil.get(t) ?? 0) <= nowMs)
-      : seriesTickers;
+  const useCooldown = status === 'open' && !skipEmptyCooldown;
+  const requestedSeries = useCooldown
+    ? seriesTickers.filter((t) => (emptyOpenSeriesUntil.get(t) ?? 0) <= nowMs)
+    : seriesTickers;
   const answeredSeries = new Set<string>();
   const failedTickers: SeriesFetchFailure[] = [];
   // One at a time, 350 ms apart. The deployed Worker shares its egress address
@@ -6305,7 +6372,7 @@ async function fetchEventsForSeriesList(
   }
   onFailures?.(stillFailed);
 
-  if (status === 'open') {
+  if (useCooldown) {
     const filled = new Set(events.map((ev) => ev.series_ticker));
     for (const ticker of answeredSeries) {
       if (filled.has(ticker)) emptyOpenSeriesUntil.delete(ticker);
@@ -7513,13 +7580,24 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           }
         );
 
-        // Futures are not tradeable and cost 12 subrequests of the 20 a
-        // request is allowed, so they load only when the match list is short.
+        // Futures are not tradeable and cost 12 subrequests of the 20 one
+        // request may spend, so a build refreshes one futures series and serves
+        // the rest from the snapshot in the book. Futures stay on the board and
+        // the match series keep the room they need.
+        let futuresSeriesFailed: SeriesFetchFailure[] = [];
+        const futuresSnapshot = paperPortfolio.futures_board;
+        const snapshotEvents = Array.isArray(futuresSnapshot?.events)
+          ? (futuresSnapshot.events as ReturnType<typeof normalizeEvent>[])
+          : [];
+        const futuresRefreshed: Record<string, string> = {
+          ...(futuresSnapshot?.series_refreshed_at ?? {}),
+        };
+        const futuresRotationSeries = futuresSeriesToRefresh(futuresRefreshed);
+        let futuresMode = 'snapshot';
         let futuresEvents = getCached<ReturnType<typeof normalizeEvent>[]>(
           'open_futures_events'
         );
         if (!futuresEvents && openSeriesScanned.length <= 6) {
-          let futuresSeriesFailed: SeriesFetchFailure[] = [];
           futuresEvents = await fetchEventsForSeriesList(
             CORE_FUTURES_SERIES,
             'open',
@@ -7530,15 +7608,55 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
             }
           );
           setCached('open_futures_events', futuresEvents, 10 * 60 * 1000);
-          const seen = new Set<string>();
-          openSeriesFailed = [...matchSeriesFailed, ...futuresSeriesFailed].filter((f) => {
-            if (seen.has(f.series_ticker)) return false;
-            seen.add(f.series_ticker);
-            return true;
-          });
-        } else {
-          openSeriesFailed = matchSeriesFailed;
+          futuresMode = 'full-read';
         }
+        if (!futuresEvents) {
+          // One rotating series, merged over the snapshot. A failed read keeps
+          // the old rows for that series instead of dropping them.
+          let rotateFailed: SeriesFetchFailure[] = [];
+          const fresh = await fetchEventsForSeriesList(
+            [futuresRotationSeries],
+            'open',
+            50,
+            1,
+            (failed) => {
+              rotateFailed = failed;
+            },
+            true
+          );
+          if (rotateFailed.length > 0) {
+            futuresSeriesFailed = rotateFailed;
+            futuresEvents = snapshotEvents.slice();
+            futuresMode = `rotate-failed:${futuresRotationSeries}`;
+          } else {
+            futuresEvents = [
+              ...snapshotEvents.filter((ev) => ev.series_ticker !== futuresRotationSeries),
+              ...fresh,
+            ];
+            futuresRefreshed[futuresRotationSeries] = new Date().toISOString();
+            futuresMode = `rotate:${futuresRotationSeries}`;
+          }
+        }
+        lastFuturesBuild = {
+          mode: futuresMode,
+          rotation_series: futuresRotationSeries,
+          snapshot_events: futuresEvents.length,
+          refreshed_series_count: Object.keys(futuresRefreshed).length,
+          refreshed_series: Object.keys(futuresRefreshed).sort(),
+        };
+        // Store the merged board for the next build. JSON round-trip: the book
+        // is persisted as JSON, and a live object would carry class state.
+        paperPortfolio.futures_board = {
+          updated_at: new Date().toISOString(),
+          series_refreshed_at: futuresRefreshed,
+          events: JSON.parse(JSON.stringify(futuresEvents)) as unknown[],
+        };
+        const seen = new Set<string>();
+        openSeriesFailed = [...matchSeriesFailed, ...futuresSeriesFailed].filter((f) => {
+          if (seen.has(f.series_ticker)) return false;
+          seen.add(f.series_ticker);
+          return true;
+        });
         lastOpenBoardSeriesFailures = openSeriesFailed;
 
         events = futuresEvents ? [...matchEvents, ...futuresEvents] : [...matchEvents];
@@ -7591,6 +7709,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           series_scanned_tickers: openSeriesScanned,
           series_fetch_failed: openSeriesFailed,
           outbound_fetches: outboundFetchCount,
+          futures: getLastFuturesBuild(),
         },
         learning_summary: {
           graded_count: lSummary.graded_count,
@@ -8049,9 +8168,7 @@ async function startServer() {
       const openEventTickers = new Set(openPositions.map((p) => p.event_ticker));
       // The arb path blocks any event the book has already traded, not just
       // events with an open position.
-      const tradedEventTickers = new Set(
-        [...openPositions, ...paperPortfolio.closed_positions].map((p) => p.event_ticker)
-      );
+      const tradedEventTickers = paperHeldEventTickers();
       const lastClosedByEvent = new Map<string, number>();
       for (const pos of paperPortfolio.closed_positions) {
         const ts = Date.parse(pos.closed_at || pos.updated_at);
@@ -8386,10 +8503,50 @@ async function startServer() {
         scanRecord,
         ...(paperPortfolio.scan_history ?? []).filter((r) => r.at !== scanRecord.at),
       ].slice(0, 40);
+      // Every market that clears the unchanged entry rule, paired with the
+      // position that holds its event, if any. A held event is a true duplicate
+      // only when its full event ticker matches this candidate's event ticker.
+      const heldByEvent = new Map<
+        string,
+        { id: string; market_ticker: string; status: string; opened_at: string }
+      >();
+      for (const pos of [...openPositions, ...paperPortfolio.closed_positions]) {
+        if (heldByEvent.has(pos.event_ticker)) continue;
+        heldByEvent.set(pos.event_ticker, {
+          id: pos.id,
+          market_ticker: pos.market_ticker,
+          status: pos.status,
+          opened_at: pos.opened_at,
+        });
+      }
+      const gatePassers = rulePassing.map((r) => {
+        const held = heldByEvent.get(String(r.event_ticker)) ?? null;
+        return {
+          event_ticker: r.event_ticker,
+          market_ticker: r.market_ticker,
+          ask: r.ask,
+          bid: r.bid,
+          fair_prob: r.fair_prob,
+          edge_cents: r.edge_cents,
+          duplicate_kind: held
+            ? held.market_ticker === String(r.market_ticker)
+              ? 'same-market'
+              : 'same-event-other-market'
+            : null,
+          held_event: held,
+          blockers: r.blockers,
+        };
+      });
+      const freshGatePassers = gatePassers.filter((g) => !g.held_event);
+      const heldGatePassers = gatePassers.filter((g) => g.held_event);
+
       // Remember which series held open events. The next build spends its
       // small subrequest budget on those first, so the board keeps every
       // series that trades instead of losing the tail of a 25-series read.
-      const activity: Record<string, string> = { ...(paperPortfolio.series_activity ?? {}) };
+      const activityBefore: Record<string, string> = {
+        ...(paperPortfolio.series_activity ?? {}),
+      };
+      const activity: Record<string, string> = { ...activityBefore };
       const seenNow = new Date().toISOString();
       let activityChanged = false;
       for (const [ticker, row] of boardSeriesCounts) {
@@ -8415,10 +8572,19 @@ async function startServer() {
           series_requested: (await getOpenMatchSeriesTickers()).length,
           series_fetch_failed: getOpenBoardSeriesFailures(),
           outbound_fetches: outboundFetchCount,
+          futures: getLastFuturesBuild(),
+          series_activity: activityBefore,
           evaluated_events: evaluatedEvents,
           evaluated_markets: evaluatedMarkets,
+          gate_passers: gatePassers,
+          fresh_gate_passers: freshGatePassers,
+          held_gate_passers: heldGatePassers,
           series: [...boardSeriesCounts.entries()]
-            .map(([series_ticker, row]) => ({ series_ticker, ...row }))
+            .map(([series_ticker, row]) => ({
+              series_ticker,
+              ...row,
+              first_seen: !activityBefore[series_ticker],
+            }))
             .sort((a, b) => b.board_events - a.board_events),
           bands: coverageBands,
           lane_reason_counts: laneReasonCounts,
@@ -8821,6 +8987,51 @@ async function startServer() {
           !paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS - 0.1)
             ? []
             : ['arb-eligibility-wrong'],
+        expect: 'accept',
+      },
+      {
+        // The held-event key is the full event ticker. A same-day match in the
+        // same series is a different match and must not be deduped away.
+        name: 'held-event-key-is-exact',
+        reasons: (() => {
+          const held = paperHeldEventTickers({
+            open_positions: [{ event_ticker: 'KXITFMATCH-26DEC10STEDAS' }],
+            closed_positions: [{ event_ticker: 'KXITFMATCH-26DEC09STEGOV' }],
+          });
+          const sameDayOtherMatch = held.has('KXITFMATCH-26DEC10WEBMAT');
+          const sameSeriesOtherDay = held.has('KXITFMATCH-26DEC11STEDAS');
+          const openHeld = held.has('KXITFMATCH-26DEC10STEDAS');
+          const closedHeld = held.has('KXITFMATCH-26DEC09STEGOV');
+          return held.size === 2 &&
+            !sameDayOtherMatch &&
+            !sameSeriesOtherDay &&
+            openHeld &&
+            closedHeld
+            ? []
+            : ['held-event-key-collapsed'];
+        })(),
+        expect: 'accept',
+      },
+      {
+        // One futures series per build, oldest refresh first, so every futures
+        // series is refreshed within one full pass of the list without any
+        // build spending more than one subrequest on futures.
+        name: 'futures-rotation-covers-the-list',
+        reasons: (() => {
+          const refreshed: Record<string, string> = {};
+          const order: string[] = [];
+          for (let i = 0; i < CORE_FUTURES_SERIES.length; i++) {
+            const ticker = futuresSeriesToRefresh(refreshed);
+            if (order.includes(ticker)) return ['futures-rotation-stuck']; 
+            order.push(ticker);
+            refreshed[ticker] = new Date(2026, 0, 1, 0, i).toISOString();
+          }
+          const covers = order.length === CORE_FUTURES_SERIES.length;
+          const firstAgain = futuresSeriesToRefresh(refreshed);
+          return covers && firstAgain === order[0]
+            ? []
+            : ['futures-rotation-incomplete'];
+        })(),
         expect: 'accept',
       },
       {

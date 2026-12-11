@@ -41,6 +41,10 @@ const STORED_KEYS = [
   'archive_stats',
   'last_tick_at',
   'last_action_summary',
+  // Learned board knowledge: which series to read first, and the futures rows
+  // the board already holds. A seed without them starts the board blind.
+  'series_activity',
+  'futures_board',
 ];
 const STORED_VERSION = 1;
 
