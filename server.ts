@@ -21,6 +21,10 @@ import {
 // Legacy rows written before the scored flag existed. The map is derived from
 // the deployed book and the feed archive by scripts/backfill-scored-flags.mjs.
 import scoredFlagMap from './fixtures/scored-flags-1211.json';
+// The settled events and finished feed matches the live scorer joins against.
+// A snapshot of the same fixtures the offline yardstick reads.
+import scoredJoinIndex from './fixtures/scored-join-index-1211.json';
+import { computeLiveScoredScore } from './shared/live-scored-score';
 
 // Injected by worker/build.mjs. They let /api/health and the entry check prove
 // which source the live bundle runs. Under tsx the typeof guard is safe and
@@ -8539,6 +8543,32 @@ async function startServer() {
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch Kalshi tennis board';
       return res.status(502).json({ error: message });
+    }
+  });
+
+  // The published live scored number. It reads only rows whose scored flag is
+  // true, joins them to the same settled events and feed matches as
+  // scripts/model-backtest.mjs, and keeps one row per event. There is no
+  // timestamp fallback, so this number cannot disagree with the flags.
+  app.get('/api/kalshi/tennis/predictions/scored', (_req, res) => {
+    try {
+      const result = computeLiveScoredScore(
+        ledger.records as Parameters<typeof computeLiveScoredScore>[0],
+        scoredJoinIndex as Parameters<typeof computeLiveScoredScore>[1]
+      );
+      return res.json({
+        ...result,
+        build: { commit: BUILD_COMMIT, built_at: BUILD_TIME },
+        join_index: {
+          settled_events: scoredJoinIndex.settled_events.length,
+          feed_matches: scoredJoinIndex.feed_matches.length,
+          generated_at: (scoredJoinIndex as { generated_at?: string }).generated_at ?? null,
+        },
+        computed_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to score the live ledger';
+      return res.status(500).json({ error: message });
     }
   });
 
