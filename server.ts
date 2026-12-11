@@ -8529,12 +8529,12 @@ async function startServer() {
           (namesMatch(f.player_a, nameB) && namesMatch(f.player_b, nameA))
       );
       if (!match) continue;
-      const updatedMs = Math.max(
+      const feedMs = Date.parse(match.updated_ts ?? feed.fetched_at);
+      const metadataMs = Math.max(
         Date.parse(a.updated_time ?? '') || 0,
         Date.parse(b.updated_time ?? '') || 0
       );
-      const feedMs = Date.parse(match.updated_ts ?? feed.fetched_at);
-      const hasPriceTime = Number.isFinite(updatedMs) && updatedMs > 0;
+      const hasMetadata = Number.isFinite(metadataMs) && metadataMs > 0;
       rows.push({
         event_ticker,
         market_ticker: a.ticker,
@@ -8548,21 +8548,51 @@ async function startServer() {
         feed_fetched_at: feed.fetched_at,
         kalshi_ask_cents: toCents(a.yes_ask_dollars),
         kalshi_bid_cents: toCents(a.yes_bid_dollars),
-        kalshi_updated_at: hasPriceTime ? new Date(updatedMs).toISOString() : null,
+        // The market object's updated_time is metadata time: it does not move
+        // when the price trades. The price time comes from the last trade below.
+        kalshi_metadata_updated_at: hasMetadata ? new Date(metadataMs).toISOString() : null,
         kalshi_open_time: a.open_time ?? null,
-        // Literal reading: is the feed's last match update earlier than the
-        // market's last price change?
-        feed_updated_before_price: hasPriceTime && Number.isFinite(feedMs) ? feedMs < updatedMs : null,
-        // How much older the Kalshi price is than the feed's last match update.
-        // A positive value means the last price change predates the feed's
-        // news, so the price cannot hold that news yet.
-        kalshi_price_older_ms: hasPriceTime && Number.isFinite(feedMs) ? feedMs - updatedMs : null,
+        kalshi_last_trade_at: null as string | null,
+        kalshi_last_trade_price_cents: null as number | null,
+        // Literal reading: the feed's last match update is earlier than the
+        // trade that set the current Kalshi price.
+        feed_before_last_trade: null as boolean | null,
+        feed_leads_last_trade_ms: null as number | null,
+        feed_updated_ms: Number.isFinite(feedMs) ? feedMs : null,
       });
     }
+    // The live matches are the ones a fast feed can beat a price on, so their
+    // last trades are fetched and compared with the feed's own timestamp.
+    const liveRows = rows.filter((r) => r.feed_state === 'in').slice(0, 8);
+    await Promise.all(
+      liveRows.map(async (row) => {
+        try {
+          const out = await fetchKalshiJson<{
+            trades?: Array<{ created_time?: string; yes_price_dollars?: string }>;
+          }>('/markets/trades', { ticker: String(row.market_ticker), limit: 5 });
+          const trades = out.trades ?? [];
+          const latest = trades
+            .map((t) => ({ at: Date.parse(t.created_time ?? ''), trade: t }))
+            .filter((t) => Number.isFinite(t.at) && t.at > 0)
+            .sort((x, y) => y.at - x.at)[0];
+          if (!latest) return;
+          row.kalshi_last_trade_at = new Date(latest.at).toISOString();
+          row.kalshi_last_trade_price_cents = toCents(latest.trade.yes_price_dollars);
+          const feedMs = Number(row.feed_updated_ms);
+          if (Number.isFinite(feedMs)) {
+            row.feed_before_last_trade = feedMs < latest.at;
+            row.feed_leads_last_trade_ms = latest.at - feedMs;
+          }
+        } catch {
+          // A market without readable trades stays unnamed rather than wrong.
+        }
+      })
+    );
+    for (const row of rows) delete row.feed_updated_ms;
     rows.sort(
       (x, y) =>
         Number(y.feed_state === 'in') - Number(x.feed_state === 'in') ||
-        Number(y.kalshi_price_older_ms ?? -1) - Number(x.kalshi_price_older_ms ?? -1)
+        Number(y.feed_leads_last_trade_ms ?? -1) - Number(x.feed_leads_last_trade_ms ?? -1)
     );
     res.json({
       generated_at: new Date().toISOString(),
@@ -8589,14 +8619,14 @@ async function startServer() {
           in: rows.filter((r) => r.feed_state === 'in').length,
           post: rows.filter((r) => r.feed_state === 'post').length,
         },
-        feed_earlier_than_price: rows.filter((r) => r.feed_updated_before_price === true).length,
-        prices_older_than_feed: rows.filter((r) => Number(r.kalshi_price_older_ms) > 30_000).length,
-        live_prices_older_than_feed: rows.filter(
-          (r) => r.feed_state === 'in' && Number(r.kalshi_price_older_ms) > 30_000
-        ).length,
-        max_live_price_older_ms: rows
-          .filter((r) => r.feed_state === 'in')
-          .reduce((m, r) => Math.max(m, Number(r.kalshi_price_older_ms) || 0), 0),
+        live_with_last_trade: liveRows.filter((r) => r.kalshi_last_trade_at !== null).length,
+        // The claim under test: the feed's match update is earlier than the
+        // trade that set the current Kalshi price.
+        feed_before_last_trade: liveRows.filter((r) => r.feed_before_last_trade === true).length,
+        max_feed_lead_ms: liveRows.reduce(
+          (m, r) => Math.max(m, Number(r.feed_leads_last_trade_ms) || 0),
+          0
+        ),
         rows: rows.slice(0, 25),
       },
       probes: await probeFastFeeds(),
