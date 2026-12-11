@@ -1,0 +1,53 @@
+{
+  "endpoint": "https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/predictions/scored",
+  "fetched_at": "2026-12-11T13:53:42.167Z",
+  "response": {
+    "rule": "scored === true only; no timestamp fallback",
+    "ledger_rows_total": 729,
+    "graded_rows": 648,
+    "scored_true_rows": 322,
+    "scored_false_rows": 5,
+    "unflagged_rows": 402,
+    "joined_rows": 139,
+    "eligible_rows": 139,
+    "post_start_rows": 0,
+    "flag_true_post_start_rows": 0,
+    "duplicate_rows_dropped": 0,
+    "wins": 96,
+    "losses": 43,
+    "win_rate_pct": 69.1,
+    "brier": 0.1798,
+    "n": 139,
+    "build": {
+      "commit": "75ad0bc",
+      "built_at": "2026-12-11T13:52:10.625Z"
+    },
+    "join_index": {
+      "settled_events": 1888,
+      "feed_matches": 345,
+      "generated_at": "2026-12-11T13:50:53.031Z"
+    },
+    "computed_at": "2026-12-11T13:52:30.239Z"
+  },
+  "flag_only_proof": {
+    "base": {
+      "n": 139,
+      "wins": 96,
+      "win_rate_pct": 69.1
+    },
+    "all_flags_removed": {
+      "n": 0,
+      "joined": 139,
+      "win_rate_pct": null
+    },
+    "all_true_made_false": {
+      "n": 0
+    },
+    "one_used_flag_made_false": {
+      "event_ticker": "KXITFMATCH-26DEC11BOUMAK",
+      "n": 138,
+      "wins": 95,
+      "win_rate_pct": 68.8
+    }
+  }
+}

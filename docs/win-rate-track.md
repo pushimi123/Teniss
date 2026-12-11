@@ -41,24 +41,32 @@ Set it to 60 to undo this step, or to 0 to turn the gate off.
 
 ## Deployed check, 11 Dec
 
-Build `b276ddc` runs at https://court-tape-teafu1.freebuff.site. The health route
-and the gate self-test report the same commit, and 50 of 50 self-test cases
-pass, including the flag-map and scored-row cases.
+Build `75ad0bc` runs at https://court-tape-teafu1.freebuff.site. The health route
+reports the same commit, and 50 of 50 gate self-test cases pass, including the
+flag-map and scored-row cases.
 
-The deployed book now carries the flags: 729 rows, 322 `scored: true`, 5
-`scored: false`, 402 unflagged. The server applied the committed map once on
-load and wrote it back; no prediction field changed.
+The published live number is `GET /api/kalshi/tennis/predictions/scored`. It
+reads only rows whose `scored` flag is true, joins them to the same settled
+events and finished feed matches as the yardstick, and keeps one row per event.
+There is no timestamp fallback. The join index is the committed snapshot
+`fixtures/scored-join-index-1211.json` (1888 settled events, 345 feed matches).
 
-`node scripts/model-backtest.mjs --ledger-url=...` on the deployed book reports:
+Response at 13:52 UTC on 11 Dec, saved in `out/live-scored-75ad0bc.json`:
 
-- 729 rows, 139 joined to a settled event and a finished feed match.
-- 139 pre-match eligible (flag true), 0 post-start, 0 unflagged, 0 duplicates.
-- 69.1% win rate (n=139, Brier 0.1798).
+- 729 ledger rows, 648 graded, 322 `scored: true`, 5 `scored: false`, 402
+  unflagged.
+- 139 joined, 139 eligible, 0 post-start, 0 flag-true post-start, 0 duplicates.
+- 96 wins, 43 losses, 69.1% (n=139), Brier 0.1798.
+
+Flag-only proof on the same rows: remove every flag and the scorer returns n=0
+while 139 rows still join. Set one used flag to false and n falls from 139 to
+138 and the rate from 69.1% to 68.8%. A timestamp rule would not do that.
 
 The backtest snapshot reports 139 joined, 139 eligible, 69.1% (n=139). The two
-use the same population and definition; only the ledger window differs.
+use the same joined, pre-match-scored population and definition. The only
+difference is the ledger window: the deployed book versus the 721-row snapshot.
 
-I opened the site in a browser and looked at both pages:
+I opened the site in a browser after the redeploy and looked at both pages:
 
 - Board: the gate chip reads `gate: confidence 44.8 below 68%` on the first
   live row. Every chip on the page ends in `below 68%`. Console is empty.
@@ -104,7 +112,9 @@ The earlier 29-of-46 problem was the local runtime book, not the deployed book.
 The deployed book is a different, older ledger. I re-derived its join from the
 real rows:
 
-- 729 rows, 644 graded, 139 joined to a settled event and a finished feed match.
+- 729 rows, 644 graded at the re-derivation (648 at the 13:52 check; the book
+  gains graded rows as matches settle), 139 joined to a settled event and a
+  finished feed match.
 - 0 joined rows have no start time.
 - 0 joined rows were written at or after the match start, by the first feed
   match and by the earliest feed match.
