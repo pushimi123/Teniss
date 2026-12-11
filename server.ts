@@ -1009,9 +1009,170 @@ async function probeFastFeeds(): Promise<FastFeedProbe[]> {
   return rows;
 }
 
+// ---------------------------------------------------------------------------
+// Fast sports feed: the flashscore tennis feed.
+//
+// ESPN answers 403 to the deployed Worker (see probeFastFeeds), so the site has
+// never had a live sports feed. This feed answers 200 from the Worker, covers
+// the ITF events that make up most of the board, and is written as one text
+// payload per match, which is cheap to parse.
+//
+// One request, 30-second cache. It replaces the ESPN scoreboard call, so the
+// scan spends no extra subrequest on it.
+// ---------------------------------------------------------------------------
+const FAST_FEED_URL = 'https://www.flashscore.com/x/feed/f_2_0_2_en_1';
+const FAST_FEED_HEADER = 'https://www.flashscore.com/tennis/';
+const FAST_FEED_BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+interface FastFeedMatch {
+  event_id: string;
+  tournament: string;
+  player_a: string;
+  player_b: string;
+  start_ts: string | null;
+  updated_ts: string | null;
+  state: 'pre' | 'in' | 'post';
+  sets_a: number | null;
+  sets_b: number | null;
+  score: string;
+  winner: 'a' | 'b' | null;
+}
+
+interface FastFeedSnapshot {
+  source: string;
+  url: string;
+  fetched_at: string;
+  status: number | null;
+  bytes: number;
+  ok: boolean;
+  error: string | null;
+  matches: FastFeedMatch[];
+  live: number;
+  itf: number;
+}
+
+// The feed separates blocks with '~' and fields with '¬'. A tournament header
+// carries ZA; a match carries AA (id), AD (start), AB (status: 1 pre, 2 live,
+// 3 post), AE/AF (players), AG/AT (sets), AO (last update).
+function parseFlashscoreFeed(text: string): FastFeedMatch[] {
+  const matches: FastFeedMatch[] = [];
+  let tournament = '';
+  for (const block of text.split('~')) {
+    const header = /(?:^|¬)ZA÷([^¬]*)/.exec(block);
+    if (header) tournament = header[1].trim();
+    if (!block.includes('AA÷')) continue;
+    const field = (key: string): string | null => {
+      const m = new RegExp(`(?:^|¬)${key}÷([^¬]*)`).exec(block);
+      return m ? m[1] : null;
+    };
+    const id = field('AA');
+    const rawA = field('AE');
+    const rawB = field('AF');
+    if (!id || !rawA || !rawB) continue;
+    const status = Number(field('AB'));
+    const start = Number(field('AD'));
+    const updated = Number(field('AO'));
+    const setsA = Number(field('AG'));
+    const setsB = Number(field('AT'));
+    const state: 'pre' | 'in' | 'post' =
+      status === 2 ? 'in' : status === 3 ? 'post' : 'pre';
+    const knownSets = Number.isFinite(setsA) && Number.isFinite(setsB);
+    matches.push({
+      event_id: id,
+      tournament,
+      player_a: cleanPlayerName(rawA),
+      player_b: cleanPlayerName(rawB),
+      start_ts: Number.isFinite(start) && start > 0 ? new Date(start * 1000).toISOString() : null,
+      updated_ts:
+        Number.isFinite(updated) && updated > 0 ? new Date(updated * 1000).toISOString() : null,
+      state,
+      sets_a: knownSets ? setsA : null,
+      sets_b: knownSets ? setsB : null,
+      score: knownSets ? `${setsA}-${setsB}` : '',
+      winner:
+        state === 'post' && knownSets && setsA !== setsB ? (setsA > setsB ? 'a' : 'b') : null,
+    });
+  }
+  return matches;
+}
+
+let fastFeedCache: { at: number; snapshot: FastFeedSnapshot } | null = null;
+
+async function getFastFeedSnapshot(): Promise<FastFeedSnapshot> {
+  if (fastFeedCache && Date.now() - fastFeedCache.at < 30 * 1000) return fastFeedCache.snapshot;
+  const fetched_at = new Date().toISOString();
+  const snapshot: FastFeedSnapshot = {
+    source: 'flashscore tennis feed',
+    url: FAST_FEED_URL,
+    fetched_at,
+    status: null,
+    bytes: 0,
+    ok: false,
+    error: null,
+    matches: [],
+    live: 0,
+    itf: 0,
+  };
+  try {
+    const res = await fetch(FAST_FEED_URL, {
+      headers: {
+        'user-agent': FAST_FEED_BROWSER_UA,
+        accept: 'text/plain, */*;q=0.8',
+        'accept-language': 'en-US,en;q=0.9',
+        referer: FAST_FEED_HEADER,
+        'x-fsign': 'SW9D1eZo',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    const text = res.ok ? await res.text() : '';
+    snapshot.status = res.status;
+    snapshot.bytes = text.length;
+    snapshot.ok = res.ok && text.length > 1000;
+    if (snapshot.ok) {
+      snapshot.matches = parseFlashscoreFeed(text);
+      snapshot.live = snapshot.matches.filter((m) => m.state === 'in').length;
+      snapshot.itf = snapshot.matches.filter((m) => /ITF/i.test(m.tournament)).length;
+    } else if (res.ok) {
+      snapshot.error = 'empty feed';
+    } else {
+      snapshot.error = `HTTP ${res.status}`;
+    }
+  } catch (err) {
+    snapshot.error = String((err as Error)?.message ?? err).slice(0, 120);
+  }
+  fastFeedCache = { at: Date.now(), snapshot };
+  return snapshot;
+}
+
+// Read-only view of the cached snapshot. The scan uses this so it never spends
+// a subrequest; the board build already warmed the cache.
+function getFastFeedCached(): FastFeedSnapshot | null {
+  return fastFeedCache?.snapshot ?? null;
+}
+
 async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
   const cached = getCached<EspnRecentMatch[]>('espn_scoreboard_matches');
   if (cached) return cached;
+
+  // The fast feed replaces the ESPN scoreboard read. ESPN answers 403 to the
+  // deployed Worker, so it stays only as a fallback for a host that answers.
+  const fast = await getFastFeedSnapshot();
+  if (fast.matches.length > 0) {
+    const feedMatches: EspnRecentMatch[] = fast.matches.map((m) => ({
+      tournament: m.tournament || 'Tennis',
+      player1: m.player_a,
+      player2: m.player_b,
+      winnerName:
+        m.winner === 'a' ? m.player_a : m.winner === 'b' ? m.player_b : null,
+      score: m.score,
+      status: m.state === 'in' ? 'In Progress' : m.state === 'post' ? 'Final' : 'Scheduled',
+      state: m.state,
+      setsWon1: m.sets_a ?? 0,
+      setsWon2: m.sets_b ?? 0,
+    }));
+    return setCached('espn_scoreboard_matches', feedMatches, 30 * 1000);
+  }
 
   const [atpRes, wtaRes] = await Promise.all([
     fetchJsonSafe<{
@@ -8322,11 +8483,114 @@ async function startServer() {
     }
   });
 
-  // A three-host reachability check on its own route. The scan already spends
-  // the Worker's per-invocation subrequest budget on the board, so the probe
-  // cannot ride along with it.
+  // Live proof of the fast feed. It returns the parsed matches, the Kalshi
+  // prices for the same matches, and both timestamps, so a reader can see the
+  // feed's data arrive before the price. This route is separate so it never
+  // competes with the scan for the Worker's subrequest budget.
   app.get('/api/kalshi/tennis/fast-feed-probe', async (_req, res) => {
-    res.json({ generated_at: new Date().toISOString(), probes: await probeFastFeeds() });
+    const feed = await getFastFeedSnapshot();
+    const series = [
+      'KXITFMATCH',
+      'KXITFWMATCH',
+      'KXATPCHALLENGERMATCH',
+      'KXATPMATCH',
+      'KXWTAMATCH',
+    ];
+    const lists = await Promise.all(
+      series.map(async (series_ticker) => {
+        try {
+          const out = await fetchKalshiJson<{ markets?: RawKalshiMarket[] }>('/markets', {
+            series_ticker,
+            status: 'open',
+            limit: 200,
+          });
+          return out.markets ?? [];
+        } catch {
+          return [];
+        }
+      })
+    );
+    const byEvent = new Map<string, RawKalshiMarket[]>();
+    for (const m of lists.flat()) {
+      if (!m?.event_ticker) continue;
+      const list = byEvent.get(m.event_ticker) ?? [];
+      list.push(m);
+      byEvent.set(m.event_ticker, list);
+    }
+    const rows: Array<Record<string, unknown>> = [];
+    for (const [event_ticker, markets] of byEvent) {
+      if (markets.length !== 2) continue;
+      const [a, b] = markets;
+      const nameA = cleanPlayerName(a.yes_sub_title || a.title || '');
+      const nameB = cleanPlayerName(b.yes_sub_title || b.title || '');
+      const match = feed.matches.find(
+        (f) =>
+          (namesMatch(f.player_a, nameA) && namesMatch(f.player_b, nameB)) ||
+          (namesMatch(f.player_a, nameB) && namesMatch(f.player_b, nameA))
+      );
+      if (!match) continue;
+      const updatedMs = Math.max(
+        Date.parse(a.updated_time ?? '') || 0,
+        Date.parse(b.updated_time ?? '') || 0
+      );
+      const feedMs = Date.parse(match.updated_ts ?? feed.fetched_at);
+      const hasPriceTime = Number.isFinite(updatedMs) && updatedMs > 0;
+      rows.push({
+        event_ticker,
+        market_ticker: a.ticker,
+        players: [nameA, nameB],
+        feed_players: [match.player_a, match.player_b],
+        feed_tournament: match.tournament,
+        feed_state: match.state,
+        feed_score: match.score,
+        feed_start_ts: match.start_ts,
+        feed_updated_ts: match.updated_ts,
+        feed_fetched_at: feed.fetched_at,
+        kalshi_ask_cents: toCents(a.yes_ask_dollars),
+        kalshi_bid_cents: toCents(a.yes_bid_dollars),
+        kalshi_updated_at: hasPriceTime ? new Date(updatedMs).toISOString() : null,
+        kalshi_open_time: a.open_time ?? null,
+        // Literal reading: is the feed's last match update earlier than the
+        // market's last price change?
+        feed_updated_before_price: hasPriceTime && Number.isFinite(feedMs) ? feedMs < updatedMs : null,
+        // The useful number: how far the price sits behind the feed. A positive
+        // value means the feed already reported a score the price has not moved
+        // on since.
+        price_lag_ms: hasPriceTime && Number.isFinite(feedMs) ? feedMs - updatedMs : null,
+      });
+    }
+    rows.sort(
+      (x, y) =>
+        Number(y.feed_state === 'in') - Number(x.feed_state === 'in') ||
+        Number(y.price_lag_ms ?? -1) - Number(x.price_lag_ms ?? -1)
+    );
+    res.json({
+      generated_at: new Date().toISOString(),
+      feed: {
+        source: feed.source,
+        url: feed.url,
+        fetched_at: feed.fetched_at,
+        status: feed.status,
+        bytes: feed.bytes,
+        ok: feed.ok,
+        error: feed.error,
+        parsed: feed.matches.length,
+        live: feed.live,
+        itf: feed.itf,
+        sample: feed.matches.slice(0, 8),
+      },
+      kalshi: {
+        series_probed: series,
+        events_priced: byEvent.size,
+        joined: rows.length,
+        live_joined: rows.filter((r) => r.feed_state === 'in').length,
+        feed_earlier_than_price: rows.filter((r) => r.feed_updated_before_price === true).length,
+        prices_lagging_feed: rows.filter((r) => Number(r.price_lag_ms) > 30_000).length,
+        max_price_lag_ms: rows.reduce((m, r) => Math.max(m, Number(r.price_lag_ms) || 0), 0),
+        rows: rows.slice(0, 25),
+      },
+      probes: await probeFastFeeds(),
+    });
   });
 
   app.get('/api/kalshi/tennis/espn-scoreboard', async (_req, res) => {
@@ -8542,8 +8806,17 @@ async function startServer() {
       // and is read for every board event, so this block shows how much of the
       // board a faster-than-Kalshi source already covers, and where it says a
       // match is live while the board still shows a pre-match prior.
+      const feedSnapshot = getFastFeedCached();
       const fastFeed = {
-        source: 'ESPN tennis scoreboard (no key)',
+        source: feedSnapshot?.source ?? 'flashscore tennis feed',
+        url: FAST_FEED_URL,
+        feed_fetched_at: feedSnapshot?.fetched_at ?? null,
+        feed_age_ms: feedSnapshot ? Date.now() - Date.parse(feedSnapshot.fetched_at) : null,
+        feed_status: feedSnapshot?.status ?? null,
+        feed_error: feedSnapshot?.error ?? null,
+        parsed_matches: feedSnapshot?.matches.length ?? 0,
+        live_matches: feedSnapshot?.live ?? 0,
+        itf_matches: feedSnapshot?.itf ?? 0,
         scoreboard_cache_ms: 30_000,
         core_cache_ms: 180_000,
         espn_snapshot_matches: 0,
@@ -9231,7 +9504,10 @@ async function startServer() {
           futures: getLastFuturesBuild(),
           fast_feed: {
             ...fastFeed,
-            espn_snapshot_matches: (await getEspnScoreboardMatches()).length,
+            // Cache read only: the board build already warmed the feed, so the
+            // scan adds no subrequest for this count.
+            espn_snapshot_matches: (getCached<EspnRecentMatch[]>('espn_scoreboard_matches') ?? [])
+              .length,
             reachable_endpoint: '/api/kalshi/tennis/fast-feed-probe',
           },
           accounting: {

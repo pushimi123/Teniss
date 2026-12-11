@@ -65,6 +65,10 @@ export function tennisNamesMatch(a: string | null | undefined, b: string | null 
     if (pa[pa.length - 1] === pb[pb.length - 1] && pa[0][0] === pb[0][0]) {
       return true;
     }
+    // Live feeds write "Kumstat J." (last name first, then an initial) while
+    // the board writes "Jan Kumstat". Both orders must match.
+    if (pa[0] === pb[pb.length - 1] && pa[1][0] === pb[0][0]) return true;
+    if (pb[0] === pa[pa.length - 1] && pb[1][0] === pa[0][0]) return true;
   }
 
   // Check substring contains for single name or prefix
