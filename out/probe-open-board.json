@@ -1,0 +1,80 @@
+[
+ {
+  "series": "KXATPCHALLENGERSETWINNER",
+  "events": 40,
+  "markets": 80,
+  "quoted_any": 40,
+  "quoted_2way": 40
+ },
+ {
+  "series": "KXITFMATCH",
+  "events": 40,
+  "markets": 80,
+  "quoted_any": 40,
+  "quoted_2way": 40
+ },
+ {
+  "series": "KXITFWMATCH",
+  "events": 31,
+  "markets": 62,
+  "quoted_any": 31,
+  "quoted_2way": 31
+ },
+ {
+  "series": "KXATPCHALLENGERMATCH",
+  "events": 20,
+  "markets": 40,
+  "quoted_any": 20,
+  "quoted_2way": 20
+ },
+ {
+  "series": "KXITFDOUBLES",
+  "events": 19,
+  "markets": 38,
+  "quoted_any": 19,
+  "quoted_2way": 19
+ },
+ {
+  "series": "KXITFWDOUBLES",
+  "events": 17,
+  "markets": 34,
+  "quoted_any": 17,
+  "quoted_2way": 17
+ },
+ {
+  "series": "KXATPCHALLENGERDOUBLES",
+  "events": 10,
+  "markets": 20,
+  "quoted_any": 10,
+  "quoted_2way": 10
+ },
+ {
+  "series": "KXATPSETWINNER",
+  "events": 8,
+  "markets": 16,
+  "quoted_any": 8,
+  "quoted_2way": 8
+ },
+ {
+  "series": "KXATPMATCH",
+  "events": 4,
+  "markets": 8,
+  "quoted_any": 4,
+  "quoted_2way": 4
+ },
+ {
+  "series": "KXTENNISEXHIBITION",
+  "events": 3,
+  "markets": 6,
+  "quoted_any": 3,
+  "quoted_2way": 3
+ },
+ {
+  "series": "KXWTTTEAMMATCH",
+  "events": 2,
+  "markets": 4,
+  "quoted_any": 2,
+  "quoted_2way": 2
+ }
+]
+series with open events: 11

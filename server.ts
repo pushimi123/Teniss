@@ -87,6 +87,26 @@ const CORE_FUTURES_SERIES = [
   'KXGRANDSLAM',
 ];
 
+// A head-to-head moneyline series trades one price per player: "who wins". A
+// set, game, total, spread or season-long series prices something the match
+// model does not rate, so the gate must never treat it as a match candidate.
+// Discovery below reads this filter, so a new ATP/WTA/ITF series is scanned on
+// the next board build and a set-winner series stays out on its own.
+const TENNIS_MONEYLINE_TOKEN_RE =
+  /ATP|WTA|ITF|CHALLENGER|DAVIS|LAVER|SIXKINGS|UNITEDCUP|WTT|TENNISEXHIBITION|EXHIBITION|MIXEDDOUBLES/;
+// "MATCH" or "EXHIBITION" only. A bare "DOUBLES" ticker can be the season
+// doubles champion future (KXMIXEDDOUBLES), which is not a match market.
+const HEAD_TO_HEAD_TOKEN_RE = /MATCH|EXHIBITION/;
+const NOT_MONEYLINE_TOKEN_RE =
+  /SETWINNER|SETSWEEP|GWINNER|GAMEWINNER|GAMETOTAL|GAMESPREAD|TOTALSETS|ANYSET|TIEBREAK|EXACTMATCH|EXACTSETS|ADVANCE|ACES|RANK|WINNER/;
+
+export function isMoneylineSeriesTicker(ticker: string): boolean {
+  const t = ticker.toUpperCase();
+  if (!HEAD_TO_HEAD_TOKEN_RE.test(t)) return false;
+  if (!TENNIS_MONEYLINE_TOKEN_RE.test(t)) return false;
+  return !NOT_MONEYLINE_TOKEN_RE.test(t);
+}
+
 const CORE_SETTLED_SERIES = [
   'KXATPMATCH',
   'KXWTAMATCH',
@@ -6092,6 +6112,27 @@ async function getTennisSeriesList() {
   return setCached('tennis_series', filtered, 10 * 60 * 1000);
 }
 
+// The open board is the curated match list plus every live tennis series that
+// trades a head-to-head moneyline. The live read means a series Kalshi lists
+// between deploys is scanned on the next board build, without a code change.
+// A failed /series read keeps the curated list, so discovery can never empty
+// the board.
+async function getOpenMatchSeriesTickers(): Promise<string[]> {
+  const cached = getCached<string[]>('open_match_series');
+  if (cached && cached.length > 0) return cached;
+  const discovered: string[] = [];
+  try {
+    const list = await getTennisSeriesList();
+    for (const s of list) {
+      if (isMoneylineSeriesTicker(s.ticker)) discovered.push(s.ticker);
+    }
+  } catch {
+    // Discovery is an add-on. The curated list below still builds the board.
+  }
+  const merged = [...new Set([...CORE_MATCH_SERIES, ...discovered])];
+  return setCached('open_match_series', merged, 10 * 60 * 1000);
+}
+
 async function fetchEventsForSeriesList(
   seriesTickers: string[],
   status: 'open' | 'settled',
@@ -7322,11 +7363,17 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
   const work = (async () => {
     try {
       let events: ReturnType<typeof normalizeEvent>[] = [];
+      // Series tickers the open board asked Kalshi for, before dedupe. A scan
+      // reports this so a rise in the scanned surface is provable.
+      let openSeriesScanned: string[] = [];
 
       if (status === 'open') {
-        // Page through each series. The old single 50-event page dropped the
-        // rest of the open ITF cards as soon as a series went past 50 events.
-        const matchEvents = await fetchEventsForSeriesList(CORE_MATCH_SERIES, 'open', 100, 3);
+        // Page through every live moneyline series. The old single 50-event
+        // page dropped the rest of the open ITF cards as soon as a series went
+        // past 50 events; the 200-event page and 3 pages hold 600 events per
+        // series, and discovery adds a series Kalshi lists after a deploy.
+        openSeriesScanned = await getOpenMatchSeriesTickers();
+        const matchEvents = await fetchEventsForSeriesList(openSeriesScanned, 'open', 200, 3);
 
         let futuresEvents = bypassCache
           ? null
@@ -7382,6 +7429,8 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           total_volume_24h: totalVol24h,
           total_open_interest: totalOI,
           active_series_count: activeSeriesCount,
+          series_scanned: openSeriesScanned.length,
+          series_scanned_tickers: openSeriesScanned,
         },
         learning_summary: {
           graded_count: lSummary.graded_count,
@@ -8187,6 +8236,8 @@ async function startServer() {
         scan_history: paperPortfolio.scan_history,
         coverage: {
           board_events: events.length,
+          board_markets: events.reduce((sum, ev) => sum + ev.markets.length, 0),
+          series_requested: (await getOpenMatchSeriesTickers()).length,
           evaluated_events: evaluatedEvents,
           evaluated_markets: evaluatedMarkets,
           series: [...boardSeriesCounts.entries()]
@@ -8593,6 +8644,33 @@ async function startServer() {
           !paperArbIsEligible(PAPER_ARB_MIN_EDGE_CENTS - 0.1)
             ? []
             : ['arb-eligibility-wrong'],
+        expect: 'accept',
+      },
+      {
+        // The board widens by live discovery, so the filter that widens it
+        // must admit only head-to-head tennis moneyline series. A set, total,
+        // winner or other-sport series has no match fair to compare against.
+        name: 'series-discovery-moneyline-only',
+        reasons:
+          [
+            'KXATPMATCH',
+            'KXITFMATCH',
+            'KXATPCHALLENGERMATCH',
+            'KXWTTTEAMMATCH',
+            'KXTENNISEXHIBITION',
+            'KXMIXEDDOUBLESMATCH',
+            'KXLAVERCUPMATCH',
+          ].every(isMoneylineSeriesTicker) &&
+          [
+            'KXATPCHALLENGERSETWINNER',
+            'KXATPSETWINNER',
+            'KXATPTOTALSETS',
+            'KXATPGWINNER',
+            'KXATPGRANDSLAM',
+            'KXPICKLEBALLMATCH',
+          ].every((ticker) => !isMoneylineSeriesTicker(ticker))
+            ? []
+            : ['series-discovery-filter-wrong'],
         expect: 'accept',
       },
     ];
