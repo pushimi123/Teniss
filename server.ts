@@ -8322,6 +8322,13 @@ async function startServer() {
     }
   });
 
+  // A three-host reachability check on its own route. The scan already spends
+  // the Worker's per-invocation subrequest budget on the board, so the probe
+  // cannot ride along with it.
+  app.get('/api/kalshi/tennis/fast-feed-probe', async (_req, res) => {
+    res.json({ generated_at: new Date().toISOString(), probes: await probeFastFeeds() });
+  });
+
   app.get('/api/kalshi/tennis/espn-scoreboard', async (_req, res) => {
     try {
       const matches = await getEspnScoreboardMatches();
@@ -9225,7 +9232,7 @@ async function startServer() {
           fast_feed: {
             ...fastFeed,
             espn_snapshot_matches: (await getEspnScoreboardMatches()).length,
-            reachable: await probeFastFeeds(),
+            reachable_endpoint: '/api/kalshi/tennis/fast-feed-probe',
           },
           accounting: {
             ...accounting,
