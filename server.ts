@@ -59,6 +59,11 @@ const LEDGER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'prediction_archive.jsonl');
 // input without this, so every scan appends here and never blocks on it.
 const MARKET_HISTORY_PATH = path.resolve(DATA_DIR, 'market_history.jsonl');
 const MARKET_HISTORY_CADENCE_MS = 4.5 * 60_000;
+// Pre-match odds per settled event. The candlestick read samples only a few
+// events per run, so without this file an older match loses its pre-match
+// price and swing the next time the calibration curve is built. Every sampled
+// event is kept here, so the curve accumulates data for all matches.
+const MATCH_ODDS_CACHE_PATH = path.resolve(DATA_DIR, 'match_odds_cache.json');
 const STARTING_PAPER_BANKROLL_CENTS = 1000;
 
 const CORE_MATCH_SERIES = [
@@ -4098,29 +4103,88 @@ function paperPositionMakerExit(p: PaperPosition): boolean {
   return paperPositionLane(p) === 'arb' && paperPositionExitStyle(p) === 'maker';
 }
 
+// The recorded outcome of a closed fill. A take-profit exit is a win: the
+// book closed it above the entry price. A void refund and a break-even exit
+// are flat: they are not a win and not a loss, so they leave the win rate
+// denominator alone. Every win/loss count on the page reads this function.
+function paperPositionResult(p: PaperPosition): 'win' | 'loss' | 'flat' {
+  if (p.status === 'void_refund') return 'flat';
+  const pnl = p.realized_pnl_cents ?? 0;
+  if (p.status === 'exited_tp' || p.status === 'settled_win') return 'win';
+  if (p.status === 'settled_loss' || p.status === 'exited_sl') return 'loss';
+  if (pnl > 0) return 'win';
+  if (pnl < 0) return 'loss';
+  return 'flat';
+}
+
 // Per-lane record, so each lane is measured on its own instead of hiding
 // inside the value book.
 function paperEntryLaneStats() {
   const lanes: Record<
     string,
-    { lane: string; closed: number; wins: number; realized_pnl_cents: number }
+    {
+      lane: string;
+      closed: number;
+      wins: number;
+      losses: number;
+      flat: number;
+      realized_pnl_cents: number;
+    }
   > = {};
   for (const p of [...paperPortfolio.closed_positions, ...paperPortfolio.open_positions]) {
     const lane = paperPositionLane(p);
-    const row = (lanes[lane] ||= { lane, closed: 0, wins: 0, realized_pnl_cents: 0 });
+    const row = (lanes[lane] ||= {
+      lane,
+      closed: 0,
+      wins: 0,
+      losses: 0,
+      flat: 0,
+      realized_pnl_cents: 0,
+    });
     if (p.status === 'open') continue;
     row.closed += 1;
-    if ((p.realized_pnl_cents ?? 0) > 0) row.wins += 1;
+    const result = paperPositionResult(p);
+    if (result === 'win') row.wins += 1;
+    else if (result === 'loss') row.losses += 1;
+    else row.flat += 1;
     row.realized_pnl_cents += p.realized_pnl_cents ?? 0;
   }
   return Object.values(lanes).map((r) => ({
     ...r,
     win_rate_pct:
-      r.closed > 0 ? Math.round((r.wins / r.closed) * 1000) / 10 : null,
+      r.wins + r.losses > 0
+        ? Math.round((r.wins / (r.wins + r.losses)) * 1000) / 10
+        : null,
   }));
 }
 
-function buildPaperPortfolioResponse(compact = false) {
+// History is the closed fills, the executions and the equity curve. The page
+// keeps them, but it does not need them on every one-second poll. A poll sends
+// only a key; the page loads the full book once, and again only when the key
+// changes.
+function paperHistoryMeta() {
+  const closed = paperPortfolio.closed_positions;
+  const trades = paperPortfolio.trade_history || [];
+  const curve = paperPortfolio.equity_curve || [];
+  const lastClosedAt = closed.reduce(
+    (latest, p) => (p.closed_at && p.closed_at > latest ? p.closed_at : latest),
+    ''
+  );
+  const lastExecutionAt = trades.reduce(
+    (latest, t) => (t.ts && t.ts > latest ? t.ts : latest),
+    ''
+  );
+  return {
+    key: `${closed.length}:${lastClosedAt}:${trades.length}:${lastExecutionAt}:${curve.length}`,
+    closed_count: closed.length,
+    total_executions: trades.length,
+    equity_points: curve.length,
+    last_closed_at: lastClosedAt || null,
+    last_execution_at: lastExecutionAt || null,
+  };
+}
+
+function buildPaperPortfolioResponse(_compact = false, includeHistory = true) {
   paperApplyPendingFilterFix();
   const openMarketValue = paperPortfolio.open_positions.reduce(
     (sum, p) => sum + computePositionMarkValueCents(p),
@@ -4143,6 +4207,8 @@ function buildPaperPortfolioResponse(compact = false) {
 
   let wins = 0;
   let losses = 0;
+  let takeProfitWins = 0;
+  let breakEven = 0;
   let earlyTp = 0;
   let earlySl = 0;
   let voids = 0;
@@ -4151,14 +4217,17 @@ function buildPaperPortfolioResponse(compact = false) {
 
   for (const pos of paperPortfolio.closed_positions) {
     const pnl = pos.realized_pnl_cents ?? 0;
-    if (pos.status === 'void_refund') {
-      voids += 1;
-      continue;
-    }
     if (pos.status === 'exited_tp') earlyTp += 1;
     if (pos.status === 'exited_sl') earlySl += 1;
-    if (pnl > 0) {
+    const result = paperPositionResult(pos);
+    if (result === 'flat') {
+      if (pos.status === 'void_refund') voids += 1;
+      else breakEven += 1;
+      continue;
+    }
+    if (result === 'win') {
       wins += 1;
+      if (pos.status === 'exited_tp') takeProfitWins += 1;
       grossProfit += pnl;
     } else {
       losses += 1;
@@ -4227,12 +4296,14 @@ function buildPaperPortfolioResponse(compact = false) {
   // The page win rate is history. This is the win rate of the closed fills the
   // current rule set would accept, measured from the same stored book.
   const replayRows = (rows: PaperPosition[]) => {
-    const wins = rows.filter((p) => (p.realized_pnl_cents ?? 0) > 0).length;
+    const wins = rows.filter((p) => paperPositionResult(p) === 'win').length;
+    const losses = rows.filter((p) => paperPositionResult(p) === 'loss').length;
     return {
       fills: rows.length,
       wins,
-      losses: rows.length - wins,
-      win_rate_pct: rows.length ? Math.round((1000 * wins) / rows.length) / 10 : 0,
+      losses,
+      win_rate_pct:
+        wins + losses > 0 ? Math.round((1000 * wins) / (wins + losses)) / 10 : 0,
     };
   };
   // The gate reads the floor as an argument, so the page can show the record at
@@ -4311,7 +4382,7 @@ function buildPaperPortfolioResponse(compact = false) {
     Number(p.edge_at_entry_cents ?? 0) <= 10 &&
     Number(p.model_fair_prob ?? 0) - p.entry_price_cents >= 8;
 
-  return {
+  const payload = {
     bot_enabled: paperPortfolio.bot_enabled,
     // Worker-side scan record, newest first. The paper read refreshes from D1,
     // so this shows runs from every isolate that saved a scan.
@@ -4343,7 +4414,8 @@ function buildPaperPortfolioResponse(compact = false) {
     gate_win_rate: {
       rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less; DOUBLES series are skipped because the model writes no prediction row for them`,
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
-      basis: 'closed positions in storage; a win is realized P&L above 0',
+      basis:
+        'closed positions in storage; a win is a realized profit or a take-profit exit; a void refund and a break-even exit do not count as a loss',
       all_fills: replayRows(paperPortfolio.closed_positions),
       accepted_all_lanes: replayRows(replayAccepted),
       note: 'History replayed through the current gate. It is not a promise about future fills.',
@@ -4399,16 +4471,14 @@ function buildPaperPortfolioResponse(compact = false) {
         ? { exit_style: paperPositionExitStyle(p) }
         : {}),
     })),
-    closed_positions: (compact ? paperPortfolio.closed_positions.slice(0, 150) : paperPortfolio.closed_positions).map((p) => ({
+    closed_positions: paperPortfolio.closed_positions.map((p) => ({
       ...p,
       entry_lane: paperPositionLane(p),
       ...(paperPositionLane(p) === 'arb' && !p.exit_style
         ? { exit_style: paperPositionExitStyle(p) }
         : {}),
     })),
-    trade_history: compact
-      ? (paperPortfolio.trade_history || []).slice(0, 200)
-      : paperPortfolio.trade_history || [],
+    trade_history: paperPortfolio.trade_history || [],
     archive_stats: {
       archived_positions: paperArchiveCounts.archived_positions,
       archived_snapshots: paperArchiveCounts.archived_snapshots,
@@ -4416,16 +4486,20 @@ function buildPaperPortfolioResponse(compact = false) {
     },
     stats: {
       total_trades: paperPortfolio.open_positions.length + paperPortfolio.closed_positions.length,
+      closed_count: paperPortfolio.closed_positions.length,
+      total_executions: (paperPortfolio.trade_history || []).length,
       open_count: paperPortfolio.open_positions.length,
       wins,
       losses,
+      take_profit_wins: takeProfitWins,
+      break_even: breakEven,
       early_tp: earlyTp,
       early_sl: earlySl,
       voids,
       win_rate_pct: winRatePct,
       profit_factor: profitFactor,
     },
-    equity_curve: compact ? paperPortfolio.equity_curve.slice(-200) : paperPortfolio.equity_curve,
+    equity_curve: paperPortfolio.equity_curve,
     // The arb edge floor lives with the arb gate helper, so the page cannot
     // show a stale number.
     rules: {
@@ -4439,8 +4513,19 @@ function buildPaperPortfolioResponse(compact = false) {
     },
     entry_gates: PAPER_ENTRY_GATES,
     entry_lanes: paperEntryLaneStats(),
+    history_meta: paperHistoryMeta(),
     last_tick_at: paperPortfolio.last_tick_at,
     last_action_summary: paperPortfolio.last_action_summary,
+  };
+  if (includeHistory) return payload;
+  // The poll path keeps every stored fill on disk and on the page, but the
+  // history travels once, not every second. history_meta carries the key that
+  // tells the page when its copy is out of date.
+  return {
+    ...payload,
+    closed_positions: undefined as PaperPosition[] | undefined,
+    trade_history: undefined as PaperTradeExecution[] | undefined,
+    equity_curve: undefined as PaperEquityPoint[] | undefined,
   };
 }
 
@@ -7101,6 +7186,43 @@ interface TennisAnalyticsPayload {
   _player_schedule?: Record<string, { dates: string[]; tournaments: string[] }>;
 }
 
+type MatchOddsCacheRow = { pre_match_prob: number; swing: number };
+const matchOddsCache = new Map<string, MatchOddsCacheRow>();
+let matchOddsCacheLoaded = false;
+
+function loadMatchOddsCache(): void {
+  if (matchOddsCacheLoaded) return;
+  matchOddsCacheLoaded = true;
+  try {
+    if (!fs.existsSync(MATCH_ODDS_CACHE_PATH)) return;
+    const raw = JSON.parse(fs.readFileSync(MATCH_ODDS_CACHE_PATH, 'utf8')) as Record<
+      string,
+      MatchOddsCacheRow
+    >;
+    for (const [eventTicker, row] of Object.entries(raw)) {
+      if (row && Number.isFinite(row.pre_match_prob) && Number.isFinite(row.swing)) {
+        matchOddsCache.set(eventTicker, {
+          pre_match_prob: row.pre_match_prob,
+          swing: row.swing,
+        });
+      }
+    }
+  } catch {
+    // A missing or damaged cache only means less history, never a failed read.
+  }
+}
+
+function saveMatchOddsCache(): void {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const raw: Record<string, MatchOddsCacheRow> = {};
+    for (const [eventTicker, row] of matchOddsCache) raw[eventTicker] = row;
+    fs.writeFileSync(MATCH_ODDS_CACHE_PATH, JSON.stringify(raw), 'utf8');
+  } catch {
+    // A read-only runtime keeps the cache in memory only.
+  }
+}
+
 async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsPayload> {
   const cacheKey = 'tennis_analytics_payload_v2';
   if (!bypassCache) {
@@ -7133,9 +7255,16 @@ async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsP
       const decisiveCandidates: ReturnType<typeof normalizeEvent>[] = [];
       for (const list of decisiveByTour.values()) {
         list.sort((a, b) => b.total_volume - a.total_volume);
-        decisiveCandidates.push(...list.slice(0, 6));
+        decisiveCandidates.push(...list.slice(0, 40));
       }
-      const finalCandidates = decisiveCandidates.slice(0, 24);
+      // One candlestick read per event is the budget limit. Read the events
+      // that have no stored pre-match price yet, so each run adds a new slice
+      // and the whole match history fills in over a few runs instead of the
+      // same 24 events every time.
+      loadMatchOddsCache();
+      const finalCandidates = decisiveCandidates
+        .filter((ev) => !matchOddsCache.has(ev.event_ticker))
+        .slice(0, 24);
 
       const candleStatsByEvent = new Map<string, { preMatchProb: number; swing: number }>();
 
@@ -7210,6 +7339,26 @@ async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsP
           await sleep(220);
         }
       }
+
+      // Keep every sampled event, so a later run still has its pre-match
+      // number and the calibration curve stops forgetting older matches.
+      loadMatchOddsCache();
+      let oddsCacheChanged = false;
+      for (const [eventTicker, stat] of candleStatsByEvent) {
+        const prev = matchOddsCache.get(eventTicker);
+        if (
+          !prev ||
+          prev.pre_match_prob !== stat.preMatchProb ||
+          prev.swing !== stat.swing
+        ) {
+          matchOddsCache.set(eventTicker, {
+            pre_match_prob: stat.preMatchProb,
+            swing: stat.swing,
+          });
+          oddsCacheChanged = true;
+        }
+      }
+      if (oddsCacheChanged) saveMatchOddsCache();
 
       const playerMap = new Map<
         string,
@@ -7290,7 +7439,13 @@ async function getTennisAnalytics(bypassCache = false): Promise<TennisAnalyticsP
         else tourEntry.decisive_count++;
         tourEntry.total_volume += ev.total_volume;
 
-        const candleStat = candleStatsByEvent.get(ev.event_ticker);
+        const sampled = candleStatsByEvent.get(ev.event_ticker);
+        const cached = matchOddsCache.get(ev.event_ticker);
+        const candleStat = sampled
+          ? { preMatchProb: sampled.preMatchProb, swing: sampled.swing }
+          : cached
+            ? { preMatchProb: cached.pre_match_prob, swing: cached.swing }
+            : null;
         let winnerPre: number | null = null;
         let loserPre: number | null = null;
         let swing: number | null = null;
@@ -8944,9 +9099,11 @@ async function startServer() {
     } catch {
       // A failed scan must not block the book.
     }
-    // The page gets a trimmed book: the newest closed rows and equity points.
-    // The archive route still holds everything.
-    res.json(buildPaperPortfolioResponse(fast));
+    // The page gets every stored fill when it asks for history (?history=1 or
+    // a non-poll read). The one-second poll skips the closed fills, the
+    // executions and the equity curve, and sends history_meta instead.
+    const includeHistory = !fast || String((req.query as any)?.history ?? '') === '1';
+    res.json(buildPaperPortfolioResponse(fast, includeHistory));
   });
 
   // Quotes seen in this process, so a page-load scan does not write a second

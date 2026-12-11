@@ -21,7 +21,9 @@ const root = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const urlArg = args.find((a) => a.startsWith('http'));
 const BASE = urlArg ?? process.env.LIVE_BASE_URL ?? 'https://court-tape-teafu1.freebuff.site';
-const BOOK_URL = `${BASE.replace(/\/$/, '')}/api/kalshi/tennis/paper`;
+// no_scan=1 reads the stored book and never trades it. A plain read runs a
+// board scan, which can take longer than the timeout below.
+const BOOK_URL = `${BASE.replace(/\/$/, '')}/api/kalshi/tennis/paper?no_scan=1`;
 const storedPath = path.resolve(root, 'data/paper_portfolio.json');
 const snapshotPath = path.resolve(root, 'out/live-book-latest.json');
 

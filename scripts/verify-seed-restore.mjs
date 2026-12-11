@@ -43,12 +43,27 @@ const accepted = live.closed_positions.filter((p) => {
     (!BAND || p.entry_price_cents >= BAND.below_price_cents || edge <= BAND.max_edge_cents)
   );
 });
-const acceptedWins = accepted.filter((p) => (p.realized_pnl_cents ?? 0) > 0).length;
+// Same outcome rule as server.ts paperPositionResult: a take-profit exit, a
+// settled win or a positive P&L is a win; a settled loss, a stop-loss or a
+// negative P&L is a loss; a void refund and a break-even exit are neither.
+const outcome = (p) => {
+  if (p.status === 'void_refund') return 'flat';
+  const pnl = p.realized_pnl_cents ?? 0;
+  if (p.status === 'exited_tp' || p.status === 'settled_win') return 'win';
+  if (p.status === 'settled_loss' || p.status === 'exited_sl') return 'loss';
+  if (pnl > 0) return 'win';
+  if (pnl < 0) return 'loss';
+  return 'flat';
+};
+const acceptedWins = accepted.filter((p) => outcome(p) === 'win').length;
+const acceptedDecisive = accepted.filter((p) => outcome(p) !== 'flat').length;
 const expectedGate = {
   fills: accepted.length,
   wins: acceptedWins,
-  losses: accepted.length - acceptedWins,
-  win_rate_pct: accepted.length ? Math.round((1000 * acceptedWins) / accepted.length) / 10 : 0,
+  losses: acceptedDecisive - acceptedWins,
+  win_rate_pct: acceptedDecisive
+    ? Math.round((1000 * acceptedWins) / acceptedDecisive) / 10
+    : 0,
 };
 
 // The worker only touches D1 through this small surface: CREATE TABLE once,
@@ -70,7 +85,7 @@ class MemoryD1 {
       },
       async run() {
         const a = this.args;
-        if (/^CREATE TABLE/i.test(sql)) return { success: true };
+        if (/^CREATE (TABLE|INDEX)/i.test(sql)) return { success: true };
         if (/INSERT INTO files/i.test(sql)) {
           files.set(a[0], a[1]);
           return { success: true };
@@ -119,7 +134,13 @@ const response = await worker.fetch(
   env,
   { waitUntil() {} }
 );
-const book = await response.json();
+const raw = await response.text();
+let book = {};
+try {
+  book = JSON.parse(raw);
+} catch {
+  book = {};
+}
 
 const gates = (b) => b.gate_win_rate?.accepted_all_lanes ?? {};
 const rows = {
@@ -163,6 +184,9 @@ const report = {
   },
   live_reply_gate: live.gate_win_rate?.accepted_all_lanes ?? null,
   restored: rows,
+  // A 500 carries the reason in the body. Keep it, so a failed restore names
+  // its cause instead of only showing the status.
+  error_body: response.status >= 400 ? raw.slice(0, 600) : null,
   expected,
   open_ids_missing: openIdsLost,
   mismatches,

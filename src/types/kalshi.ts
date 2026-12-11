@@ -886,9 +886,17 @@ export interface PaperPortfolioResponse {
   };
   stats: {
     total_trades: number;
+    // Every stored row, so the page can prove that nothing was trimmed.
+    closed_count: number;
+    total_executions: number;
     open_count: number;
     wins: number;
     losses: number;
+    // Take-profit exits that closed above the entry price. They are inside
+    // wins, not outside it.
+    take_profit_wins: number;
+    // Void refunds and break-even exits. They are neither a win nor a loss.
+    break_even: number;
     early_tp: number;
     early_sl: number;
     voids: number;
@@ -934,9 +942,21 @@ export interface PaperPortfolioResponse {
     lane: string;
     closed: number;
     wins: number;
+    losses: number;
+    flat: number;
     realized_pnl_cents: number;
     win_rate_pct: number | null;
   }>;
+  // The one-second poll leaves out the closed fills, the executions and the
+  // equity curve. This key tells the page when its copy of them is stale.
+  history_meta?: {
+    key: string;
+    closed_count: number;
+    total_executions: number;
+    equity_points: number;
+    last_closed_at: string | null;
+    last_execution_at: string | null;
+  };
   last_tick_at: string | null;
   last_action_summary: string | null;
 }

@@ -444,7 +444,9 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             </span>
           </div>
           <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
-            {portfolio.stats.wins}W–{portfolio.stats.losses}L ({portfolio.stats.early_tp} TP · {portfolio.stats.early_sl} SL)
+            {portfolio.stats.wins}W–{portfolio.stats.losses}L · {portfolio.stats.take_profit_wins} take-profit
+            wins · {portfolio.stats.early_sl} SL · {portfolio.stats.break_even} flat ·{' '}
+            {portfolio.stats.closed_count} closed
           </div>
         </div>
 
@@ -688,7 +690,8 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
               {portfolio.gate_win_rate.accepted_all_lanes.wins}W–
               {portfolio.gate_win_rate.accepted_all_lanes.losses}L). All{' '}
               {portfolio.gate_win_rate.all_fills.fills} closed fills win{' '}
-              {portfolio.gate_win_rate.all_fills.win_rate_pct}%.
+              {portfolio.gate_win_rate.all_fills.win_rate_pct}%. A take-profit exit counts
+              as a win here; a void refund and a break-even exit count as neither.
             </p>
           )}
           {portfolio?.gate_win_rate?.settlement && (
@@ -705,7 +708,8 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
               {portfolio.gate_win_rate.settlement.old_gate.win_rate_pct}%). Every closed fill won{' '}
               {portfolio.gate_win_rate.settlement.all_fills.wins} of{' '}
               {portfolio.gate_win_rate.settlement.all_fills.settled} (
-              {portfolio.gate_win_rate.settlement.all_fills.win_rate_pct}%).
+              {portfolio.gate_win_rate.settlement.all_fills.win_rate_pct}%). This line counts
+              only fills that reached the match result, so a take-profit exit is not in it.
             </p>
           )}
         </div>
@@ -1022,7 +1026,8 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
               <>
                 <div className="px-4 sm:px-5 py-2.5 border-b border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-mono tabular-nums">
                   <span>
-                    {filteredClosed.length} closed records shown · full history kept, nothing trimmed
+                    {filteredClosed.length} of {portfolio.stats.closed_count} closed records shown ·{' '}
+                    {portfolio.stats.total_executions} executions kept · nothing trimmed
                   </span>
                   <span>
                     Archive: {portfolio.archive_stats?.archived_positions ?? 0} positions ·{' '}

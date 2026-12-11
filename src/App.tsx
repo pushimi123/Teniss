@@ -110,20 +110,91 @@ export default function App() {
     }
   }, []);
 
+  // The poll response leaves out the closed fills, the executions and the
+  // equity curve. Keep the copy the page already has, and load the full book
+  // again only when history_meta.key says it changed.
+  const paperHistory = useRef<{
+    key: string | null;
+    closed_positions: PaperPortfolioResponse['closed_positions'];
+    trade_history: PaperPortfolioResponse['trade_history'];
+    equity_curve: PaperPortfolioResponse['equity_curve'];
+  } | null>(null);
+
+  const paperFullLoadRef = useRef<Promise<void> | null>(null);
+
+  const loadPaperHistory = useCallback(async () => {
+    if (paperFullLoadRef.current) return paperFullLoadRef.current;
+    const task = (async () => {
+      try {
+        // fast=1 still skips the board scan; history=1 adds the stored history.
+        const res = await fetch('/api/kalshi/tennis/paper?fast=1&history=1');
+        if (!res.ok) return;
+        const data = (await res.json()) as PaperPortfolioResponse;
+        paperHistory.current = {
+          key: data.history_meta?.key ?? null,
+          closed_positions: data.closed_positions,
+          trade_history: data.trade_history,
+          equity_curve: data.equity_curve,
+        };
+        setPaperPortfolio(data);
+      } finally {
+        paperFullLoadRef.current = null;
+      }
+    })();
+    paperFullLoadRef.current = task;
+    return task;
+  }, []);
+
   const fetchPaperPortfolio = useCallback(async (silent = true) => {
     if (!silent) setPaperLoading(true);
     try {
-      // fast=1 returns the stored book at once; the scheduled routes run the
-      // scan, so the page does not wait on a 20-second board build.
       const res = await fetch('/api/kalshi/tennis/paper?fast=1');
       if (!res.ok) return;
-      const data = (await res.json()) as PaperPortfolioResponse;
-      setPaperPortfolio(data);
+      const data = (await res.json()) as PaperPortfolioResponse & {
+        closed_positions?: PaperPortfolioResponse['closed_positions'];
+        trade_history?: PaperPortfolioResponse['trade_history'];
+        equity_curve?: PaperPortfolioResponse['equity_curve'];
+      };
+      if (Array.isArray(data.closed_positions)) {
+        paperHistory.current = {
+          key: data.history_meta?.key ?? null,
+          closed_positions: data.closed_positions,
+          trade_history: data.trade_history ?? [],
+          equity_curve: data.equity_curve ?? [],
+        };
+        setPaperPortfolio(data as PaperPortfolioResponse);
+        return;
+      }
+      const held = paperHistory.current;
+      if (!held || held.key !== (data.history_meta?.key ?? null)) {
+        await loadPaperHistory();
+        return;
+      }
+      setPaperPortfolio({
+        ...data,
+        closed_positions: held.closed_positions,
+        trade_history: held.trade_history,
+        equity_curve: held.equity_curve,
+      } as PaperPortfolioResponse);
     } catch {
       // Keep prior paper portfolio state on transient poll blip
     } finally {
       if (!silent) setPaperLoading(false);
     }
+  }, [loadPaperHistory]);
+
+  // A full book read replaces the stored history, so the key and the rows stay
+  // in step with what the page shows.
+  const applyPaperPayload = useCallback((data: PaperPortfolioResponse) => {
+    if (Array.isArray(data.closed_positions)) {
+      paperHistory.current = {
+        key: data.history_meta?.key ?? null,
+        closed_positions: data.closed_positions,
+        trade_history: data.trade_history ?? [],
+        equity_curve: data.equity_curve ?? [],
+      };
+    }
+    setPaperPortfolio(data);
   }, []);
 
   const handleTogglePaperBot = useCallback(async () => {
@@ -135,36 +206,36 @@ export default function App() {
         body: JSON.stringify({}),
       });
       if (res.ok) {
-        setPaperPortfolio((await res.json()) as PaperPortfolioResponse);
+        applyPaperPayload((await res.json()) as PaperPortfolioResponse);
       }
     } finally {
       setPaperActionPending(false);
     }
-  }, []);
+  }, [applyPaperPayload]);
 
   const handleRunPaperTick = useCallback(async () => {
     setPaperActionPending(true);
     try {
       const res = await fetch('/api/kalshi/tennis/paper/tick', { method: 'POST' });
       if (res.ok) {
-        setPaperPortfolio((await res.json()) as PaperPortfolioResponse);
+        applyPaperPayload((await res.json()) as PaperPortfolioResponse);
       }
     } finally {
       setPaperActionPending(false);
     }
-  }, []);
+  }, [applyPaperPayload]);
 
   const handleResetPaperPortfolio = useCallback(async () => {
     setPaperActionPending(true);
     try {
       const res = await fetch('/api/kalshi/tennis/paper/reset', { method: 'POST' });
       if (res.ok) {
-        setPaperPortfolio((await res.json()) as PaperPortfolioResponse);
+        applyPaperPayload((await res.json()) as PaperPortfolioResponse);
       }
     } finally {
       setPaperActionPending(false);
     }
-  }, []);
+  }, [applyPaperPayload]);
 
   const fetchAnalytics = useCallback(async (fresh = false) => {
     setAnalyticsLoading(true);
