@@ -1,0 +1,89 @@
+{
+  "build": "f57a881",
+  "site": "https://court-tape-teafu1.freebuff.site",
+  "fetched_at": "2026-12-11T14:01:04.656Z",
+  "scored_endpoint": {
+    "rule": "scored === true only; no timestamp fallback",
+    "ledger_rows_total": 729,
+    "graded_rows": 649,
+    "scored_true_rows": 322,
+    "scored_false_rows": 5,
+    "unflagged_rows": 402,
+    "joined_rows": 139,
+    "eligible_rows": 139,
+    "post_start_rows": 0,
+    "flag_true_post_start_rows": 0,
+    "duplicate_rows_dropped": 0,
+    "wins": 96,
+    "losses": 43,
+    "win_rate_pct": 69.1,
+    "brier": 0.1798,
+    "n": 139,
+    "build": {
+      "commit": "f57a881",
+      "built_at": "2026-12-11T13:58:05.279Z"
+    },
+    "join_index": {
+      "settled_events": 1888,
+      "feed_matches": 345,
+      "generated_at": "2026-12-11T13:50:53.031Z"
+    },
+    "computed_at": "2026-12-11T13:58:27.802Z"
+  },
+  "ledger_summary": {
+    "accuracy_pct": 72.2,
+    "right_count": 462,
+    "wrong_count": 178,
+    "graded_count": 640,
+    "kalshi_baseline_accuracy_pct": 73.1
+  },
+  "ledger_scored_live": {
+    "rule": "scored === true only; no timestamp fallback",
+    "ledger_rows_total": 729,
+    "graded_rows": 649,
+    "scored_true_rows": 322,
+    "scored_false_rows": 5,
+    "unflagged_rows": 402,
+    "joined_rows": 139,
+    "eligible_rows": 139,
+    "post_start_rows": 0,
+    "flag_true_post_start_rows": 0,
+    "duplicate_rows_dropped": 0,
+    "wins": 96,
+    "losses": 43,
+    "win_rate_pct": 69.1,
+    "brier": 0.1798,
+    "n": 139
+  },
+  "displayed": {
+    "board_tile": "Scored Live Rate 69.1% 96W–43L · n=139. Pre-match, flag-true rows. All graded rows 72.2% (462 right · 178 wrong)",
+    "history_scored": "Scored Live Rate 69.1% 96W–43L · n=139 · pre-match flag-true",
+    "history_all_graded": "All Graded Rows 72.2% 462 right · 178 wrong (Kalshi 73.1%) · includes post-start",
+    "paper_fill": "Paper Fill Win Rate & Profit Factor 47.6% 138W–152L",
+    "paper_gate": "pick confidence ≥68%"
+  },
+  "flag_only_proof": {
+    "base": {
+      "n": 139,
+      "wins": 96,
+      "losses": 43,
+      "win_rate_pct": 69.1,
+      "joined": 139,
+      "eligible": 139,
+      "flags": [
+        322,
+        5,
+        402
+      ]
+    },
+    "all_flags_removed": {
+      "n": 0,
+      "joined": 139,
+      "win_rate_pct": null
+    },
+    "all_flags_false": {
+      "n": 0,
+      "joined": 139
+    }
+  }
+}

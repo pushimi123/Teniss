@@ -41,7 +41,7 @@ Set it to 60 to undo this step, or to 0 to turn the gate off.
 
 ## Deployed check, 11 Dec
 
-Build `75ad0bc` runs at https://court-tape-teafu1.freebuff.site. The health route
+Build `f57a881` runs at https://court-tape-teafu1.freebuff.site. The health route
 reports the same commit, and 50 of 50 gate self-test cases pass, including the
 flag-map and scored-row cases.
 
@@ -51,7 +51,7 @@ events and finished feed matches as the yardstick, and keeps one row per event.
 There is no timestamp fallback. The join index is the committed snapshot
 `fixtures/scored-join-index-1211.json` (1888 settled events, 345 feed matches).
 
-Response at 13:52 UTC on 11 Dec, saved in `out/live-scored-75ad0bc.json`:
+Response at 13:58 UTC on 11 Dec, saved in `out/displayed-numbers-f57a881.json`:
 
 - 729 ledger rows, 648 graded, 322 `scored: true`, 5 `scored: false`, 402
   unflagged.
@@ -66,14 +66,49 @@ The backtest snapshot reports 139 joined, 139 eligible, 69.1% (n=139). The two
 use the same joined, pre-match-scored population and definition. The only
 difference is the ledger window: the deployed book versus the 721-row snapshot.
 
-I opened the site in a browser after the redeploy and looked at both pages:
+I opened the site in a browser after the redeploy and read the pages:
 
-- Board: the gate chip reads `gate: confidence 44.8 below 68%` on the first
-  live row. Every chip on the page ends in `below 68%`. Console is empty.
+- Board: the fourth tile reads `Scored Live Rate 69.1% 96W–43L · n=139` and the
+  sub-line reads `All graded rows 72.2% (462 right · 178 wrong)`. The gate chip
+  reads `gate: confidence 44.8 below 68%` on the first live row. Every chip on
+  the page ends in `below 68%`. Console is empty.
+- History: the first tile reads `Scored Live Rate 69.1% 96W–43L · n=139` and the
+  second reads `All Graded Rows 72.2% 462 right · 178 wrong (Kalshi 73.1%) ·
+  includes post-start`.
 - Paper page: the value lane reads `pick confidence ≥68%` and the gate paragraph
   says `a plain value pick must reach 68% model confidence` with the
-  `60–67.9% band wins 59%` sentence. Console is empty and the page shows the
+  `60–67.9% band wins 59%` sentence. The fill tile reads `Paper Fill Win Rate &
+  Profit Factor 47.6% 138W–152L`. Console is empty and the page shows the
   portfolio and rules.
+
+## What the site displays
+
+Every visible win-rate figure, where it is, and what it counts. The evidence
+file `out/displayed-numbers-f57a881.json` holds the API responses and the text
+read from the live pages.
+
+| where | label | value | computed from |
+| --- | --- | --- | --- |
+| Board, fourth tile | Scored Live Rate | 69.1%, 96W–43L, n=139 | `scored_live` in `/api/kalshi/tennis/predictions`, the same rule as the scored endpoint: `scored === true`, joined to a settled event and a finished feed match, one row per event |
+| Board, tile sub-line | All graded rows | 72.2%, 462 right · 178 wrong | `summary.accuracy_pct`: every graded row, including post-start and unflagged rows |
+| History, first tile | Scored Live Rate | 69.1%, 96W–43L, n=139 | the same `scored_live` block |
+| History, second tile | All Graded Rows | 72.2%, 462 right · 178 wrong (Kalshi 73.1%) | `summary.accuracy_pct`, all graded rows |
+| History, accuracy chart | Self-Learning Accuracy Trajectory | varies | all graded rows, labelled `not the scored live rate` |
+| History, calibration chart | Realized win rate | varies | all graded rows, labelled as such |
+| Paper page | Paper Fill Win Rate & Profit Factor | 47.6%, 138W–152L | paper fills, not model predictions |
+| Board paper card | Record | 138W–152L | paper fills, not model predictions |
+
+The two model numbers differ because they count different rows. The scored rate
+keeps only flag-true rows that join a settled event and a finished feed match:
+139 rows. The all-graded rate counts every graded row, including the 5 rows
+flagged false (written after the start) and the 402 unflagged rows. The 402 have
+no determinable start time: they are same-day rows with no feed match, so the
+flag rule cannot date them. They stay unflagged and are excluded from the scored
+rate. That is why 72.2% over 640 graded rows is not the live scored number, and
+why the site no longer shows it under a model-accuracy label.
+
+No number uses a timestamp fallback. The tile reads the same `scored_live` block
+that the scored endpoint computes, so the two cannot disagree.
 
 ## The scored row: first pre-match prediction only
 
