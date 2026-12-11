@@ -39,6 +39,15 @@ Set it to 60 to undo this step, or to 0 to turn the gate off.
   level 0-0 at prediction time. Score these only after a match settles with a
   non-level score at prediction time.
 
+## Deployed check, 11 Dec
+
+Build `62255b9` runs at https://court-tape-teafu1.freebuff.site. The health route
+and the gate self-test report the same commit, and 47 of 47 self-test cases
+pass. A fresh scan on the deployed site rejects 37 picks with
+`confidence-...-below-68`. The board serves 133 events with 124 gate chips, and
+every chip ends in `below-68`; `gate_floor` is 68. The paper page bundle carries
+the 68% text.
+
 ## Open measurement issue
 
 The live ledger cannot yet be scored with `--ledger-url`. On 11 Dec, 46 of its
