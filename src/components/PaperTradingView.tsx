@@ -431,7 +431,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
         </div>
 
         <div className="p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Win Rate & Profit Factor</div>
+          <div className="text-xs text-slate-500">Paper Fill Win Rate & Profit Factor</div>
           <div className="mt-1 text-lg font-semibold font-mono tabular-nums text-slate-900">
             {portfolio.stats.win_rate_pct !== null ? `${portfolio.stats.win_rate_pct}%` : '—'}
             <span className="ml-2 text-xs font-normal text-slate-500">

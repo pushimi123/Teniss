@@ -647,6 +647,27 @@ export interface PredictionLedgerResponse {
     current_streak: string;
     learning_updates: number;
   };
+  // The scored live rate: flag-true rows joined to a settled event and a
+  // finished feed match, one row per event. Same rule as
+  // /api/kalshi/tennis/predictions/scored. The summary counts every graded row.
+  scored_live: {
+    rule: string;
+    ledger_rows_total: number;
+    graded_rows: number;
+    scored_true_rows: number;
+    scored_false_rows: number;
+    unflagged_rows: number;
+    joined_rows: number;
+    eligible_rows: number;
+    post_start_rows: number;
+    flag_true_post_start_rows: number;
+    duplicate_rows_dropped: number;
+    wins: number;
+    losses: number;
+    win_rate_pct: number | null;
+    brier: number | null;
+    n: number;
+  };
   weights: FeatureWeightInfo[];
   accuracy_trend: Array<{
     step: number;

@@ -8663,6 +8663,13 @@ async function startServer() {
       res.json({
         updated_at: ledger.updated_at,
         summary,
+        // The scored live rate, computed by the same rule as
+        // /api/kalshi/tennis/predictions/scored. The summary above counts every
+        // graded row, including post-start and unflagged rows.
+        scored_live: computeLiveScoredScore(
+          ledger.records as Parameters<typeof computeLiveScoredScore>[0],
+          scoredJoinIndex as Parameters<typeof computeLiveScoredScore>[1]
+        ),
         weights,
         accuracy_trend: ledger.accuracy_trend,
         records: sortedRecords,

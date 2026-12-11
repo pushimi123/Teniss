@@ -507,6 +507,8 @@ export default function App() {
     };
   }, [openBoard, navSection]);
 
+  const scoredLive = ledger?.scored_live ?? null;
+
   const learningStats = ledger?.summary
     ? {
         accuracyPct: ledger.summary.accuracy_pct,
@@ -766,17 +768,24 @@ export default function App() {
               onClick={() => setNavSection('history')}
               className="px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              <div className="text-xs text-slate-500">Model Track Record</div>
+              <div className="text-xs text-slate-500">Scored Live Rate</div>
               <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-emerald-700">
+                {scoredLive?.win_rate_pct !== null && scoredLive?.win_rate_pct !== undefined
+                  ? `${scoredLive.win_rate_pct}%`
+                  : '—'}
+                {scoredLive && (
+                  <span className="ml-2 text-xs font-normal text-slate-500">
+                    {scoredLive.wins}W–{scoredLive.losses}L · n={scoredLive.n}
+                  </span>
+                )}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500">
+                Pre-match, flag-true rows. All graded rows{' '}
                 {learningStats?.accuracyPct !== null && learningStats?.accuracyPct !== undefined
                   ? `${learningStats.accuracyPct}%`
                   : '—'}
-                {learningStats && (
-                  <span className="ml-2 text-xs font-normal text-slate-500">
-                    {learningStats.rightCount}R–{learningStats.wrongCount}W ({learningStats.pendingCount}{' '}
-                    live)
-                  </span>
-                )}
+                {learningStats &&
+                  ` (${learningStats.rightCount} right · ${learningStats.wrongCount} wrong)`}
               </div>
             </button>
           </section>

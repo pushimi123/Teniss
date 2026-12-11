@@ -271,15 +271,29 @@ export const HistoryAnalyticsView: React.FC<HistoryAnalyticsViewProps> = ({
     <div className="space-y-6">
       {ledger && (
         <>
-          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-slate-200">
             <div className="px-5 py-3.5">
-              <div className="text-xs text-slate-500">Tracked Model Accuracy</div>
+              <div className="text-xs text-slate-500">Scored Live Rate</div>
               <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-emerald-700">
+                {ledger.scored_live?.win_rate_pct !== null &&
+                ledger.scored_live?.win_rate_pct !== undefined
+                  ? `${ledger.scored_live.win_rate_pct}%`
+                  : '—'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
+                {ledger.scored_live
+                  ? `${ledger.scored_live.wins}W–${ledger.scored_live.losses}L · n=${ledger.scored_live.n} · pre-match flag-true`
+                  : '—'}
+              </div>
+            </div>
+            <div className="px-5 py-3.5">
+              <div className="text-xs text-slate-500">All Graded Rows</div>
+              <div className="mt-1 text-xl font-semibold font-mono tabular-nums text-slate-900">
                 {ledger.summary.accuracy_pct !== null ? `${ledger.summary.accuracy_pct}%` : '—'}
               </div>
               <div className="mt-0.5 text-[11px] text-slate-500 font-mono tabular-nums">
-                {ledger.summary.right_count} Right · {ledger.summary.wrong_count} Wrong (Kalshi{' '}
-                {ledger.summary.kalshi_baseline_accuracy_pct ?? '—'}%)
+                {ledger.summary.right_count} right · {ledger.summary.wrong_count} wrong (Kalshi{' '}
+                {ledger.summary.kalshi_baseline_accuracy_pct ?? '—'}%) · includes post-start
               </div>
             </div>
             <div className="px-5 py-3.5">
@@ -324,7 +338,7 @@ export const HistoryAnalyticsView: React.FC<HistoryAnalyticsViewProps> = ({
                     Self-Learning Accuracy Trajectory
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Cumulative right/wrong accuracy across gradient updates vs. Kalshi implied favorite
+                    Cumulative right/wrong accuracy of all graded rows (not the scored live rate) vs. Kalshi implied favorite
                   </p>
                 </div>
                 {hoveredTrend && (
@@ -491,7 +505,7 @@ export const HistoryAnalyticsView: React.FC<HistoryAnalyticsViewProps> = ({
                   Pre-Match Odds Calibration Curve
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Realized win rate vs. Kalshi opening implied probability across{' '}
+                  Realized win rate of all graded rows vs. Kalshi opening implied probability across{' '}
                   {overview.calibrated_sample_size} sampled matches
                 </p>
               </div>
