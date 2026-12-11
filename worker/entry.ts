@@ -94,8 +94,15 @@ function richerPaperPortfolio(persisted: string): { text: string; fromSeed: bool
 
 async function boot(env: any): Promise<any> {
   const globalAny = globalThis as any;
+  // String bindings and secrets reach the app as environment variables, so a
+  // project flag can be read with process.env even on the Worker. Object
+  // bindings (DB, R2) are not strings and stay out of it.
+  const stringEnv: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env ?? {})) {
+    if (typeof value === 'string') stringEnv[key] = value;
+  }
   globalAny.process = {
-    env: { NODE_ENV: 'production' },
+    env: { ...stringEnv, NODE_ENV: 'production' },
     exit() {},
     on() {},
     platform: 'worker',

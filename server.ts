@@ -3443,6 +3443,55 @@ function paperFilterLadderCount(
   return rows;
 }
 
+// ---------------------------------------------------------------------------
+// One flag-guarded decision point: veto a new entry when the fast feed already
+// lists the match in play.
+//
+// Why it exists. The recorded book shows entries taken while the price was
+// surging (the closest proxy for a live entry) losing badly out of sample. On
+// the last 30% of settled fills they went 7W-21L (25.0%) against 60.4% for the
+// rest, and dropping them lifted that half from 48.1% to 60.4% win rate and
+// from +329c to +516c at settlement (Fisher p = 0.005, 272 settled fills).
+// Full numbers: docs/feed-lead-eval-1211.md and out/feed-lead-eval-1211.json.
+//
+// Why it is off by default. The measured set is the surge proxy, not the feed's
+// own live flag: the feed only exists from 11 Dec, so it has no settled history
+// to replay. Turn it on with FAST_FEED_VETO_IN_PLAY=1 once the feed log has
+// settled outcomes of its own. Nothing else changes when it is off, and no gate
+// or exit-band threshold is touched by it.
+function paperFastFeedVetoEnabled(): boolean {
+  const env = (globalThis as any)?.process?.env ?? {};
+  return env.FAST_FEED_VETO_IN_PLAY === '1';
+}
+
+// The feed writes "Last F." and the board writes full names, so use the shared
+// matcher. A missing feed or a missing prediction never vetoes: no data means
+// no opinion.
+function paperFastFeedStateForEvent(
+  ap: { player_a_name?: string | null; player_b_name?: string | null } | null | undefined,
+  matches: FastFeedMatch[] | null | undefined
+): 'pre' | 'in' | 'post' | null {
+  if (!ap || !matches || matches.length === 0) return null;
+  const a = cleanPlayerName(ap.player_a_name ?? '');
+  const b = cleanPlayerName(ap.player_b_name ?? '');
+  if (!a || !b) return null;
+  const hit = matches.find(
+    (m) =>
+      (namesMatch(m.player_a, a) && namesMatch(m.player_b, b)) ||
+      (namesMatch(m.player_a, b) && namesMatch(m.player_b, a))
+  );
+  return hit ? hit.state : null;
+}
+
+function paperFastFeedVetoesEvent(
+  ap: { player_a_name?: string | null; player_b_name?: string | null } | null | undefined,
+  matches: FastFeedMatch[] | null | undefined,
+  enabled: boolean
+): boolean {
+  if (!enabled) return false;
+  return paperFastFeedStateForEvent(ap, matches) === 'in';
+}
+
 function calcKalshiTakerFeeCents(contracts: number, priceCents: number): number {
   if (contracts <= 0 || priceCents <= 0 || priceCents >= 100) return 0;
   const p = Math.max(0.01, Math.min(0.99, priceCents / 100));
@@ -5389,9 +5438,25 @@ async function paperTradingTickCore(
 
       candidates.sort((a, b) => b.score - a.score);
 
+      // One flag-guarded decision point. See paperFastFeedVetoesEvent: with
+      // FAST_FEED_VETO_IN_PLAY=1 the fast feed's in-play state blocks the entry.
+      // Off by default, so the shipped behaviour is unchanged.
+      const fastFeedVetoOn = paperFastFeedVetoEnabled();
+      const fastFeedMatches = getFastFeedCached()?.matches ?? null;
+
       for (const c of candidates) {
         if (paperPortfolio.open_positions.length >= PAPER_RULES.max_open_positions) break;
         if (paperPortfolio.open_positions.some((p) => p.event_ticker === c.event.event_ticker)) {
+          continue;
+        }
+        if (
+          paperFastFeedVetoesEvent(
+            c.event.auto_prediction,
+            fastFeedMatches,
+            fastFeedVetoOn
+          )
+        ) {
+          actions.push(`VETO feed-live ${c.playerName}`);
           continue;
         }
 
@@ -8857,6 +8922,9 @@ async function startServer() {
         parsed_matches: feedSnapshot?.matches.length ?? 0,
         live_matches: feedSnapshot?.live ?? 0,
         itf_matches: feedSnapshot?.itf ?? 0,
+        // Off by default. See paperFastFeedVetoesEvent and
+        // docs/feed-lead-eval-1211.md for the measured numbers behind it.
+        veto_in_play: paperFastFeedVetoEnabled(),
         scoreboard_cache_ms: 30_000,
         core_cache_ms: 180_000,
         espn_snapshot_matches: 0,
@@ -10057,6 +10125,54 @@ async function startServer() {
           if (anytimeCap.spread) bad.push('anytime-6c-cap-wrong');
           if (all.spread_cap !== PAPER_RULES.max_spread_cents) bad.push('spread-cap-drift');
           if (all.volume_floor !== 500) bad.push('volume-floor-drift');
+          return bad;
+        })(),
+        expect: 'accept',
+      },
+      {
+        // The feed veto is one flag-guarded decision point. It must block an
+        // in-play match, keep a pre-match one, and block nothing when off. No
+        // data means no veto.
+        name: 'fast-feed-veto-flag',
+        reasons: (() => {
+          const matches: FastFeedMatch[] = [
+            {
+              event_id: 'e1',
+              tournament: 'ITF',
+              player_a: 'Kumstat J.',
+              player_b: 'Basile P.',
+              start_ts: null,
+              updated_ts: null,
+              state: 'in',
+              sets_a: 1,
+              sets_b: 0,
+              score: '1-0',
+              winner: null,
+            },
+            {
+              event_id: 'e2',
+              tournament: 'ATP',
+              player_a: 'Kouame M.',
+              player_b: 'Sakamoto R.',
+              start_ts: null,
+              updated_ts: null,
+              state: 'pre',
+              sets_a: 0,
+              sets_b: 0,
+              score: '0-0',
+              winner: null,
+            },
+          ];
+          const liveAp = { player_a_name: 'Jan Kumstat', player_b_name: 'Pablo Basile' };
+          const preAp = { player_a_name: 'Moise Kouame', player_b_name: 'Rei Sakamoto' };
+          const bad: string[] = [];
+          if (paperFastFeedStateForEvent(liveAp, matches) !== 'in') bad.push('feed-live-not-found');
+          if (paperFastFeedStateForEvent(preAp, matches) !== 'pre') bad.push('feed-pre-not-found');
+          if (!paperFastFeedVetoesEvent(liveAp, matches, true)) bad.push('veto-missed-live');
+          if (paperFastFeedVetoesEvent(preAp, matches, true)) bad.push('veto-hit-pre');
+          if (paperFastFeedVetoesEvent(liveAp, matches, false)) bad.push('veto-on-while-off');
+          if (paperFastFeedVetoesEvent(liveAp, [], true)) bad.push('veto-without-data');
+          if (paperFastFeedVetoesEvent(null, matches, true)) bad.push('veto-without-prediction');
           return bad;
         })(),
         expect: 'accept',
