@@ -104,3 +104,89 @@ builds. The cap is the deployed platform's, not the gate's.
 
 Diagnostic: `node scripts/probe-open-board.mjs` prints every live tennis series,
 its open events, markets and quoted two-way count.
+
+## Proof on the live path, 11 Dec 07:05Z to 07:10Z
+
+Five consecutive scans on the deployed site, build `9be77e3`. Each one is a
+full board build, not a cached read.
+
+| scan (UTC) | events | markets | series | failed reads | subrequests | futures rotation | snapshot events | gate passers | fresh | placed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 07:05:33 | 154 | 307 | 12 | 0 | 18 | KXATPNOVAK25 | 1 | 2 | 0 | 0 |
+| 07:06:41 | 153 | 305 | 12 | 0 | 18 | KXATPNOVAK25 | 1 | 2 | 0 | 0 |
+| 07:07:48 | 154 | 321 | 12 | 0 | 18 | KXATPT5RANK | 2 | 2 | 0 | 0 |
+| 07:08:57 | 154 | 321 | 12 | 0 | 12 | KXATPT5RANK | 2 | 2 | 0 | 0 |
+| 07:10:14 | 154 | 321 | 12 | 0 | 18 | KXATPT5RANK | 2 | 2 | 0 | 0 |
+
+No failed read, no silent tail drop, and the futures rotation advances by
+itself: matches and futures both reach the board inside the 20 subrequests a
+deployed request may spend. The futures rows go from 1 to 2 events as the
+rotation reaches `KXATP5RANK`, and the market count rises with them.
+
+### The newly covered series
+
+`KXTENNISEXHIBITION` is the series the wider scan added: 3 events, 6 markets,
+none of them held. The unchanged gate judges each one with the live
+`/paper/entry-check` path (same functions, same rule file):
+
+| market | ask | fair | spread | verdict |
+| --- | --- | --- | --- | --- |
+| 26DEC12AUGBOR-AUG | 90 | 63.1 | 55 | `entry-price-90-outside-40-85`, `margin-below-0`, `itf/non-itf edge below floor`, `arb-spread-above-3` |
+| 26DEC12AUGBOR-BOR | 68 | 36.9 | 60 | `fair-36.9-below-55`, `non-itf-edge-below-7.5`, `arb-thin-ask` |
+| 26DEC12RUNBUB-RUN | 87 | 54.3 | 73 | `entry-price-87-outside-40-85`, `margin-below-0` |
+| 26DEC12RUNBUB-BUB | 76 | 45.7 | 61 | `fair-45.7-below-55`, `non-itf-edge-below-7.5` |
+| 26DEC12NAKRUB-NAK | 78 | 50 | 56 | `fair-50-below-55`, `non-itf-edge-below-7.5` |
+| 26DEC12NAKRUB-RUB | 78 | 50 | 56 | `fair-50-below-55`, `non-itf-edge-below-7.5` |
+
+These are new markets with 55c to 73c spreads and no volume yet. They are
+evaluated and refused on the unchanged rules, so the wider board adds no
+manufactured volume.
+
+### The held-event drop
+
+Both gate-passing markets on every scan were already held, and the hold is the
+same market, not a coarse series or date bucket:
+
+| candidate | holding position | opened | kind |
+| --- | --- | --- | --- |
+| `KXITFMATCH-26DEC09STEGOV-STE` @71c, fair 78.4 | `paper_1796912765516_qnd1k`, same market | 2026-12-10T14:26:05Z | same-market |
+| `KXITFWMATCH-26DEC10STEDAS-DAS` @49-53c, fair 61.7 | `paper_1796970557791_399cc`, same market | 2026-12-11T06:29:17Z | same-market |
+
+The arb lane showed the same thing when it had a candidate: 5 eligible, 4 with
+a usable ask, 3 inside the spread cap, 1 through the entry filter, and that one
+stopped at `arb-event-already-traded` with the same held market.
+
+### The key is not coarse
+
+The same scan evaluated 7 unheld ITF events **from the same series and the same
+match date** as a held event, and none of them carried `event-already-open`:
+
+- `KXITFMATCH-26DEC10KIRMUR-KIR` @94c, fair 93.2: `entry-price-94-outside-40-85`, `itf-edge-below-5`.
+- `KXITFMATCH-26DEC10NICHAM-HAM` @68c, fair 69.1: `no-edge-path`, `itf-edge-below-5`.
+- 5 more, same result.
+
+A series or date bucket would have dropped all 7 as "already traded". The full
+event ticker keeps them separate, and the new self-test `held-event-key-is-exact`
+locks that: two same-day events in one series stay two keys.
+
+## What this turn fixed
+
+1. **One exact dedupe key.** `paperHeldEventTickers()` is the only source of the
+   "already traded" set, used by the tick and the scan, keyed on the full event
+   ticker. It replaced two copies of the same inline set.
+2. **Stale book on the scan path.** The worker refreshed the stored book only
+   for a paper read. A scan now refreshes it first, so `already held`, cash and
+   position room are read from current positions, not from the copy the isolate
+   booted with.
+3. **Seed dropped the learned board.** `series_activity` and `futures_board` did
+   not travel in the book reply, so `sync-seed` and a cold start lost them and
+   the next builds started blind. Both are in the reply and in the seed keys
+   now.
+4. **Futures reachable inside the budget.** One futures series per build (the
+   one refreshed longest ago) merged over a snapshot held in the book. Every
+   futures series refreshes within one pass, and no build spends more than one
+   read on futures. A failed futures read keeps the old rows.
+5. **Evidence in the scan.** `gate_passers`, `fresh_gate_passers`,
+   `held_gate_passers` (with the holding position and `same-market` or
+   `same-event-other-market`), `first_seen` per series, `series_activity` and
+   the futures rotation state.
