@@ -24,7 +24,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const FEED_URL = 'https://www.flashscore.com/x/feed/f_2_0_2_en_1';
+// 0_2 is today, -1_2 is yesterday, 0_3 is today's second page. The three
+// together cover every match a settled market can still join.
+const FEED_IDS = ['f_2_-1_2', 'f_2_0_2', 'f_2_0_3'];
+const FEED_URL = (id) => `https://www.flashscore.com/x/feed/${id}_en_1`;
 const FEED_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const FEED_REFERER = 'https://www.flashscore.com/tennis/';
@@ -80,8 +83,8 @@ function playersMatch(feed, aName, bName) {
   );
 }
 
-async function fetchFeed() {
-  const res = await fetch(FEED_URL, {
+async function fetchFeed(id) {
+  const res = await fetch(FEED_URL(id), {
     headers: {
       'user-agent': FEED_UA,
       accept: 'text/plain, */*;q=0.8',
@@ -91,9 +94,8 @@ async function fetchFeed() {
     },
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) throw new Error(`feed HTTP ${res.status}`);
-  const text = await res.text();
-  return text;
+  if (!res.ok) throw new Error(`feed ${id} HTTP ${res.status}`);
+  return res.text();
 }
 
 function parseFeed(text) {
@@ -206,8 +208,12 @@ function loadLedgerSync(file) {
 
 async function loadLedger() {
   const urlArg = process.argv.find((a) => a.startsWith('--ledger-url='));
+  const fileArg = process.argv.find((a) => a.startsWith('--ledger-file='));
   let raw;
-  if (urlArg) {
+  if (fileArg) {
+    raw = loadLedgerSync(fileArg.slice('--ledger-file='.length));
+    console.log(`ledger: ${fileArg.slice('--ledger-file='.length)}`);
+  } else if (urlArg) {
     const url = urlArg.slice('--ledger-url='.length);
     const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
     if (!res.ok) throw new Error(`ledger HTTP ${res.status}`);
@@ -307,8 +313,14 @@ function printTable(rows) {
 }
 
 async function main() {
-  const text = await fetchFeed();
-  const feed = parseFeed(text);
+  const feed = [];
+  for (const id of FEED_IDS) {
+    try {
+      feed.push(...parseFeed(await fetchFeed(id)));
+    } catch (err) {
+      console.log(`feed ${id}: ${err.message}`);
+    }
+  }
   const { rows: archive, added } = appendArchive(feed);
   console.log(
     `feed: ${feed.length} matches, ${feed.filter((m) => m.state === 'post').length} finished, ` +
@@ -338,6 +350,11 @@ async function main() {
   const train = sorted.slice(0, cut);
   const holdout = sorted.slice(cut);
 
+  // The confidence gate. A plain value pick keeps the side the model favours,
+  // so its confidence is the larger of the two model probabilities.
+  const confidence = (r) => Math.max(r.predicted_prob_a, 100 - r.predicted_prob_a);
+  const gate = (rows, min) => table(rows.filter((r) => confidence(r) >= min), modelProb, `confidence>=${min}%`);
+
   const out = {
     generated_at: new Date().toISOString(),
     command: 'node scripts/model-backtest.mjs',
@@ -354,9 +371,50 @@ async function main() {
     train: table(train, modelProb, 'train 70%'),
     holdout: table(holdout, modelProb, 'holdout 30%'),
     calibration: calibration(joined, modelProb),
+    records_with_live_score: 0,
+    records_with_non_level_score: 0,
+    gates: {
+      all: {
+        min_55: table(joined.filter((r) => confidence(r) >= 55), modelProb, 'confidence>=55% all'),
+        min_58: table(joined.filter((r) => confidence(r) >= 58), modelProb, 'confidence>=58% all'),
+        min_60: table(joined.filter((r) => confidence(r) >= 60), modelProb, 'confidence>=60% all'),
+        min_62: table(joined.filter((r) => confidence(r) >= 62), modelProb, 'confidence>=62% all'),
+      },
+      train: {
+        min_55: gate(train, 55),
+        min_60: gate(train, 60),
+      },
+      holdout: {
+        min_55: gate(holdout, 55),
+        min_60: gate(holdout, 60),
+      },
+    },
   };
+  out.records_with_live_score = ledger.filter((r) => r.live_score).length;
+  out.records_with_non_level_score = ledger.filter(
+    (r) => typeof r.live_score === 'string' && r.live_score.includes('-') && r.live_score.split('-')[0] !== r.live_score.split('-')[1]
+  ).length;
 
   printTable([out.all, out.pre, out.in_play, out.train, out.holdout]);
+  console.log('\nconfidence gate (all joined)');
+  printTable([
+    out.gates.all.min_55,
+    out.gates.all.min_58,
+    out.gates.all.min_60,
+    out.gates.all.min_62,
+  ]);
+  console.log('\nconfidence gate (70/30 split)');
+  printTable([
+    out.gates.train.min_55,
+    out.gates.train.min_60,
+    out.gates.holdout.min_55,
+    out.gates.holdout.min_60,
+  ]);
+  console.log(
+    `\nheld scores: ${out.records_with_live_score} records carry live_score, ` +
+      `${out.records_with_non_level_score} are non-level`
+  );
+
   console.log('\ncalibration (all joined)');
   for (const b of out.calibration) {
     console.log(`  ${b.bucket.padEnd(8)} n=${String(b.n).padStart(3)} predicted=${b.mean_pred_pct}% actual=${b.actual_pct}%`);

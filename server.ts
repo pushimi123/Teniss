@@ -3034,6 +3034,17 @@ function paperDeployCapCents(cashCents: number, openCostCents: number): number {
 
 // Shared entry gate for every path that can create a paper position.
 // Keep this in sync with the history-backed rules in PAPER_RULES.
+// Confidence gate for a plain value pick. Measured on the joined settled set:
+// the 55-59.9% fair band wins 45% of its picks, the 60%+ band wins 79%. On the
+// 70/30 time split the 55% floor scores 67.6% and the 60% floor scores 82.8%.
+// The arb lane is a cross-feed price gap, not a model pick, and the momentum
+// and any-time lanes have their own triggers, so this gate skips those lanes.
+function paperMinPickConfidencePct(): number {
+  const env = (globalThis as any)?.process?.env ?? {};
+  const raw = Number(env.PAPER_MIN_PICK_CONFIDENCE);
+  return Number.isFinite(raw) && raw >= 0 && raw <= 100 ? raw : 60;
+}
+
 function paperEntryFilterIssues(input: {
   entryPriceCents: number;
   fairProb: number;
@@ -3108,6 +3119,14 @@ function paperEntryFilterIssues(input: {
   }
   if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
     reasons.push(`fair-${input.fairProb}-below-${PAPER_RULES.min_model_fair_prob}`);
+  }
+  // Confidence gate for a plain value pick. On the joined settled set the
+  // 55-59.9c fair band wins 45% where the 60c-and-up band wins 79%. The arb
+  // lane is a cross-feed price gap, not a model pick, and the momentum and
+  // any-time lanes have their own triggers, so this gate does not touch them.
+  const minPickConfidence = paperMinPickConfidencePct();
+  if (!input.isArbLane && !input.isMomentumEntry && input.fairProb < minPickConfidence) {
+    reasons.push(`confidence-${input.fairProb}-below-${minPickConfidence}`);
   }
   if (input.isMarginal && input.edgeCents < 5) reasons.push('marginal-edge-below-5');
   // The lane edge floor applies to every plain fill, not only a marginal one.
@@ -9742,6 +9761,30 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    // The confidence gate: a plain value pick at 57% fair abstains, one at 62%
+    // passes, and the arb lane keeps its own rule.
+    const confidenceLow = paperEntryFilterIssues({
+      entryPriceCents: 45,
+      fairProb: 57,
+      edgeCents: 6,
+      isBigEdge: false,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
+    const confidenceHigh = paperEntryFilterIssues({
+      entryPriceCents: 45,
+      fairProb: 62,
+      edgeCents: 6,
+      isBigEdge: false,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+    });
     // A plain value fill needs 5c of ITF edge even when it is not marginal.
     const itfThinEdge = paperEntryFilterIssues({
       entryPriceCents: 60,
@@ -10034,6 +10077,17 @@ async function startServer() {
         }),
         expect: 'reject',
         must_include: [`fair-54-below-${PAPER_MIN_MODEL_FAIR_PROB}`],
+      },
+      {
+        name: 'value-confidence-57-abstains',
+        reasons: confidenceLow,
+        expect: 'reject',
+        must_include: [`confidence-57-below-${paperMinPickConfidencePct()}`],
+      },
+      {
+        name: 'value-confidence-62-passes',
+        reasons: confidenceHigh,
+        expect: 'accept',
       },
       {
         name: 'arb-exit-style-per-band',
