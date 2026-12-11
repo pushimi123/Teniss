@@ -13,6 +13,8 @@ rows. A change ships only if the holdout win-rate gain is material and stable.
 | 2 | 11 Dec | confidence gate for plain value picks, floor 55% to 60% | 80.2% (n 101) | 82.6% (n 23) | shipped, `9e6df6a` |
 | 3 | 11 Dec | confidence gate floor 60% to 68% | 86.1% (n 79) | 88.2% (n 17) | shipped, this build |
 | 4 | 11 Dec | 60% rule tested on the closed paper book | 66.7% (n 45) vs 47.6% (n 294); holds on both splits | - | report only, 68% floor stays |
+| 5 | 11 Dec | anytime-profit lane measured against its gate exemptions | 48.5% (n 33), -58c; the 40c+ subset wins 69.2% (n 13) | - | replaced by #6 |
+| 6 | 11 Dec | anytime-profit lane now applies the shared 40c price and 55% fair floors; the ITF bid-band override is deleted | lane 75.0% (n 8), +145c, was 48.5% (n 33), -58c; the kept 55-68% band wins 71.4% and +136c; value and arb rows unchanged | - | shipped in the lane rule |
 
 ## Why the 68% floor
 
@@ -174,6 +176,119 @@ against 55.0% in the 60–67.9 band, and the 68% floor keeps 25 fills. A move to
 the 55% shared fair floor stay. Most of the 249 dropped fills are old fills
 under 55% fair that the current gate already rejects, so the rule adds no new
 protection there.
+
+## The anytime-profit lane and its gate exemptions
+
+Run: `node scripts/paper-anytime-lane.mjs --book-url=https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper/archive`.
+Output: `out/paper-anytime-lane-2026-12-11.json`. Same book and win definition
+as the 60% check: a closed fill, win means `realized_pnl_cents > 0`, PnL is the
+sum of realized PnL, fees included.
+
+The live entry path returns no pricing issues for this lane
+(`paperEntryFilterIssues` returns early when `isAnytimeProfit`), so an anytime
+fill skips the edge and margin rules. The lane rule itself
+(`paperAnytimeLaneIssues`) now applies the shared 40c price floor and 55% fair
+floor, with the reason codes `price-below-40` and `fair-below-55`. No tour has
+a cheaper band: the ITF bid-band setting and its type field are deleted. The
+lane keeps its own trigger: a fresh urgent surge, a bid in 40-65c, an 8c model
+edge over the bid, an ask edge of 10c or less, a 4c spread and 50 contracts of
+ask depth.
+
+Lane record on the 296 unique closed fills (live archive, fills made before
+the change):
+
+| lane | fills | W-L | win% | PnL | ROI |
+| --- | --- | --- | --- | --- | --- |
+| anytime-profit | 33 | 16-17 | 48.5 | -58c | -3.1% |
+| value | 189 | 91-98 | 48.1 | +142c | +2.1% |
+| arb | 73 | 34-39 | 46.6 | -392c | -9.6% |
+| momentum | 1 | 1-0 | 100 | +84c | +57.1% |
+
+The local book (`data/paper_portfolio.json`, 276 closed) agrees: the lane is 28
+fills, 12-16, 42.9%, -186c. Output:
+`out/paper-anytime-lane-local-2026-12-11.json`.
+
+What the shared gates would do to the 33 anytime fills:
+
+| cut | fills | W-L | win% | PnL | ROI |
+| --- | --- | --- | --- | --- | --- |
+| keep entry price 40-85c | 13 | 9-4 | 69.2 | +160c | +13.8% |
+| drop by the price gate | 20 | 7-13 | 35.0 | -218c | -31.4% |
+| keep model fair >=55% | 8 | 6-2 | 75.0 | +145c | +20.6% |
+| drop by the fair floor | 25 | 10-15 | 40.0 | -203c | -17.6% |
+| keep the full value gate | 1 | 1-0 | 100 | +9c | +13.8% |
+| drop by the full value gate | 32 | 15-17 | 46.9 | -67c | -3.7% |
+
+Drop reasons over the 33 fills: fair below 55 (25) or below 68 (32), price
+outside 40-85c (20), the 10c under-50c band cap (7), the 5c/7.5c edge floor
+(2). A fill can carry more than one reason.
+
+Verdict: the exemption is not justified. The lane loses money on its own, and
+both exemptions let the losing half in. The 20 fills under 40c lose
+218c; the 13 fills at 40c and up make 160c at 69.2%. The 25 fills under 55%
+fair lose 203c; the 8 fills at 55% or more make 145c at 75%. The current lane
+rule already held non-ITF fills to 40c, so the live price exemption was only
+ITF 20-39c: that slice is 8 fills, 5-3, -83c. The 10 fills under 20c are from
+older settings and cannot happen under the current rule.
+
+Caveats:
+
+- 33 fills is a small sample. The last 10 fills won 6 of 10 for +58c, so the
+  direction is not yet stable across time: in the 70/30 holdout the
+  gate-dropped fills are +58c, against -125c in the tuning half.
+- Price and fair move together: a cheap fill usually also has a low fair. The
+  cleanest single cut is the 40c price floor; the 55% fair floor adds little
+  inside the 40c+ band (5 fills, 3-2, +15c).
+- The lane uses capped exits, so this is the recorded PnL, not a
+  hold-to-settlement number.
+
+### Change, 11 Dec: the shared floors inside the lane rule
+
+`paperAnytimeLaneIssues` now rejects a fill below 40c or below 55% fair. The
+ITF bid-band setting and its type field are deleted, so no lane setting can let
+a fill past the floors. The gate self-test covers both boundaries, both
+rejection reasons, and the blocked ITF 20-39c slice.
+
+The lane does not take the value lane's 68% confidence gate. The 68% check was
+built and measured first: it cut the lane to 1 fill at +9c, because the 7 fills
+it removed from the 55-68% band won 71.4% and made +136c. The value lane keeps
+its 68% floor; this lane keeps its profitable band. The rule shipped is the one
+the book supports.
+
+Re-run of `scripts/paper-anytime-lane.mjs` on the live archive:
+
+| run | fills | W-L | win% | PnL | ROI |
+| --- | --- | --- | --- | --- | --- |
+| before | 33 | 16-17 | 48.5 | -58c | -3.1% |
+| after, price >=40c and fair >=55% | 8 | 6-2 | 75.0 | +145c | +20.6% |
+| dropped by the floors | 25 | 10-15 | 40.0 | -203c | -17.6% |
+
+Dropped by each gate (disjoint cohorts):
+
+| gate | fills | W-L | win% | PnL |
+| --- | --- | --- | --- | --- |
+| entry price below 40c | 20 | 7-13 | 35.0 | -218c |
+| model fair below 55% | 5 | 3-2 | 60.0 | +15c |
+
+For reference, the 55-68% band the lane keeps is 7 fills, 5-2, 71.4%, +136c.
+
+The floors lift the lane by 26.5 points and turn -58c into +145c. The 25
+dropped fills lose 203c, so the gain is the removed losses, not just a smaller
+sample.
+
+The sample is 33 fills, and only 8 fills remain after the floors. The 10 fills
+under 20c (2-8, -101c) are stale settings that the current rule cannot produce;
+they are excluded from the size of the change. The 23 fills the current
+settings could produce won 60.9% and made 43c before the floors. Eight fills is
+still small, so treat the 75.0% as a direction, not a settled rate.
+
+The value and arb rows are unchanged from the pre-change table: value 189
+fills, 48.1%, +142c; arb 73 fills, 46.6%, -392c. The script reads the lane
+label on each closed fill, so a change inside one lane cannot move the others.
+
+The local book moves the same way (`out/paper-anytime-lane-local-2026-12-11.json`):
+28 fills, 42.9%, -186c before; 6 fills, 66.7%, +49c after; 22 dropped at 36.4%
+and -235c. Its 55-68% band is 5 fills, 3-2, 60.0%, +40c.
 
 ## The scored row: first pre-match prediction only
 

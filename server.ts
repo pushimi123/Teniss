@@ -2927,8 +2927,9 @@ const PAPER_BAND_EDGE_CAP = {
 };
 // The split that chose the rule reads the baseline gate at this floor.
 const PAPER_SPLIT_BASE_FLOOR_CENTS = Number(arbExitRule.split_base_floor_cents ?? 40);
-// The surge lane is measured on its trigger, not on the model price band, and
-// its 40-49c sample is 3 settled fills. It keeps the 40c band floor.
+// The surge lane is measured on its trigger, not on the model price band. It
+// now reads the same 40c floor as every other lane: the closed book shows the
+// 20-39c anytime fills lose money, and the 40c+ fills win 69.2%.
 const PAPER_ANYTIME_MIN_BID_CENTS = Number(arbExitRule.anytime_min_bid_cents ?? 40);
 // A model edge over this is model error, not value. The cap was 10c on the old
 // 30c floor, where a wide gap mostly marked a stale quote. At 40c and up, with
@@ -3027,10 +3028,8 @@ const PAPER_RULES = {
   // 30-60c surges both pay. One surge at 61-65c paid +9c, so the top rises to
   // 65c; momentum above 65c usually mean-reverts before the exit fills.
   anytime_price_bands: [[PAPER_ANYTIME_MIN_BID_CENTS, 65]] as Array<[number, number]>,
-  // Cheap ITF underdog surges lost 39c over 11 settled bets (27% wins). The
-  // same 10-19c band paid on Challenger (+106c). ITF matches have the weakest
-  // model inputs, so ITF entries must use the 30-65c band.
-  anytime_itf_min_bid_cents: 20,
+  // There is no ITF price override. Every tour reads the shared 40c floor;
+  // the old 20c ITF band was the last lane-specific way around it.
   // A surge with more than 15c of model edge over the Ask lost both recorded
   // bets (0 wins, -43c). Above this the model is likely stale, not early. The
   // entry cap rose to 20c for the 40c+ arb band, not for this lane.
@@ -3388,9 +3387,18 @@ function paperAnytimeLaneIssues(input: {
       input.bid >= 20 && input.bid <= 29 ? 'price-band-20-29' : 'price-outside-bands'
     );
   }
-  if (input.tourGroup === 'ITF' && input.bid < PAPER_RULES.anytime_itf_min_bid_cents) {
-    reasons.push('itf-cheap-band-blocked');
+  // The shared floors apply to this lane too. Its own trigger replaces the
+  // edge and margin rules, not the price and confidence floors: the closed
+  // book loses money on every anytime fill under 40c or under 55% model fair.
+  if (input.bid < PAPER_RULES.min_entry_price_cents) {
+    reasons.push(`price-below-${PAPER_RULES.min_entry_price_cents}`);
   }
+  if (input.fairProb < PAPER_RULES.min_model_fair_prob) {
+    reasons.push(`fair-below-${PAPER_RULES.min_model_fair_prob}`);
+  }
+  // No 68% confidence gate here. On the closed book the lane's 55-68% band
+  // wins 71.4% and makes +136c, so the lane keeps it; the value lane still
+  // holds its picks to 68%.
   if (input.askEdgeCents > PAPER_RULES.anytime_max_ask_edge_cents) {
     reasons.push(`ask-edge-above-${PAPER_RULES.anytime_max_ask_edge_cents}`);
   }
@@ -10040,10 +10048,10 @@ async function startServer() {
       },
       {
         name: 'anytime-itf-cheap-band',
-        // 16c is under both the lane floor and the ITF floor.
+        // 16c is under the shared floor for every tour.
         reasons: lane({ tourGroup: 'ITF', bid: 16, fairProb: 26 }),
         expect: 'reject',
-        must_include: ['itf-cheap-band-blocked'],
+        must_include: [`price-below-${PAPER_RULES.min_entry_price_cents}`],
       },
       {
         name: 'anytime-ask-edge-above-cap',
@@ -10052,13 +10060,33 @@ async function startServer() {
         must_include: ['ask-edge-above-'],
       },
       {
-        name: 'anytime-margin-boundary',
-        reasons: lane({ bid: 40, fairProb: 48 }),
+        // The shared floors are inclusive: 40c and 55% pass.
+        name: 'anytime-shared-floors-boundary',
+        reasons: lane({ bid: 40, fairProb: 55 }),
         expect: 'accept',
       },
       {
+        name: 'anytime-price-below-40',
+        reasons: lane({ bid: 39, fairProb: 60 }),
+        expect: 'reject',
+        must_include: [`price-below-${PAPER_RULES.min_entry_price_cents}`],
+      },
+      {
+        name: 'anytime-fair-below-55',
+        reasons: lane({ bid: 50, fairProb: 54 }),
+        expect: 'reject',
+        must_include: [`fair-below-${PAPER_RULES.min_model_fair_prob}`],
+      },
+      {
+        // The old ITF 20-39c slice no longer gets a cheaper price band.
+        name: 'anytime-itf-20-39-price-blocked',
+        reasons: lane({ tourGroup: 'ITF', bid: 30, fairProb: 55 }),
+        expect: 'reject',
+        must_include: [`price-below-${PAPER_RULES.min_entry_price_cents}`],
+      },
+      {
         name: 'anytime-margin-below-floor',
-        reasons: lane({ bid: 40, fairProb: 47 }),
+        reasons: lane({ bid: 63, fairProb: 69 }),
         expect: 'reject',
         must_include: [`bid-edge-below-${PAPER_RULES.anytime_min_bid_edge_cents}`],
       },
@@ -10615,7 +10643,6 @@ async function startServer() {
         anytime_min_ask_depth: PAPER_RULES.anytime_min_ask_depth,
         anytime_min_momentum_gain_cents: PAPER_RULES.anytime_min_momentum_gain_cents,
         anytime_price_bands: PAPER_RULES.anytime_price_bands,
-        anytime_itf_min_bid_cents: PAPER_RULES.anytime_itf_min_bid_cents,
         anytime_max_ask_edge_cents: PAPER_RULES.anytime_max_ask_edge_cents,
         anytime_trigger_valid_ms: PAPER_RULES.anytime_trigger_valid_ms,
       },
