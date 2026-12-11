@@ -240,6 +240,10 @@ function classifySeries(ticker: string, title: string, frequency: string): {
   return { tour_group, is_match_series };
 }
 
+// Outbound fetch count since the open board build started. The deployed Worker
+// caps subrequests per invocation, so the board reports how many it spent.
+let outboundFetchCount = 0;
+
 async function fetchKalshiJson<T>(
   endpointPath: string,
   query?: Record<string, string | number>,
@@ -257,6 +261,7 @@ async function fetchKalshiJson<T>(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
+    outboundFetchCount += 1;
     const res = await fetch(url.toString(), {
       headers: {
         Accept: 'application/json',
@@ -7460,6 +7465,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         // page dropped the rest of the open ITF cards as soon as a series went
         // past 50 events; the 200-event page and 3 pages hold 600 events per
         // series, and discovery adds a series Kalshi lists after a deploy.
+          outboundFetchCount = 0;
         openSeriesScanned = await getOpenMatchSeriesTickers();
         let matchSeriesFailed: SeriesFetchFailure[] = [];
         const matchEvents = await fetchEventsForSeriesList(
@@ -7550,6 +7556,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           series_scanned: openSeriesScanned.length,
           series_scanned_tickers: openSeriesScanned,
           series_fetch_failed: openSeriesFailed,
+          outbound_fetches: outboundFetchCount,
         },
         learning_summary: {
           graded_count: lSummary.graded_count,
@@ -8358,6 +8365,7 @@ async function startServer() {
           board_markets: events.reduce((sum, ev) => sum + ev.markets.length, 0),
           series_requested: (await getOpenMatchSeriesTickers()).length,
           series_fetch_failed: getOpenBoardSeriesFailures(),
+          outbound_fetches: outboundFetchCount,
           evaluated_events: evaluatedEvents,
           evaluated_markets: evaluatedMarkets,
           series: [...boardSeriesCounts.entries()]
