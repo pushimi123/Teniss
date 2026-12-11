@@ -2588,6 +2588,11 @@ interface PersistedPaperPortfolio {
     proposed: number;
     placed: number;
   }>;
+  // Last build that saw an open event in a series, ISO time per ticker. The
+  // deployed Worker allows 20 subrequests per request, which fits about 12
+  // series reads, so a build asks the series that held events in the last 12
+  // hours first and probes the quiet ones in turn.
+  series_activity?: Record<string, string>;
   updated_at: string;
 }
 
@@ -6126,6 +6131,12 @@ async function getTennisSeriesList() {
 // between deploys is scanned on the next board build, without a code change.
 // A failed /series read keeps the curated list, so discovery can never empty
 // the board.
+// The deployed Worker allows 20 subrequests per request. One /series read plus
+// this many series reads leave room for the book and the model: a build that
+// asked 25 series lost everything after the 12th with "too many subrequests".
+const MAX_OPEN_SERIES_PER_BUILD = 12;
+const SERIES_ACTIVITY_WINDOW_MS = 12 * 60 * 60 * 1000;
+
 async function getOpenMatchSeriesTickers(): Promise<string[]> {
   const cached = getCached<string[]>('open_match_series');
   if (cached && cached.length > 0) return cached;
@@ -6138,12 +6149,31 @@ async function getOpenMatchSeriesTickers(): Promise<string[]> {
   } catch {
     // Discovery is an add-on. The curated list below still builds the board.
   }
-  // Discovered series go first. The deployed Worker allows 50 subrequests per
-  // request, and on 11 Dec the build ran out at series 21 of 25, so whatever
-  // sits at the end of the list is what gets lost. A new series is the one the
-  // curated list cannot protect.
-  const merged = [...new Set([...discovered, ...CORE_MATCH_SERIES])];
-  return setCached('open_match_series', merged, 10 * 60 * 1000);
+  const known = [...new Set([...discovered, ...CORE_MATCH_SERIES])];
+  const activity = paperPortfolio.series_activity ?? {};
+  const now = Date.now();
+  const active: string[] = [];
+  const quiet: string[] = [];
+  for (const ticker of known) {
+    const ts = Date.parse(activity[ticker] ?? '');
+    if (Number.isFinite(ts) && now - ts <= SERIES_ACTIVITY_WINDOW_MS) active.push(ticker);
+    else quiet.push(ticker);
+  }
+  // A quiet series is probed in turn, one per ten-minute slot of the clock, so
+  // a series that starts listing matches is found even when its last event is
+  // older than the activity window. The clock decides, not a counter: an
+  // isolate lives for seconds and a counter would probe the same series every
+  // time.
+  // The whole quiet list rotates with the clock, so the spare slots after the
+  // active series probe a different set of quiet series on every ten-minute
+  // slot. Asking the head of the list again would waste the spare slots on the
+  // same empty series and never find a series that just started listing.
+  const slot = Math.floor(now / (10 * 60 * 1000));
+  const rotation = quiet.length > 0 ? slot % quiet.length : 0;
+  const rotatedQuiet = [...quiet.slice(rotation), ...quiet.slice(0, rotation)];
+  const ordered = [...new Set([...active, ...rotatedQuiet, ...known])];
+  const capped = ordered.slice(0, MAX_OPEN_SERIES_PER_BUILD);
+  return setCached('open_match_series', capped, 10 * 60 * 1000);
 }
 
 export interface SeriesFetchFailure {
@@ -7483,13 +7513,12 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
           }
         );
 
-        // Futures are slow moving and none of them can be traded, so they are
-        // never re-read just because a scan bypassed the board cache. Twelve
-        // subrequests per build are better spent on series that do trade.
+        // Futures are not tradeable and cost 12 subrequests of the 20 a
+        // request is allowed, so they load only when the match list is short.
         let futuresEvents = getCached<ReturnType<typeof normalizeEvent>[]>(
           'open_futures_events'
         );
-        if (!futuresEvents) {
+        if (!futuresEvents && openSeriesScanned.length <= 6) {
           let futuresSeriesFailed: SeriesFetchFailure[] = [];
           futuresEvents = await fetchEventsForSeriesList(
             CORE_FUTURES_SERIES,
@@ -7512,7 +7541,7 @@ async function getBoardPayload(status: 'open' | 'settled', bypassCache = false) 
         }
         lastOpenBoardSeriesFailures = openSeriesFailed;
 
-        events = [...matchEvents, ...futuresEvents];
+        events = futuresEvents ? [...matchEvents, ...futuresEvents] : [...matchEvents];
       } else {
         events = await fetchEventsForSeriesList(CORE_SETTLED_SERIES, 'settled', 30);
       }
@@ -8357,6 +8386,21 @@ async function startServer() {
         scanRecord,
         ...(paperPortfolio.scan_history ?? []).filter((r) => r.at !== scanRecord.at),
       ].slice(0, 40);
+      // Remember which series held open events. The next build spends its
+      // small subrequest budget on those first, so the board keeps every
+      // series that trades instead of losing the tail of a 25-series read.
+      const activity: Record<string, string> = { ...(paperPortfolio.series_activity ?? {}) };
+      const seenNow = new Date().toISOString();
+      let activityChanged = false;
+      for (const [ticker, row] of boardSeriesCounts) {
+        if (row.board_events <= 0) continue;
+        const lastTs = Date.parse(activity[ticker] ?? '');
+        if (!Number.isFinite(lastTs) || Date.now() - lastTs > 60 * 60 * 1000) {
+          activity[ticker] = seenNow;
+          activityChanged = true;
+        }
+      }
+      if (activityChanged) paperPortfolio.series_activity = activity;
       // Force the write: an unforced save can skip this scan when the previous
       // one is under 20 seconds old, and the record must survive the isolate.
       savePaperPortfolio(true);
