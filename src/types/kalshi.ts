@@ -613,6 +613,8 @@ export interface TrackedPredictionRecord {
   player_a_stats?: PlayerStatSnapshot | null;
   player_b_stats?: PlayerStatSnapshot | null;
   pre_match_form_adjustment?: number;
+  match_state?: string | null;
+  live_score?: string | null;
   status: 'pending' | 'right' | 'wrong' | 'walkover';
   actual_winner: string | null;
   brier_error: number | null;

@@ -1,0 +1,123 @@
+{
+  "generated_at": "2026-12-11T10:39:59.335Z",
+  "command": "node scripts/model-backtest.mjs",
+  "feed_rows": 181,
+  "archive_rows": 58,
+  "settled_markets": 3776,
+  "settled_events": 1888,
+  "ledger_graded": 303,
+  "joined_records": 28,
+  "model_fix_at": "2026-12-11T10:27:31.000Z",
+  "all": {
+    "label": "all joined",
+    "n": 28,
+    "model_win_pct": 67.9,
+    "market_win_pct": 64.3,
+    "brier_model": 0.1672,
+    "brier_market": 0.1677
+  },
+  "pre": {
+    "label": "pre-match",
+    "n": 15,
+    "model_win_pct": 60,
+    "market_win_pct": 53.3,
+    "brier_model": 0.1873,
+    "brier_market": 0.1961
+  },
+  "in_play": {
+    "label": "in-play",
+    "n": 13,
+    "model_win_pct": 76.9,
+    "market_win_pct": 76.9,
+    "brier_model": 0.1439,
+    "brier_market": 0.135
+  },
+  "train": {
+    "label": "train 70%",
+    "n": 19,
+    "model_win_pct": 73.7,
+    "market_win_pct": 68.4,
+    "brier_model": 0.1666,
+    "brier_market": 0.166
+  },
+  "holdout": {
+    "label": "holdout 30%",
+    "n": 9,
+    "model_win_pct": 55.6,
+    "market_win_pct": 55.6,
+    "brier_model": 0.1684,
+    "brier_market": 0.1714
+  },
+  "calibration": [
+    {
+      "bucket": "10-19%",
+      "n": 2,
+      "mean_pred_pct": 16.7,
+      "actual_pct": 0
+    },
+    {
+      "bucket": "20-29%",
+      "n": 1,
+      "mean_pred_pct": 28.5,
+      "actual_pct": 0
+    },
+    {
+      "bucket": "30-39%",
+      "n": 4,
+      "mean_pred_pct": 35.4,
+      "actual_pct": 50
+    },
+    {
+      "bucket": "40-49%",
+      "n": 6,
+      "mean_pred_pct": 42.8,
+      "actual_pct": 83.3
+    },
+    {
+      "bucket": "50-59%",
+      "n": 4,
+      "mean_pred_pct": 54,
+      "actual_pct": 75
+    },
+    {
+      "bucket": "60-69%",
+      "n": 1,
+      "mean_pred_pct": 63.2,
+      "actual_pct": 0
+    },
+    {
+      "bucket": "70-79%",
+      "n": 2,
+      "mean_pred_pct": 78.8,
+      "actual_pct": 100
+    },
+    {
+      "bucket": "80-89%",
+      "n": 3,
+      "mean_pred_pct": 83.2,
+      "actual_pct": 100
+    },
+    {
+      "bucket": "90-99%",
+      "n": 5,
+      "mean_pred_pct": 95.1,
+      "actual_pct": 100
+    }
+  ],
+  "prefix": {
+    "label": "pre-fix baseline",
+    "n": 28,
+    "model_win_pct": 67.9,
+    "market_win_pct": 64.3,
+    "brier_model": 0.1672,
+    "brier_market": 0.1677
+  },
+  "shipped": {
+    "label": "shipped model",
+    "n": 0,
+    "model_win_pct": null,
+    "market_win_pct": null,
+    "brier_model": null,
+    "brier_market": null
+  }
+}

@@ -2468,6 +2468,11 @@ interface TrackedPredictionRecord {
   player_a_stats?: PlayerStatSnapshot | null;
   player_b_stats?: PlayerStatSnapshot | null;
   pre_match_form_adjustment?: number;
+  // The feed state and score at prediction time. The next backtest needs them
+  // to calibrate the in-play set-lead weight; without them a settled result
+  // cannot say what the model saw.
+  match_state?: string | null;
+  live_score?: string | null;
   features: FeatureVector6;
   status: 'pending' | 'right' | 'wrong' | 'walkover';
   actual_winner: string | null;
@@ -8017,6 +8022,8 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         player_a_stats: snapA,
         player_b_stats: snapB,
         pre_match_form_adjustment: preMatchFormAdjustment,
+        match_state: scoreMatch?.state ?? null,
+        live_score: scoreMatch?.score || null,
         features,
         status: 'pending',
         actual_winner: null,
