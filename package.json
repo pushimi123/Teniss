@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "seed:sync": "node scripts/sync-seed.mjs",
     "margin:settlement": "node scripts/margin-settlement-check.mjs",
-    "settlement:scan": "node scripts/settlement-rule-scan.mjs"
+    "settlement:scan": "node scripts/settlement-rule-scan.mjs",
+    "scored:replay": "tsx scripts/scored-row-replay.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

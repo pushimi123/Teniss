@@ -625,6 +625,9 @@ export interface TrackedPredictionRecord {
   created_at: string;
   updated_at: string;
   graded_at: string | null;
+  // True on the first pre-match prediction, the only row the yardstick scores.
+  scored?: boolean;
+  scored_at?: string | null;
   source: 'live_auto';
 }
 

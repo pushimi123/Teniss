@@ -11,6 +11,12 @@ import {
   tennisNamesMatch,
 } from './src/utils/tennisNames';
 import arbExitRule from './shared/arb-exit-bands.json';
+import {
+  applyScoredPredictionPatch,
+  firstPredictionScoredFlag,
+  ledgerRowIsScored,
+  markLaterDuplicateRowsUnscored,
+} from './shared/ledger-scored-row';
 
 // Injected by worker/build.mjs. They let /api/health and the entry check prove
 // which source the live bundle runs. Under tsx the typeof guard is safe and
@@ -2473,6 +2479,11 @@ interface TrackedPredictionRecord {
   // cannot say what the model saw.
   match_state?: string | null;
   live_score?: string | null;
+  // The first pre-match write owns the prediction fields. `scored` is true on
+  // that row and false on a row first seen after the match started. A later
+  // scan, in-play re-prediction or the settlement job may not move them.
+  scored?: boolean;
+  scored_at?: string | null;
   features: FeatureVector6;
   status: 'pending' | 'right' | 'wrong' | 'walkover';
   actual_winner: string | null;
@@ -2620,7 +2631,7 @@ function loadLedger(): PersistedLedger {
           const recalibrated = recalibrateWeightsFromGraded(cleanedRecords);
           // Re-evaluate currently pending records under v3 weights (never touching graded outcomes)
           const upgradedRecords = cleanedRecords.map((r) => {
-            if (r.status !== 'pending') return r;
+            if (r.status !== 'pending' || r.scored === true) return r;
             const kP = Math.max(0.02, Math.min(0.98, (r.kalshi_prob_a || 50) / 100));
             const repairedLogit = Math.max(-2.1, Math.min(2.1, Math.log(kP / (1 - kP)) * 0.55));
             const f: FeatureVector6 = [
@@ -2660,7 +2671,7 @@ function loadLedger(): PersistedLedger {
         return {
           ...parsed,
           weights: { ...parsed.weights, temperature: parsed.weights.temperature ?? 1 },
-          records: cleanedRecords,
+          records: markLaterDuplicateRowsUnscored(cleanedRecords),
         };
       }
     }
@@ -2687,6 +2698,10 @@ function saveLedger() {
     ledgerSaveQueued = false;
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
+      // One event can have more than one row from older builds or concurrent
+      // scans. Keep one possible scored row and mark the rest unscored before
+      // writing, so the stored book matches what the scorer reads.
+      markLaterDuplicateRowsUnscored(ledger.records);
       ledger.updated_at = new Date().toISOString();
       fs.writeFileSync(LEDGER_PATH, JSON.stringify(ledger, null, 2), 'utf8');
     } catch (err) {
@@ -7757,34 +7772,10 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
       existing.player_a_stats = snapA;
       existing.player_b_stats = snapB;
 
-      // Keep the learning record in step with the improved pre-match model.
-      // This runs only before the match starts, so no live market data leaks
-      // into the graded prediction. It refreshes the record with the same
-      // real form inputs that the board uses.
-      if (existing.status === 'pending' && (!scoreMatch || scoreMatch.state === 'pre')) {
-        const basePrior = predictFromFeatures(existing.features, ledger.weights);
-        const formAdjustment = computePreMatchFormAdjustment({
-          bioA,
-          bioB,
-          histA,
-          histB,
-          h2hA,
-          h2hB,
-          surface: detectMatchSurface(ev.title, ev.series_ticker, ev.tour_group).surface,
-        });
-        const refreshedProbA =
-          Math.round(Math.max(1, Math.min(99, basePrior + formAdjustment)) * 10) / 10;
-        if (
-          Math.abs(refreshedProbA - existing.predicted_prob_a) >= 0.1 ||
-          existing.pre_match_form_adjustment === undefined
-        ) {
-          existing.predicted_prob_a = refreshedProbA;
-          existing.predicted_winner = refreshedProbA >= 50 ? pAName : pBName;
-          existing.edge_cents = Math.round((refreshedProbA - liveKA) * 10) / 10;
-          existing.pre_match_form_adjustment = formAdjustment;
-          saveLedger();
-        }
-      }
+      // The first prediction is the scored row, so a later scan does not
+      // refresh its probability, winner, edge or features. The live prior is
+      // already recorded in the board's auto_prediction, which has no effect
+      // on the yardstick.
 
       const suggestedOdds = computeSuggestedOddsTarget({
         pAName,
@@ -8005,6 +7996,7 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
     });
 
     const nowIso = new Date().toISOString();
+    const firstPredictionFlag = firstPredictionScoredFlag(scoreMatch?.state ?? null);
     ev.auto_prediction = {
       event_ticker: ev.event_ticker,
       predicted_winner: predictedWinner,
@@ -8055,6 +8047,8 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         pre_match_form_adjustment: preMatchFormAdjustment,
         match_state: scoreMatch?.state ?? null,
         live_score: scoreMatch?.score || null,
+        scored: firstPredictionFlag,
+        scored_at: firstPredictionFlag === true ? nowIso : null,
         features,
         status: 'pending',
         actual_winner: null,
@@ -8066,7 +8060,12 @@ async function syncLedgerWithAnalyticsAndOpenEvents(
         source: 'live_auto',
       };
       if (existing && needsReanchor) {
-        Object.assign(existing, rec);
+        // The patch adds the result and stats but cannot move a scored
+        // prediction; the shared rule refuses those fields.
+        applyScoredPredictionPatch(
+          existing as unknown as Record<string, unknown> & { scored?: boolean },
+          rec as unknown as Record<string, unknown>
+        );
       } else {
         ledger.records.unshift(rec);
         existingByEvent.set(ev.event_ticker, rec);
@@ -9854,6 +9853,54 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    // The scored row is the first pre-match prediction. A scan refresh and the
+    // settlement job may add data, but they cannot move its prediction.
+    const scoredRec = {
+      event_ticker: 'KXITFMATCH-26DEC11SELFTEST',
+      created_at: '2026-12-11T09:00:00.000Z',
+      scored: true,
+      scored_at: '2026-12-11T09:00:00.000Z',
+      predicted_prob_a: 68.4,
+      predicted_winner: 'Alice Example',
+      kalshi_prob_a: 61,
+      edge_cents: 7.4,
+      status: 'pending',
+      actual_winner: null as string | null,
+      graded_at: null as string | null,
+    };
+    const scoredRefused = applyScoredPredictionPatch(
+      scoredRec as unknown as Record<string, unknown> & { scored?: boolean },
+      {
+        predicted_prob_a: 91.2,
+        predicted_winner: 'Bob Example',
+        kalshi_prob_a: 64,
+        edge_cents: 27.2,
+        status: 'right',
+        actual_winner: 'Alice Example',
+        graded_at: '2026-12-11T12:00:00.000Z',
+        scored: false,
+      }
+    );
+    const scoredRowFreezeOk =
+      scoredRec.predicted_prob_a === 68.4 &&
+      scoredRec.predicted_winner === 'Alice Example' &&
+      scoredRec.kalshi_prob_a === 61 &&
+      scoredRec.edge_cents === 7.4 &&
+      scoredRec.status === 'right' &&
+      scoredRec.actual_winner === 'Alice Example' &&
+      scoredRefused.includes('predicted_prob_a') &&
+      scoredRefused.includes('scored');
+    const scoredEligibilityOk =
+      ledgerRowIsScored({ created_at: '2026-12-11T09:59:59.000Z' }, '2026-12-11T10:00:00.000Z') &&
+      !ledgerRowIsScored({ created_at: '2026-12-11T10:00:00.000Z' }, '2026-12-11T10:00:00.000Z') &&
+      !ledgerRowIsScored(
+        { created_at: '2026-12-11T09:00:00.000Z', scored: false },
+        '2026-12-11T10:00:00.000Z'
+      ) &&
+      firstPredictionScoredFlag('pre') === true &&
+      firstPredictionScoredFlag('in') === false &&
+      firstPredictionScoredFlag('post') === false &&
+      firstPredictionScoredFlag(null) === undefined;
     // A plain value fill needs 5c of ITF edge even when it is not marginal.
     const itfThinEdge = paperEntryFilterIssues({
       entryPriceCents: 60,
@@ -10162,6 +10209,16 @@ async function startServer() {
       {
         name: 'value-confidence-70-passes',
         reasons: confidenceHigh,
+        expect: 'accept',
+      },
+      {
+        name: 'scored-row-frozen-against-later-writes',
+        reasons: scoredRowFreezeOk ? [] : ['scored-row-moved'],
+        expect: 'accept',
+      },
+      {
+        name: 'scored-row-eligibility-is-pre-match-only',
+        reasons: scoredEligibilityOk ? [] : ['scored-eligibility-wrong'],
         expect: 'accept',
       },
       {

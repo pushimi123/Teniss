@@ -48,11 +48,63 @@ pass. A fresh scan on the deployed site rejects 37 picks with
 every chip ends in `below-68`; `gate_floor` is 68. The paper page bundle carries
 the 68% text.
 
-## Open measurement issue
+## The scored row: first pre-match prediction only
 
-The live ledger cannot yet be scored with `--ledger-url`. On 11 Dec, 46 of its
-rows join a settled event, but 29 were written at or after the match start (the
-record is backfilled after the board sees a live match), so the lookahead guard
-stops the run. The snapshot used here was taken from pre-match rows. The next
-fix is to keep the first pre-match prediction per event, then score the live
-ledger against the same guard.
+A live row was written whenever the scan first saw a match, including matches
+that had already started. The yardstick then refused the whole live run: 10 of
+21 joined rows were post-start, so there was no live win rate at all. Now the
+first pre-match prediction is owned by one scored row. Later scans, in-play
+re-predictions and the settlement job can add the result but cannot move the
+prediction.
+
+- `shared/ledger-scored-row.ts` holds the rule. The server write path and the
+  replay test read it.
+- A first write is `scored: true` when the feed says pre-match, `scored: false`
+  when the match is live or finished, and `scored: undefined` when the feed has
+  no state. The scorer then falls back to `created_at` before the start.
+- Every later write goes through `applyScoredPredictionPatch`. It refuses the
+  prediction fields and lets the result fields through.
+- The pre-match refresh is gone: it moved the probability of a row that had
+  already been recorded, which made the scored prediction a moving target.
+- The duplicate rows older builds left in the book are marked unscored on save,
+  so one event cannot score twice.
+
+Proof: `npx tsx scripts/scored-row-replay.ts` runs 7 checks. A scan refresh, an
+in-play re-prediction, the settlement job, a duplicate row and a legacy row all
+leave the scored prediction in place (7/7 pass).
+
+## Before and after, on real rows
+
+Fixture `fixtures/ledger-live-1211-before-scored-row.json` is the live ledger
+with old-code rows: 363 rows, no flags, 10 of 21 joined rows post-start.
+
+| run | joined total | pre-match eligible | excluded | scored win% | n |
+| --- | --- | --- | --- | --- | --- |
+| old scorer, before the fix | 21 | 0 (run refused) | 10 post-start | refused | 0 |
+| new scorer, same rows | 21 | 11 | 10 post-start | 63.6 | 11 |
+| new scorer, live ledger after new scans | 44 | 13 | 29 post-start + 2 flagged | 69.2 | 13 |
+| deployed ledger, `--ledger-url` | 139 | 139 | 0 | 69.1 | 139 |
+| backtest snapshot | 139 | 139 | 0 | 69.1 | 139 |
+
+The live scored number uses the same definition as the backtest: a graded row
+joined to a settled event in the same 3776-market snapshot and a finished feed
+match, first pre-match prediction only. The only difference is the ledger
+window: the backtest uses the 721-row snapshot, the live run uses the deployed
+book.
+
+Two live scans under the new code added 49 rows: 25 `scored: true` (feed state
+pre) and 24 `scored: false` (live). The second scan moved the prediction fields
+of 0 of 342 events and left 0 events with more than one scored row.
+
+Caveats:
+
+- Post-start rows from old builds stay in the book and are excluded by their
+  `created_at`. They are not deleted, so the joined total stays higher than the
+  scored set until those rows age out.
+- A row created just before the start but flagged unscored (the feed already
+  said live) is excluded. That is conservative and can lose a valid row.
+- Old rows have no flag. The scorer and the freeze treat them as scored when
+  they are pre-match by `created_at`; the flag is exact only for rows written
+  after this change.
+- The deployed book's 724 rows were all written before this change, so the
+  deployed run scores its pre-match rows by timestamp. New scans add flags.

@@ -12,8 +12,9 @@
 // The ledger defaults to data/prediction_ledger.json. To score the deployed
 // book pass --ledger-url, and to reproduce a past run pass --ledger-file.
 //
-// Output: out/model-backtest-<day>.json. The run fails if any joined row was
-// predicted at or after its match start, because that would be lookahead.
+// Output: out/model-backtest-<day>.json. Only the first pre-match prediction
+// per event is scored: rows written at or after the match start, rows marked
+// unscored and older duplicate rows are excluded and counted in the output.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -324,20 +325,47 @@ async function main() {
     if (!feedMatch) continue;
     joined.push({ ...r, feed: feedMatch });
   }
-  const lookahead = joined.filter(
+  // The scored row is the first pre-match prediction for an event. This is the
+  // same rule as shared/ledger-scored-row.ts: a row is eligible when it is not
+  // marked unscored and it was written before the match started. One row per
+  // event: older duplicate rows are dropped and counted.
+  const joinedTotal = joined.length;
+  const postStart = joined.filter(
     (r) => r.feed.start_ts && Date.parse(r.created_at) >= Date.parse(r.feed.start_ts)
   );
-  console.log(`joined: ${joined.length} records, ${lookahead.length} predicted at or after match start`);
-  if (lookahead.length > 0) {
-    for (const r of lookahead.slice(0, 5)) {
-      console.log(`  lookahead: ${r.event_ticker} created ${r.created_at} start ${r.feed.start_ts}`);
+  const flaggedUnscored = joined.filter((r) => r.scored === false && !postStart.includes(r));
+  const eligible = [];
+  const firstByEvent = new Map();
+  let duplicateRows = 0;
+  for (const r of joined) {
+    if (r.scored === false || postStart.includes(r)) continue;
+    const prev = firstByEvent.get(r.event_ticker);
+    if (!prev) {
+      firstByEvent.set(r.event_ticker, r);
+      eligible.push(r);
+      continue;
     }
-    throw new Error(`${lookahead.length} joined rows use post-match information`);
+    duplicateRows += 1;
+    if (Date.parse(r.created_at) < Date.parse(prev.created_at)) {
+      eligible[eligible.indexOf(prev)] = r;
+      firstByEvent.set(r.event_ticker, r);
+    }
+  }
+  console.log(
+    `joined: ${joinedTotal} records; ${eligible.length} pre-match eligible, ` +
+      `${postStart.length} post-start excluded, ${flaggedUnscored.length} flagged unscored, ` +
+      `${duplicateRows} duplicate rows dropped`
+  );
+  const lateEligible = eligible.filter(
+    (r) => r.feed.start_ts && Date.parse(r.created_at) >= Date.parse(r.feed.start_ts)
+  );
+  if (lateEligible.length > 0) {
+    throw new Error(`${lateEligible.length} scored rows were written after the match start`);
   }
 
   const modelProb = (r) => r.predicted_prob_a / 100;
   const confidence = (r) => Math.max(r.predicted_prob_a, 100 - r.predicted_prob_a);
-  const sorted = [...joined].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  const sorted = [...eligible].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   const cut = (frac) => Math.floor(sorted.length * frac);
   const split = (frac) => [sorted.slice(0, cut(frac)), sorted.slice(cut(frac))];
 
@@ -421,8 +449,11 @@ async function main() {
     settled_markets: settled.length,
     settled_events: settledEvents.size,
     ledger_graded: ledger.length,
-    joined_records: joined.length,
-    lookahead_rows: lookahead.length,
+    joined_records: eligible.length,
+    joined_records_total: joinedTotal,
+    lookahead_rows: postStart.length,
+    flagged_unscored_rows: flaggedUnscored.length,
+    duplicate_rows_dropped: duplicateRows,
     model_fix_at: MODEL_FIX_AT,
     all: table(sorted, modelProb, 'all joined'),
     train: table(train, modelProb, 'train 70%'),
@@ -441,8 +472,8 @@ async function main() {
     ).length,
   };
 
-  const before = joined.filter((r) => Date.parse(r.created_at) < Date.parse(MODEL_FIX_AT));
-  const after = joined.filter((r) => Date.parse(r.created_at) >= Date.parse(MODEL_FIX_AT));
+  const before = eligible.filter((r) => Date.parse(r.created_at) < Date.parse(MODEL_FIX_AT));
+  const after = eligible.filter((r) => Date.parse(r.created_at) >= Date.parse(MODEL_FIX_AT));
   out.prefix = table(before, modelProb, 'pre-fix baseline');
   out.shipped = table(after, modelProb, 'shipped model');
 
