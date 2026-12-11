@@ -952,6 +952,63 @@ async function getEspnRankings(): Promise<EspnRankEntry[]> {
   return setCached('espn_rankings', list, 60 * 60 * 1000);
 }
 
+// Which sports hosts the deployed Worker can actually reach. The scan already
+// reads ESPN, but a host that refuses the Worker's egress returns nothing. This
+// probe names the reachable host so a faster feed can be wired to it. Results
+// are cached for two minutes and never block the scan for longer than 6s.
+interface FastFeedProbe {
+  url: string;
+  status: number | null;
+  ms: number;
+  bytes: number;
+  ok: boolean;
+  error?: string;
+}
+let fastFeedProbeCache: { at: number; rows: FastFeedProbe[] } | null = null;
+
+async function probeFastFeeds(): Promise<FastFeedProbe[]> {
+  if (fastFeedProbeCache && Date.now() - fastFeedProbeCache.at < 2 * 60 * 1000) {
+    return fastFeedProbeCache.rows;
+  }
+  const urls = [
+    `${ESPN_WEB_URL}/apis/site/v2/sports/tennis/atp/scoreboard`,
+    `${ESPN_CORE_BASE}/atp/events?limit=5`,
+    'https://www.tennisexplorer.com/live/',
+    'https://www.flashscore.com/tennis/',
+    'https://www.livescore.com/en/tennis/live/',
+  ];
+  const rows = await Promise.all(
+    urls.map(async (url): Promise<FastFeedProbe> => {
+      const started = Date.now();
+      try {
+        const res = await fetch(url, {
+          headers: { 'user-agent': 'Mozilla/5.0 (compatible; CourtTape/1.0)' },
+          signal: AbortSignal.timeout(6000),
+        });
+        const text = await res.text();
+        return {
+          url,
+          status: res.status,
+          ms: Date.now() - started,
+          bytes: text.length,
+          ok: res.ok && text.length > 500,
+        };
+      } catch (err) {
+        return {
+          url,
+          status: null,
+          ms: Date.now() - started,
+          bytes: 0,
+          ok: false,
+          error: String((err as Error)?.message ?? err).slice(0, 80),
+        };
+      }
+    })
+  );
+  fastFeedProbeCache = { at: Date.now(), rows };
+  return rows;
+}
+
 async function getEspnScoreboardMatches(): Promise<EspnRecentMatch[]> {
   const cached = getCached<EspnRecentMatch[]>('espn_scoreboard_matches');
   if (cached) return cached;
@@ -9168,6 +9225,7 @@ async function startServer() {
           fast_feed: {
             ...fastFeed,
             espn_snapshot_matches: (await getEspnScoreboardMatches()).length,
+            reachable: await probeFastFeeds(),
           },
           accounting: {
             ...accounting,
