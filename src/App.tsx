@@ -395,11 +395,13 @@ export default function App() {
     computeMatchPrediction(selectedEvent, false, false, false);
   }, [selectedEvent, computeMatchPrediction]);
 
-  // Fast 1-second loop for the paper portfolio only. It never refetches the board or model ledger.
+  // Fast loop for the paper portfolio only. It never refetches the board or model ledger.
+  // The hosting plan meters requests per day. A one-second loop spent the whole
+  // daily budget on one open tab, so the page reloads every five seconds.
   useEffect(() => {
     const timer = window.setInterval(() => {
       fetchPaperPortfolio(true);
-    }, 1000);
+    }, 5000);
     return () => window.clearInterval(timer);
   }, [fetchPaperPortfolio]);
 

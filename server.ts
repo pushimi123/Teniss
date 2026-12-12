@@ -3132,6 +3132,9 @@ export function paperFavoriteEntryIssues(input: {
   spreadCents: number;
   askDepth: number;
   isLiveMatch: boolean;
+  // The model's own match state. It is the second guard: the live flag is built
+  // from the same row, and a row can lose its live markers while the match runs.
+  matchState?: string | null;
 }): string[] {
   const reasons: string[] = [];
   if (!PAPER_RULES.favorite_lane_enabled) {
@@ -3142,6 +3145,13 @@ export function paperFavoriteEntryIssues(input: {
   // price lost 547c, while the pre-match 5 won 49c. The lane is pre-match only
   // until a fresh in-play fair has a record of its own.
   if (input.isLiveMatch) reasons.push('favorite-in-play');
+  // Read the state itself too. A finished match can still trade for a while,
+  // and an in-play row can lose its live markers. Neither is a pre-match bet.
+  const state = (input.matchState ?? '').toLowerCase();
+  if (state === 'in' && !reasons.includes('favorite-in-play')) {
+    reasons.push('favorite-in-play');
+  }
+  if (state === 'post') reasons.push('favorite-match-over');
   const [lo, hi] = PAPER_RULES.favorite_price_range_cents;
   if (input.askCents < lo || input.askCents > hi) {
     reasons.push(`favorite-price-${input.askCents}-outside-${lo}-${hi}`);
@@ -5443,6 +5453,7 @@ async function paperTradingTickCore(
             spreadCents: spread,
             askDepth: m.yes_ask_size ?? 0,
             isLiveMatch,
+            matchState: ap.match_state ?? null,
           });
           const favoriteCandidate = favoriteIssues.length === 0;
 
@@ -10434,7 +10445,9 @@ async function startServer() {
     });
     // Favourite lane: the band, spread, fair and stale-quote cap. No edge or
     // EV floor applies; a thin ask or a quote far from fair is refused.
-    const favoriteCandidate = (over: Record<string, number | boolean> = {}) =>
+    const favoriteCandidate = (
+      over: Partial<Parameters<typeof paperFavoriteEntryIssues>[0]> = {}
+    ) =>
       paperFavoriteEntryIssues({
         askCents: 88,
         fairProb: 91,
@@ -10442,6 +10455,7 @@ async function startServer() {
         spreadCents: 1,
         askDepth: 200,
         isLiveMatch: false,
+        matchState: 'pre',
         ...over,
       });
     // The exit engine must hold a favourite to the result, and must not hand
@@ -10821,6 +10835,25 @@ async function startServer() {
         reasons: favoriteCandidate({ isLiveMatch: true }),
         expect: 'reject',
         must_include: ['favorite-in-play'],
+      },
+      {
+        // The state alone must refuse it, even when no live marker is set.
+        name: 'favorite-lane-in-play-state-rejected',
+        reasons: favoriteCandidate({ matchState: 'in' }),
+        expect: 'reject',
+        must_include: ['favorite-in-play'],
+      },
+      {
+        // A match that has ended can still trade. That is a stale result.
+        name: 'favorite-lane-finished-match-rejected',
+        reasons: favoriteCandidate({ matchState: 'post' }),
+        expect: 'reject',
+        must_include: ['favorite-match-over'],
+      },
+      {
+        name: 'favorite-lane-unknown-state-accepted',
+        reasons: favoriteCandidate({ matchState: null }),
+        expect: 'accept',
       },
       {
         name: 'favorite-lane-holds-to-settlement',
@@ -11457,6 +11490,7 @@ async function startServer() {
             spreadCents: num(body.spread_cents, 1),
             askDepth: num(body.ask_size, 40),
             isLiveMatch: Boolean(body.is_live_match),
+            matchState: typeof body.match_state === 'string' ? body.match_state : null,
           })
         : [];
     const arbGates =
