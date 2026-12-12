@@ -594,7 +594,8 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             <div>
               <dt className="text-slate-500">Min Ask Edge / EV</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                +{portfolio.rules.min_ask_edge_cents}¢ / +{portfolio.rules.min_expected_roi_pct}% · buy-now lane +1¢ net EV
+                +{portfolio.rules.min_ask_edge_cents}¢ / +{portfolio.rules.min_expected_roi_pct}% · buy-now lane +
+                {portfolio.rules.instant_min_net_ev_cents ?? 2}¢ net EV
               </dd>
             </div>
             <div>

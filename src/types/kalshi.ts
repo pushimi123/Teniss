@@ -911,6 +911,7 @@ export interface PaperPortfolioResponse {
     max_risk_per_trade_pct: number;
     min_ask_edge_cents: number;
     min_expected_roi_pct: number;
+    instant_min_net_ev_cents?: number;
     max_spread_cents: number;
     price_range_cents: [number, number];
     anytime_min_fair_prob?: number;

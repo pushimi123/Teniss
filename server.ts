@@ -2982,8 +2982,11 @@ const PAPER_RULES = {
   // Keep a cash reserve so new good bets can still be placed.
   max_deployed_pct: 90,
   max_risk_per_trade_pct: 10,
-  min_ask_edge_cents: 10.0,
-  min_expected_roi_pct: 25.0,
+  // Strategy: Balanced. The model must beat the ask by 4c and clear 10% EV
+  // before a fill counts as a big edge. The earlier bar (10c / 25%) was too
+  // strict and left the bot with too few fills to judge.
+  min_ask_edge_cents: 4.0,
+  min_expected_roi_pct: 10.0,
   // Require meaningful expectancy after fees; skip marginal bets.
   min_net_ev_cents: 5.0,
   min_profitable_roi_pct: 12.0,
@@ -3070,9 +3073,10 @@ const PAPER_RULES = {
   momentum_max_risk_per_trade_pct: 8,
   // Any profitable bet can re-enter a closed event after this wait.
   reentry_cooldown_ms: 2 * 60 * 1000,
-  // The buy-now lane needs one cent of net profit per contract after the
-  // taker fee. It applies no price band, edge floor, edge cap or fair floor.
-  instant_min_net_ev_cents: 1,
+  // The buy-now lane needs two cents of net profit per contract after the
+  // taker fee (Balanced keeps a buffer for model error). It applies no price
+  // band, edge floor, edge cap or fair floor.
+  instant_min_net_ev_cents: 2,
   // Favourite lane. The recorded 75-100c favourites won 22 of 22 (+282c,
   // +12.7% ROI) and the 55-85c book made +16.7% over 42 fills. The price needs
   // no model edge, so this lane reads no edge or EV floor. It buys the Ask
