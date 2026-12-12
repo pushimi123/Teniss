@@ -10431,6 +10431,39 @@ async function startServer() {
         isLiveMatch: false,
         ...over,
       });
+    // The exit engine must hold a favourite to the result, and must not hand
+    // the anytime lane the same exit.
+    const holdProbe = (over: Record<string, unknown>) =>
+      (({
+        id: 'paper_probe',
+        event_ticker: 'E',
+        market_ticker: 'M',
+        side: 'yes',
+        contracts: 1,
+        entry_price_cents: 80,
+        entry_fee_cents: 1,
+        total_cost_cents: 81,
+        model_fair_prob: 90,
+        kalshi_mid_at_entry: 79,
+        edge_at_entry_cents: 10,
+        target_exit_cents: 90,
+        stop_loss_cents: 40,
+        current_bid_cents: 80,
+        current_ask_cents: 81,
+        unrealized_pnl_cents: 0,
+        exit_price_cents: null,
+        exit_fee_cents: 0,
+        realized_pnl_cents: null,
+        status: 'open',
+        opened_at: '2026-12-12T09:00:00.000Z',
+        updated_at: '2026-12-12T09:00:00.000Z',
+        closed_at: null,
+        ...over,
+      }) as unknown as PaperPosition);
+    const favoriteHoldsToSettlement =
+      paperPositionHoldsToSettlement(holdProbe({ entry_lane: 'favorite', exit_style: 'settlement' })) &&
+      paperPositionLane(holdProbe({ entry_lane: 'favorite' })) === 'favorite' &&
+      !paperPositionHoldsToSettlement(holdProbe({ entry_lane: 'anytime-profit' }));
     const valueBelowFloor = paperEntryFilterIssues({
       entryPriceCents: 35,
       fairProb: 43,
@@ -10775,6 +10808,11 @@ async function startServer() {
         reasons: favoriteCandidate({ isLiveMatch: true }),
         expect: 'reject',
         must_include: ['favorite-in-play'],
+      },
+      {
+        name: 'favorite-lane-holds-to-settlement',
+        reasons: favoriteHoldsToSettlement ? [] : ['favorite-hold-failed'],
+        expect: 'accept',
       },
       {
         name: 'itf-edge-below-5',
@@ -11354,7 +11392,10 @@ async function startServer() {
   app.post('/api/kalshi/tennis/paper/entry-check', (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const num = (v: unknown, fallback: number) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
-    const lane = body.lane === 'value' || body.lane === 'anytime' ? body.lane : 'arb';
+    const lane =
+      body.lane === 'value' || body.lane === 'anytime' || body.lane === 'favorite'
+        ? body.lane
+        : 'arb';
     const entryPrice = num(body.entry_price_cents, NaN);
     const fairProb = num(body.fair_prob, NaN);
     if (!Number.isFinite(entryPrice) || !Number.isFinite(fairProb)) {
@@ -11387,10 +11428,24 @@ async function startServer() {
       isMarginal: true,
       isSurgeOverride: lane === 'anytime',
       isArbLane: lane === 'arb',
+      isFavoriteLane: lane === 'favorite',
       tourGroup,
       topAngle,
       seriesTicker: typeof body.series_ticker === 'string' ? body.series_ticker : null,
     });
+    // The same favourite gate the tick runs. A caller can now check whether a
+    // 75-92c side would be taken before the next scan.
+    const favoriteReasons =
+      lane === 'favorite'
+        ? paperFavoriteEntryIssues({
+            askCents: entryPrice,
+            fairProb,
+            edgeCents,
+            spreadCents: num(body.spread_cents, 1),
+            askDepth: num(body.ask_size, 40),
+            isLiveMatch: Boolean(body.is_live_match),
+          })
+        : [];
     const arbGates =
       lane === 'arb'
         ? paperArbGateResults({
@@ -11443,7 +11498,13 @@ async function startServer() {
       },
       gates: arbGates,
       failed_gates: failed.map((g) => g.name),
-      admitted: lane === 'arb' ? failed.length === 0 : filterReasons.length === 0,
+      favorite_reasons: favoriteReasons,
+      admitted:
+        lane === 'arb'
+          ? failed.length === 0
+          : lane === 'favorite'
+            ? filterReasons.length === 0 && favoriteReasons.length === 0
+            : filterReasons.length === 0,
       note: 'Read-only. Calls the same gate functions as the live tick and scan; it cannot open a position.',
     });
   });
