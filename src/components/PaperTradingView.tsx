@@ -57,6 +57,13 @@ function formatUsdCents(cents: number, signed = false): string {
   return `$${absDollars}`;
 }
 
+// A settlement position has no target and no stop: it rides to the result.
+// The server marks every such lane with exit_style 'settlement', so one check
+// keeps the page from showing a stop that the exit engine will never use.
+function holdsToResult(pos: PaperPosition): boolean {
+  return pos.exit_style === 'settlement';
+}
+
 function actionMeta(action: PaperTradeAction): { label: string; badgeCls: string } {
   switch (action) {
     case 'BUY':
@@ -985,14 +992,18 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
                               <span className="font-semibold">
                                 {pos.current_bid_cents !== null ? `${pos.current_bid_cents}¢` : '—'}
                               </span>{' '}
-                              <span className="text-slate-400">/</span>{' '}
-                              <span className="text-emerald-700">{pos.target_exit_cents}¢</span>{' '}
-                              <span className="text-slate-400">/</span>{' '}
-                              <span className="text-amber-700">
-                                {pos.entry_lane === 'arb' && pos.exit_style === 'settlement'
-                                  ? 'none'
-                                  : `${pos.stop_loss_cents}¢`}
-                              </span>
+                              {holdsToResult(pos) ? (
+                                <span className="text-slate-500">/ hold to result</span>
+                              ) : (
+                                <>
+                                  <span className="text-slate-400">/</span>{' '}
+                                  <span className="text-emerald-700">
+                                    {pos.target_exit_cents}¢
+                                  </span>{' '}
+                                  <span className="text-slate-400">/</span>{' '}
+                                  <span className="text-amber-700">{pos.stop_loss_cents}¢</span>
+                                </>
+                              )}
                             </div>
                           </div>
 
@@ -1161,7 +1172,7 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
                                     <div>
                                       <div className="text-slate-500">Target / Stop-Loss</div>
                                       <div className="font-mono font-semibold text-slate-900">
-                                        {pos.entry_lane === 'arb' && pos.exit_style === 'settlement'
+                                        {holdsToResult(pos)
                                           ? 'none — holds to the result'
                                           : `${pos.target_exit_cents}¢ / ${pos.stop_loss_cents}¢`}
                                       </div>

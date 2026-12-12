@@ -365,8 +365,9 @@ async function runScheduledScan(env: any): Promise<void> {
   }
 }
 
-// The platform manifest carries a Cloudflare cron trigger for this Worker. The
-// scheduled handler runs the same scan the live page runs, so the book trades
+// The platform manifest carries no cron trigger, so the scheduled handler is
+// idle and the GitHub workflows are the active trigger. If a trigger is added,
+// the handler runs the same scan the live page runs, so the book trades
 // with no page traffic. The five-minute GitHub workflow stays as a second entry.
 export default {
   async scheduled(_event: unknown, env: any, ctx: any): Promise<void> {
