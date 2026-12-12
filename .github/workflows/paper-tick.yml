@@ -12,7 +12,9 @@ on:
   # the load window where queued jobs get dropped, and a change to this line
   # re-registers the schedule with the pusher as its actor.
   schedule:
-    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
+    # Every fifteen minutes, not five: rows written per day must stay under the
+    # host limit, or the site pauses.
+    - cron: "9,24,39,54 * * * *"
   # A push runs the same job once, so the file's steps are proven even while
   # GitHub's schedule queue for this workflow is still empty.
   push:

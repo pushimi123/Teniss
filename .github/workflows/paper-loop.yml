@@ -42,9 +42,9 @@ concurrency:
 jobs:
   loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
-      - name: Scan the live book every five minutes
+      - name: Scan the live book every fifteen minutes
         run: |
           set -euo pipefail
           BOOK="https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper"
@@ -84,7 +84,7 @@ jobs:
             '
           }
 
-          for i in 1 2 3 4; do
+          for i in 1 2 3; do
             prev=$(latest_scan_at)
             run_scan "run$i (prev row $prev)"
             sleep 5
@@ -100,7 +100,10 @@ jobs:
             else
               echo "  book row $now"
             fi
-            if [ "$i" -lt 4 ]; then sleep 300; fi
+            # Fifteen minutes between scans, not five: each scan writes rows to
+            # the database, and the host pauses the site when the day's row
+            # limit runs out. Slower scans keep the site up.
+            if [ "$i" -lt 3 ]; then sleep 900; fi
           done
 
       - name: Queue the next run of this workflow

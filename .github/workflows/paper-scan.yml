@@ -8,14 +8,16 @@
 # itself. This workflow is the external trigger.
 #
 # Three ways in, so a run never depends on a hand click:
-#   schedule: the five-minute cron. GitHub runs it only from the default branch.
+#   schedule: the fifteen-minute cron. GitHub runs it only from the default branch.
 #   push: a push to main runs one scan, so the workflow proves itself at once.
 #   workflow_dispatch: a manual run from the Actions tab.
 name: paper-scan
 
 on:
   schedule:
-    - cron: "4,9,14,19,24,29,34,39,44,49,54,59 * * * *"
+    # Every fifteen minutes, not five: rows written per day must stay under the
+    # host limit, or the site pauses.
+    - cron: "4,19,34,49 * * * *"
   push:
     branches: [main]
   workflow_dispatch:
