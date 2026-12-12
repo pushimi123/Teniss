@@ -2775,7 +2775,7 @@ interface PaperPosition {
   maker_fee_saved_cents?: number;
   spread_captured_cents?: number;
   // Which entry lane opened the position. Missing means the value lane.
-  entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb';
+  entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb' | 'instant' | 'favorite';
   // Arb exit chosen at entry: settlement, or a resting sell at fair-1c.
   exit_style?: 'settlement' | 'maker';
   model_fair_prob: number;
@@ -3067,6 +3067,23 @@ const PAPER_RULES = {
   momentum_max_risk_per_trade_pct: 8,
   // Any profitable bet can re-enter a closed event after this wait.
   reentry_cooldown_ms: 2 * 60 * 1000,
+  // The buy-now lane needs one cent of net profit per contract after the
+  // taker fee. It applies no price band, edge floor, edge cap or fair floor.
+  instant_min_net_ev_cents: 1,
+  // Favourite lane. The recorded 75-100c favourites won 22 of 22 (+282c,
+  // +12.7% ROI) and the 55-85c book made +16.7% over 42 fills. The price needs
+  // no model edge, so this lane reads no edge or EV floor. It buys the Ask
+  // now, holds to the result, and starts at one contract per bet.
+  favorite_lane_enabled: true,
+  favorite_price_range_cents: [75, 92] as [number, number],
+  favorite_max_spread_cents: 3,
+  favorite_max_edge_cents: 8,
+  favorite_min_fair_prob: 75,
+  favorite_contracts: 1,
+  // One contract costs about 88c. At the current book (about $28 of equity)
+  // a 2% cap is 55c and would block even that, so the lane would never fire.
+  // 5% lets one contract through and still scales with the book.
+  favorite_max_risk_per_trade_pct: 5,
   // A winning position can pass its target only while the match is live and
   // the model value is this fresh. Older models fall back to a normal exit.
   model_fresh_ms: 2 * 60 * 1000,
@@ -3101,6 +3118,44 @@ function paperDeployCapCents(cashCents: number, openCostCents: number): number {
   );
 }
 
+// Favourite lane gate. The lane needs no model edge: it buys a 75-92c side at
+// the Ask and holds to the result. The cap on the edge stops a stale quote
+// from looking like a bargain. The tick, the scan and the self-test all call
+// this one function, so a lane change cannot drift between them.
+export function paperFavoriteEntryIssues(input: {
+  askCents: number;
+  fairProb: number;
+  edgeCents: number;
+  spreadCents: number;
+  askDepth: number;
+  isLiveMatch: boolean;
+}): string[] {
+  const reasons: string[] = [];
+  if (!PAPER_RULES.favorite_lane_enabled) {
+    reasons.push('favorite-lane-disabled');
+    return reasons;
+  }
+  // In play the model fair is stale: 36 recorded in-play favourites at this
+  // price lost 547c, while the pre-match 5 won 49c. The lane is pre-match only
+  // until a fresh in-play fair has a record of its own.
+  if (input.isLiveMatch) reasons.push('favorite-in-play');
+  const [lo, hi] = PAPER_RULES.favorite_price_range_cents;
+  if (input.askCents < lo || input.askCents > hi) {
+    reasons.push(`favorite-price-${input.askCents}-outside-${lo}-${hi}`);
+  }
+  if (input.spreadCents > PAPER_RULES.favorite_max_spread_cents) {
+    reasons.push(`favorite-spread-above-${PAPER_RULES.favorite_max_spread_cents}`);
+  }
+  if (input.fairProb < PAPER_RULES.favorite_min_fair_prob) {
+    reasons.push(`favorite-fair-${input.fairProb}-below-${PAPER_RULES.favorite_min_fair_prob}`);
+  }
+  if (input.edgeCents > PAPER_RULES.favorite_max_edge_cents) {
+    reasons.push(`favorite-edge-above-${PAPER_RULES.favorite_max_edge_cents}`);
+  }
+  if (input.askDepth < 3) reasons.push('favorite-thin-ask');
+  return reasons;
+}
+
 // Shared entry gate for every path that can create a paper position.
 // Keep this in sync with the history-backed rules in PAPER_RULES.
 // Confidence gate for a plain value pick. Measured on the joined settled set:
@@ -3131,6 +3186,14 @@ function paperEntryFilterIssues(input: {
   // Cross-feed arbitrage lane. It shares the value checks, but it uses its own
   // price band (see arb_price_range_cents).
   isArbLane?: boolean;
+  // The instant lane buys at the ask now. It keeps the model-support check and
+  // the caller's positive-EV test, but no price band, edge floor, edge cap,
+  // confidence floor or physical-profile rule applies.
+  isInstantLane?: boolean;
+  // The favourite lane buys a 75-92c side and holds to the result. The call
+  // site proves the band, spread, fair and stale-quote cap; no pricing rule
+  // below applies.
+  isFavoriteLane?: boolean;
   tourGroup: string;
   topAngle?: string | null;
   // The event's series. A series the model does not cover is rejected on every
@@ -3140,6 +3203,12 @@ function paperEntryFilterIssues(input: {
   const reasons: string[] = [];
   const supportIssue = paperMarketSupportIssue(input.seriesTicker);
   if (supportIssue) reasons.push(supportIssue);
+  // Favourite lane: a high price needs no model edge. The caller has already
+  // proved the band, spread, fair and stale-quote cap.
+  if (input.isFavoriteLane) return reasons;
+  // Buy-now lane: the caller has already proved a positive net edge over the
+  // ask after the taker fee. Every pricing rule below is skipped on purpose.
+  if (input.isInstantLane) return reasons;
   // The any-time-profit lane is a live win or a live surge. It skips every
   // pricing rule below, because the price edge is not why it is taken. The
   // call site must prove the trigger, the positive edge over the bid and the
@@ -4074,7 +4143,7 @@ function markPaperPositions(events: Array<ReturnType<typeof normalizeEvent>>): v
 // existed carry no label, so the id and the rationale identify them.
 function paperPositionLane(
   p: PaperPosition
-): 'value' | 'momentum' | 'anytime-profit' | 'arb' {
+): 'value' | 'momentum' | 'anytime-profit' | 'arb' | 'instant' | 'favorite' {
   if (p.entry_lane) return p.entry_lane;
   if (String(p.id).startsWith('paper_arb')) return 'arb';
   if ((p.rationale || '').includes('Cross-Feed Arbitrage')) return 'arb';
@@ -4093,7 +4162,9 @@ function paperPositionExitStyle(p: PaperPosition): 'settlement' | 'maker' {
 // here reaches the live tick, the absent-market path and the settlement check.
 function paperPositionHoldsToSettlement(p: PaperPosition): boolean {
   const lane = paperPositionLane(p);
-  if (lane !== 'arb' && lane !== 'value') return false;
+  if (lane !== 'arb' && lane !== 'value' && lane !== 'instant' && lane !== 'favorite') {
+    return false;
+  }
   return paperPositionExitStyle(p) === 'settlement';
 }
 
@@ -4387,7 +4458,7 @@ function buildPaperPortfolioResponse(_compact = false, includeHistory = true) {
     // Worker-side scan record, newest first. The paper read refreshes from D1,
     // so this shows runs from every isolate that saved a scan.
     scan_history: (paperPortfolio.scan_history ?? []).slice(0, 12),
-    execution_mode: 'resting_limit_maker' as const,
+    execution_mode: 'market_taker' as const,
     starting_bankroll_cents: paperPortfolio.starting_bankroll_cents,
     cash_cents: paperPortfolio.cash_cents,
     open_cost_cents: openCostBasis,
@@ -4412,7 +4483,9 @@ function buildPaperPortfolioResponse(_compact = false, includeHistory = true) {
     series_activity: paperPortfolio.series_activity ?? {},
     futures_board: paperPortfolio.futures_board ?? null,
     gate_win_rate: {
-      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on every lane${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less; DOUBLES series are skipped because the model writes no prediction row for them`,
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on the value and arb lanes${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less. The buy-now lane buys at the ask when the model beats the ask plus the taker fee by ${PAPER_RULES.instant_min_net_ev_cents}c, with no price band, edge floor, edge cap or fair floor. DOUBLES series are skipped because the model writes no prediction row for them`,
+      execution_note:
+        'Every new entry is a market buy at the ask and pays the taker fee. The old resting bid is gone.',
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
       basis:
         'closed positions in storage; a win is a realized profit or a take-profit exit; a void refund and a break-even exit do not count as a loss',
@@ -5229,6 +5302,8 @@ async function paperTradingTickCore(
         anytimeProfit: boolean;
         momentumGain: number;
         surgeHot: boolean;
+        isInstantEntry: boolean;
+        isFavoriteEntry: boolean;
       }
 
       const candidates: CandidateTrade[] = [];
@@ -5351,13 +5426,37 @@ async function paperTradingTickCore(
             seriesTicker: ev.series_ticker,
           });
           const anytimeProfit = anytimeIssues.length === 0;
+          // Buy-now test. The model must beat the ask plus the taker fee by at
+          // least one cent. No price cap, edge band or fair floor applies.
+          const instantNetEv = fairProb - ask - entryFee1;
+          const instantCandidate =
+            instantNetEv >= PAPER_RULES.instant_min_net_ev_cents;
+          // Favourite lane: a 75-92c pick that needs no model edge. It buys
+          // the Ask now and holds to the result.
+          const favoriteIssues = paperFavoriteEntryIssues({
+            askCents: ask,
+            fairProb,
+            edgeCents: askEdge,
+            spreadCents: spread,
+            askDepth: m.yes_ask_size ?? 0,
+            isLiveMatch,
+          });
+          const favoriteCandidate = favoriteIssues.length === 0;
 
-          if (!inPriceBand && !anytimeProfit) continue;
-          if (!anytimeProfit && spread > PAPER_RULES.max_spread_cents) continue;
+          if (!inPriceBand && !anytimeProfit && !instantCandidate && !favoriteCandidate) continue;
+          if (
+            !anytimeProfit &&
+            !instantCandidate &&
+            spread > PAPER_RULES.max_spread_cents
+          ) {
+            continue;
+          }
           if (
             isLiveMatch &&
             (kalshiMid >= 85 || kalshiMid <= 15) &&
-            !anytimeProfit
+            !anytimeProfit &&
+            !instantCandidate &&
+            !favoriteCandidate
           ) {
             continue;
           }
@@ -5380,8 +5479,9 @@ async function paperTradingTickCore(
             surgeHot &&
             profitableSmallEdge &&
             askEdge >= 2;
-          const plannedEntryPrice = bid;
-          const filterIssues = paperEntryFilterIssues({
+          // Every buy pays the ask now. The old path rested at the bid.
+          const plannedEntryPrice = ask;
+          const strictIssues = paperEntryFilterIssues({
             entryPriceCents: plannedEntryPrice,
             fairProb,
             edgeCents: askEdge,
@@ -5394,6 +5494,29 @@ async function paperTradingTickCore(
             topAngle: ap.top_angle ?? null,
             seriesTicker: ev.series_ticker,
           });
+          // A favourite keeps its own lane label even when it would also pass
+          // the buy-now test.
+          const isFavoriteEntry = favoriteCandidate;
+          const isInstantEntry =
+            !isFavoriteEntry && strictIssues.length > 0 && instantCandidate;
+          const filterIssues =
+            isFavoriteEntry || isInstantEntry
+              ? paperEntryFilterIssues({
+                  entryPriceCents: plannedEntryPrice,
+                  fairProb,
+                  edgeCents: askEdge,
+                  isBigEdge: bigEdge,
+                  isMarginal: profitableSmallEdge,
+                  isSurgeOverride: surgeOverride,
+                  isAnytimeProfit: anytimeProfit,
+                  isMomentumEntry: isMomentum,
+                  isFavoriteLane: isFavoriteEntry,
+                  isInstantLane: isInstantEntry,
+                  tourGroup: ev.tour_group,
+                  topAngle: ap.top_angle ?? null,
+                  seriesTicker: ev.series_ticker,
+                })
+              : strictIssues;
           if (filterIssues.length > 0) continue;
 
           // The cooldown applies to every bet, not only momentum bets.
@@ -5437,6 +5560,16 @@ async function paperTradingTickCore(
               `Any-time lane: ${surgeForThisSide?.urgency ?? 'Live'} surge toward +${momentumGain}¢ (+${bidEdge}¢ over bid)`
             );
           }
+          if (isInstantEntry) {
+            rationaleParts.unshift(
+              `Buy now at ${ask}¢ Ask + ${entryFee1}¢ taker fee (model fair ${fairProb}%, +${Math.round(instantNetEv * 10) / 10}¢ net EV, no price or edge cap)`
+            );
+          }
+          if (isFavoriteEntry) {
+            rationaleParts.unshift(
+              `Favourite lane: ${ask}¢ Ask, model fair ${fairProb}%, ${spread}¢ spread, hold to the result (no edge or EV floor)`
+            );
+          }
           if (ap.top_angle) rationaleParts.push(ap.top_angle);
 
           candidates.push({
@@ -5458,6 +5591,8 @@ async function paperTradingTickCore(
             anytimeProfit,
             momentumGain,
             surgeHot,
+            isInstantEntry,
+            isFavoriteEntry,
           });
         }
       }
@@ -5695,13 +5830,15 @@ async function paperTradingTickCore(
           (bookEquityCents * PAPER_RULES.max_deployed_pct) / 100
         );
         const deployRoom = maxTotalDeploy - openCost;
-        const riskPct = c.anytimeProfit
-          ? PAPER_RULES.max_risk_per_trade_pct
-          : c.isMomentum && c.surgeHot
+        const riskPct = c.isFavoriteEntry
+          ? PAPER_RULES.favorite_max_risk_per_trade_pct
+          : c.anytimeProfit
             ? PAPER_RULES.max_risk_per_trade_pct
-            : c.isMomentum
-              ? PAPER_RULES.momentum_max_risk_per_trade_pct
-              : PAPER_RULES.max_risk_per_trade_pct;
+            : c.isMomentum && c.surgeHot
+              ? PAPER_RULES.max_risk_per_trade_pct
+              : c.isMomentum
+                ? PAPER_RULES.momentum_max_risk_per_trade_pct
+                : PAPER_RULES.max_risk_per_trade_pct;
         const maxSingleTradeBudget = Math.floor((equityCents * riskPct) / 100);
 
         const p = Math.max(0.05, Math.min(0.95, c.fairProb / 100));
@@ -5724,24 +5861,28 @@ async function paperTradingTickCore(
         if (targetBudget < Math.max(1, c.bid)) continue;
 
         const surgeBoost = c.surgeHot ? 1.5 : 1;
-        const maxContractsCap = c.surgeHot
-          ? paperPortfolio.cash_cents > 600
-            ? 3
-            : 2
-          : paperPortfolio.cash_cents > 600
-            ? 2
-            : 1;
+        const maxContractsCap = c.isFavoriteEntry
+          ? PAPER_RULES.favorite_contracts
+          : c.surgeHot
+            ? paperPortfolio.cash_cents > 600
+              ? 3
+              : 2
+            : paperPortfolio.cash_cents > 600
+              ? 2
+              : 1;
         let contracts = Math.min(
           maxContractsCap,
           Math.max(1, Math.floor(c.market.yes_bid_size || c.market.yes_ask_size || 1)),
-          Math.floor(targetBudget / Math.max(1, c.bid))
+          Math.floor(targetBudget / Math.max(1, c.ask))
         );
         while (contracts > 0) {
-          const entryPrice = Math.max(1, c.bid);
-          const fee = 0; // 0% Kalshi Maker Fee for resting limit orders
+          // Buy now: pay the ask and the taker fee. The old path rested at the
+          // bid for a maker fill and gave up the entry when the market moved.
+          const entryPrice = Math.max(1, c.ask);
+          const fee = calcKalshiTakerFeeCents(contracts, entryPrice);
           const totalCost = contracts * entryPrice + fee;
-          const spreadCaptured = c.ask - entryPrice;
-          const makerFeeSaved = calcKalshiTakerFeeCents(contracts, entryPrice);
+          const spreadCaptured = 0;
+          const makerFeeSaved = 0;
 
           if (
             totalCost <= targetBudget &&
@@ -5752,7 +5893,7 @@ async function paperTradingTickCore(
               ? Math.min(95, Math.max(entryPrice + 4, Math.round(c.ask + c.momentumGain)))
               : Math.min(95, Math.max(entryPrice + 6, Math.round(c.fairProb - 1)));
             const stopLoss = Math.max(2, Math.round(entryPrice * 0.5));
-            const estExitFeeNow = 0; // maker exit fee is also 0
+            const estExitFeeNow = calcKalshiTakerFeeCents(contracts, c.bid);
             const initUnrealized = contracts * c.bid - estExitFeeNow - totalCost;
             const entryIso = new Date(tickNow + 1).toISOString();
 
@@ -5770,19 +5911,25 @@ async function paperTradingTickCore(
               entry_price_cents: entryPrice,
               entry_fee_cents: fee,
               total_cost_cents: totalCost,
-              order_type: 'resting_limit',
-              execution_style: 'maker',
+              order_type: 'market',
+              execution_style: 'taker',
               maker_fee_saved_cents: makerFeeSaved,
               spread_captured_cents: spreadCaptured,
-              entry_lane: c.anytimeProfit
-                ? 'anytime-profit'
-                : c.isMomentum
-                  ? 'momentum'
-                  : 'value',
-              // A 50c+ value fill holds to the match result. The gate's win rate
-              // is measured with that exit, so the lane must use it too.
+              entry_lane: c.isFavoriteEntry
+                ? 'favorite'
+                : c.isInstantEntry
+                  ? 'instant'
+                  : c.anytimeProfit
+                    ? 'anytime-profit'
+                    : c.isMomentum
+                      ? 'momentum'
+                      : 'value',
+              // The favourite lane always holds to the result. A 50c+ value
+              // fill does too. The gate's win rate is measured with that exit,
+              // so the lane must use it.
               exit_style:
-                !c.anytimeProfit && !c.isMomentum && entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS
+                c.isFavoriteEntry ||
+                (!c.anytimeProfit && !c.isMomentum && entryPrice >= PAPER_MIN_ENTRY_PRICE_CENTS)
                   ? 'settlement'
                   : undefined,
               model_fair_prob: c.fairProb,
@@ -5790,7 +5937,7 @@ async function paperTradingTickCore(
               edge_at_entry_cents: c.askEdge,
               target_exit_cents: targetExit,
               stop_loss_cents: stopLoss,
-              rationale: `Maker limit @ ${entryPrice}¢ Bid (0¢ fee, +${spreadCaptured}¢ spread captured, saved ${makerFeeSaved}¢ taker fee) · ${c.rationale}`,
+              rationale: `Market BUY @ ${entryPrice}¢ Ask (${fee}¢ taker fee, paid the spread) · ${c.rationale}`,
               current_bid_cents: c.bid,
               current_ask_cents: c.ask,
               unrealized_pnl_cents: initUnrealized,
@@ -5816,8 +5963,8 @@ async function paperTradingTickCore(
               contracts,
               price_cents: entryPrice,
               fee_cents: fee,
-              order_type: 'resting_limit',
-              execution_style: 'maker',
+              order_type: 'market',
+              execution_style: 'taker',
               maker_fee_saved_cents: makerFeeSaved,
               spread_captured_cents: spreadCaptured,
               net_cash_impact_cents: -totalCost,
@@ -5829,13 +5976,13 @@ async function paperTradingTickCore(
               series_ticker: c.event.series_ticker,
               realized_pnl_cents: null,
               roi_pct: null,
-              note: `Resting limit BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Bid (0% Maker Fee · +${spreadCaptured}¢ spread capture)`,
+              note: `Market BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Ask (${fee}¢ taker fee · spread paid)`,
             };
             paperPortfolio.trade_history.unshift(buyTrade);
 
             alreadyTradedEvents.add(c.event.event_ticker);
             actions.push(
-              `MAKER BUY ${contracts}x ${c.playerName} @ ${entryPrice}¢ Bid (0% Fee, Target ${targetExit}¢)`
+              `BUY NOW ${contracts}x ${c.playerName} @ ${entryPrice}¢ Ask (${fee}¢ fee, Target ${targetExit}¢)`
             );
             mutated = true;
             break;
@@ -9616,8 +9763,8 @@ async function startServer() {
           }
           const anytimeProfit = laneReasons.length === 0;
 
-          const entryReasons = paperEntryFilterIssues({
-            entryPriceCents: bid,
+          const strictReasons = paperEntryFilterIssues({
+            entryPriceCents: ask,
             fairProb,
             edgeCents: askEdge,
             isBigEdge: bigEdge,
@@ -9629,14 +9776,48 @@ async function startServer() {
             topAngle: ap.top_angle ?? null,
             seriesTicker: ev.series_ticker,
           });
+          // The buy-now lane passes when the model beats the ask plus the
+          // taker fee by one cent. It reads no price or edge rule.
+          const instantCandidate = netEv1 >= PAPER_RULES.instant_min_net_ev_cents;
+          // The same favourite gate the tick runs, so the scan funnel and the
+          // live book cannot disagree about the lane.
+          const favoriteIssues = paperFavoriteEntryIssues({
+            askCents: ask,
+            fairProb,
+            edgeCents: askEdge,
+            spreadCents: spread,
+            askDepth: m.yes_ask_size ?? 0,
+            isLiveMatch,
+          });
+          const isFavoriteEntry = favoriteIssues.length === 0;
+          const isInstantEntry =
+            !isFavoriteEntry && strictReasons.length > 0 && instantCandidate;
+          const entryReasons =
+            isFavoriteEntry || isInstantEntry
+              ? paperEntryFilterIssues({
+                  entryPriceCents: ask,
+                  fairProb,
+                  edgeCents: askEdge,
+                  isBigEdge: bigEdge,
+                  isMarginal: profitableSmallEdge,
+                  isSurgeOverride: surgeOverride,
+                  isAnytimeProfit: anytimeProfit,
+                  isMomentumEntry: isMomentum,
+                  isFavoriteLane: isFavoriteEntry,
+                  isInstantLane: isInstantEntry,
+                  tourGroup: ev.tour_group,
+                  topAngle: ap.top_angle ?? null,
+                  seriesTicker: ev.series_ticker,
+                })
+              : strictReasons;
 
-          const bandRow = coverageBands[bandOf(bid)] ?? { markets: 0, gate_qualifying: 0 };
+          const bandRow = coverageBands[bandOf(ask)] ?? { markets: 0, gate_qualifying: 0 };
           bandRow.markets += 1;
           if (entryReasons.length === 0) {
             bandRow.gate_qualifying += 1;
             if (seriesCoverage) seriesCoverage.gate_qualifying += 1;
           }
-          coverageBands[bandOf(bid)] = bandRow;
+          coverageBands[bandOf(ask)] = bandRow;
 
           // One source for the three placement filters and their counts, so a
           // blocker string and its count cannot disagree.
@@ -9754,11 +9935,17 @@ async function startServer() {
             spread,
             volume: eventVolume,
             top_angle: ap.top_angle ?? null,
-            lane: anytimeProfit
-              ? 'anytime-profit'
-              : isMomentum
-                ? 'momentum'
-                : 'value',
+            lane: isFavoriteEntry
+              ? 'favorite'
+              : isInstantEntry
+                ? 'instant'
+                : anytimeProfit
+                  ? 'anytime-profit'
+                  : isMomentum
+                    ? 'momentum'
+                    : 'value',
+            instant_entry: isInstantEntry,
+            favorite_entry: isFavoriteEntry,
             anytime_profit: anytimeProfit,
             bid_edge_cents: bidEdge,
             lane_reasons: laneReasons,
@@ -9901,9 +10088,9 @@ async function startServer() {
                 gate_reasons: entryReasons,
                 blockers,
                 near_miss: {
-                  value_entry_price: bid,
+                  value_entry_price: ask,
                   price_floor: PAPER_RULES.min_entry_price_cents,
-                  price_margin: round1(bid - PAPER_RULES.min_entry_price_cents),
+                  price_margin: round1(ask - PAPER_RULES.min_entry_price_cents),
                   fair_floor: PAPER_RULES.min_model_fair_prob,
                   fair_margin: round1(fairProb - PAPER_RULES.min_model_fair_prob),
                   edge_cap: PAPER_RULES.max_model_edge_cents,
@@ -10204,6 +10391,46 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
+    // Buy-now lane: no price band, no edge floor and no fair floor. The only
+    // remaining block is a series the model does not cover.
+    const instantNoCap = paperEntryFilterIssues({
+      entryPriceCents: 18,
+      fairProb: 26,
+      edgeCents: 8,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      isInstantLane: true,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+      seriesTicker: 'KXITFMATCH-26DEC11SELFTEST',
+    });
+    const instantDoubles = paperEntryFilterIssues({
+      entryPriceCents: 55,
+      fairProb: 70,
+      edgeCents: 8,
+      isBigEdge: true,
+      isMarginal: true,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      isInstantLane: true,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+      seriesTicker: 'KXITFDOUBLES-26DEC11SELFTEST',
+    });
+    // Favourite lane: the band, spread, fair and stale-quote cap. No edge or
+    // EV floor applies; a thin ask or a quote far from fair is refused.
+    const favoriteCandidate = (over: Record<string, number | boolean> = {}) =>
+      paperFavoriteEntryIssues({
+        askCents: 88,
+        fairProb: 91,
+        edgeCents: 3,
+        spreadCents: 1,
+        askDepth: 200,
+        isLiveMatch: false,
+        ...over,
+      });
     const valueBelowFloor = paperEntryFilterIssues({
       entryPriceCents: 35,
       fairProb: 43,
@@ -10490,6 +10717,64 @@ async function startServer() {
         name: 'value-lane-gate-pass',
         reasons: valueControl,
         expect: 'accept',
+      },
+      {
+        name: 'instant-lane-no-price-or-edge-cap',
+        reasons: instantNoCap,
+        expect: 'accept',
+      },
+      {
+        name: 'instant-lane-doubles-no-model-row',
+        reasons: instantDoubles,
+        expect: 'reject',
+        must_include: ['doubles-no-model-row'],
+      },
+      {
+        name: 'favorite-lane-88-accepted',
+        reasons: favoriteCandidate(),
+        expect: 'accept',
+      },
+      {
+        name: 'favorite-lane-below-band-rejected',
+        reasons: favoriteCandidate({ askCents: 70 }),
+        expect: 'reject',
+        must_include: ['favorite-price-70-outside-75-92'],
+      },
+      {
+        name: 'favorite-lane-above-band-rejected',
+        reasons: favoriteCandidate({ askCents: 93 }),
+        expect: 'reject',
+        must_include: ['favorite-price-93-outside-75-92'],
+      },
+      {
+        name: 'favorite-lane-wide-spread-rejected',
+        reasons: favoriteCandidate({ spreadCents: 4 }),
+        expect: 'reject',
+        must_include: ['favorite-spread-above-3'],
+      },
+      {
+        name: 'favorite-lane-low-fair-rejected',
+        reasons: favoriteCandidate({ fairProb: 70 }),
+        expect: 'reject',
+        must_include: ['favorite-fair-70-below-75'],
+      },
+      {
+        name: 'favorite-lane-stale-edge-rejected',
+        reasons: favoriteCandidate({ fairProb: 97, edgeCents: 9 }),
+        expect: 'reject',
+        must_include: ['favorite-edge-above-8'],
+      },
+      {
+        name: 'favorite-lane-thin-ask-rejected',
+        reasons: favoriteCandidate({ askDepth: 1 }),
+        expect: 'reject',
+        must_include: ['favorite-thin-ask'],
+      },
+      {
+        name: 'favorite-lane-in-play-rejected',
+        reasons: favoriteCandidate({ isLiveMatch: true }),
+        expect: 'reject',
+        must_include: ['favorite-in-play'],
       },
       {
         name: 'itf-edge-below-5',

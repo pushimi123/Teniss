@@ -707,7 +707,7 @@ export interface PaperPosition {
   maker_fee_saved_cents?: number;
   spread_captured_cents?: number;
   // Which entry lane opened the position. Missing means the value lane.
-  entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb';
+  entry_lane?: 'value' | 'momentum' | 'anytime-profit' | 'arb' | 'instant' | 'favorite';
   exit_style?: 'settlement' | 'maker';
   model_fair_prob: number;
   kalshi_mid_at_entry: number;
@@ -826,6 +826,7 @@ export interface PaperPortfolioResponse {
   // from the stored book. The page win rate is history and stays as it is.
   gate_win_rate?: {
     rule: string;
+    execution_note?: string;
     basis: string;
     settlement_note?: string;
     all_fills: { fills: number; wins: number; losses: number; win_rate_pct: number };

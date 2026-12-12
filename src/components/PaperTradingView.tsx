@@ -581,20 +581,21 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
             <div>
               <dt className="text-slate-500">Entry / Exit Pricing</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                Bid maker / Ask arb · maker target, arb exit per band
+                Buy now at Ask (taker fee) · target or settlement exit
               </dd>
             </div>
             <div>
               <dt className="text-slate-500">Min Ask Edge / EV</dt>
               <dd className="font-mono font-semibold text-slate-900">
-                +{portfolio.rules.min_ask_edge_cents}¢ / +{portfolio.rules.min_expected_roi_pct}%
+                +{portfolio.rules.min_ask_edge_cents}¢ / +{portfolio.rules.min_expected_roi_pct}% · buy-now lane +1¢ net EV
               </dd>
             </div>
             <div>
               <dt className="text-slate-500">Price & Spread Gate</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.price_range_cents[0]}¢–{portfolio.rules.price_range_cents[1]}¢ (≤
-                {portfolio.rules.max_spread_cents}¢)
+                {portfolio.rules.max_spread_cents}¢) · buy-now lane: no price cap · favourite lane:
+                75¢–92¢, ≤3¢ spread, no edge or EV floor
               </dd>
             </div>
             <div>
