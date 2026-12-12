@@ -1,0 +1,20 @@
+# A second copy of the app as its own project: its own Worker, its own database.
+# Deploy with:
+#   npx wrangler deploy --config wrangler.copy.toml
+# The main project stays in wrangler.toml and keeps its own name and database.
+
+name = "court-tape-copy"
+main = "worker/dist/entry.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "court-tape-copy"
+database_id = "2df4ec28-3b05-4fa8-a856-820cb1d8ba8f"
+
+[observability]
+enabled = true
