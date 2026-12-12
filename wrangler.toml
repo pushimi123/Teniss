@@ -1,0 +1,28 @@
+# Deploy this app to your own Cloudflare account.
+#
+# Steps, once:
+#   npx wrangler login
+#   npx wrangler d1 create court-tape      (copy the id into database_id below)
+#   npm run deploy:worker                  (builds dist/ and worker/dist, then deploys)
+#
+# The Worker code creates its own tables on the first request, so no schema
+# command is needed. The free plan gives 100,000 requests a day and 100,000
+# database rows written a day, counted on your account only.
+
+name = "court-tape"
+main = "worker/dist/entry.js"
+compatibility_date = "2026-12-01"
+
+# The built React app. worker/entry.ts answers /api/* and lets every other path
+# fall back to index.html.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "court-tape"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[observability]
+enabled = true

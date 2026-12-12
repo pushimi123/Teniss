@@ -9,6 +9,7 @@
     "start": "tsx server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
+    "deploy:worker": "vite build && node worker/build.mjs && wrangler deploy",
     "lint": "tsc --noEmit",
     "seed:sync": "node scripts/sync-seed.mjs",
     "margin:settlement": "node scripts/margin-settlement-check.mjs",
