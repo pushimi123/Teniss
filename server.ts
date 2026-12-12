@@ -2894,6 +2894,9 @@ interface PersistedPaperPortfolio {
   };
   last_tick_at: string | null;
   last_action_summary: string | null;
+  // D1 row budget guard: the quote history is written at most once per five
+  // minutes. The stamp lives with the book, so every Worker instance honours it.
+  market_history_saved_at?: string | null;
   // Worker-side proof that scans ran: one row per scan request, newest first.
   scan_history?: Array<{
     at: string;
@@ -6028,7 +6031,10 @@ async function paperTradingTickCore(
       paperPortfolio.last_action_summary = 'Scanned open markets · waiting for +6¢ Ask edge.';
     }
 
-    savePaperPortfolio(mutated);
+    // A trade, exit or settlement forces the write. A pure mark-to-market tick
+    // does not: the one-second poll would otherwise write a database row every
+    // second. The 20s throttle in savePaperPortfolio covers the marks.
+    savePaperPortfolio(actions.length > 0);
   } finally {
     paperTickRunning = false;
   }
@@ -9292,6 +9298,13 @@ async function startServer() {
     events: Array<ReturnType<typeof normalizeEvent>>
   ): Promise<number> {
     const now = Date.now();
+    // The hosting plan meters every database row written per day. A scan every
+    // few minutes at 200-400 rows each burned that budget and paused the site.
+    // One write per five minutes, capped at 120 rows, keeps the history useful
+    // and the site online.
+    const lastHistorySave = Date.parse(paperPortfolio.market_history_saved_at ?? '') || 0;
+    if (now - lastHistorySave < MARKET_HISTORY_CADENCE_MS) return 0;
+    paperPortfolio.market_history_saved_at = new Date(now).toISOString();
     const rows: Array<Record<string, unknown>> = [];
     for (const ev of events) {
       for (const m of ev.markets) {
@@ -9310,9 +9323,9 @@ async function startServer() {
         if (prev && prev.key === key && now - prev.at < MARKET_HISTORY_CADENCE_MS) continue;
         marketHistorySeen.set(m.ticker, { at: now, key });
         rows.push(buildMarketHistoryRow(ev, m, now));
-        if (rows.length >= 400) break;
+        if (rows.length >= 120) break;
       }
-      if (rows.length >= 400) break;
+      if (rows.length >= 120) break;
     }
     if (!rows.length) return 0;
     try {
