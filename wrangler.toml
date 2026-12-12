@@ -22,7 +22,7 @@ binding = "ASSETS"
 [[d1_databases]]
 binding = "DB"
 database_name = "court-tape"
-database_id = "6d398837-4f08-4cd9-a0c1-ff18b7d1312c"
+database_id = "5d09f67c-a0d8-4d02-976f-d869c4e14091"
 
 [observability]
 enabled = true
