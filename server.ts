@@ -4732,16 +4732,16 @@ async function paperTradingTickCore(
           const liveSpread = m.yes_ask !== null ? m.yes_ask - m.yes_bid : null;
 
           // Take profit via resting limit sell (0% Maker Fee when bid/last
-          // reaches target). The arb lane holds to settlement, so it has no
-          // profit cap and no trailing exit above its stop.
+          // reaches target). Every lane takes the target when the bid pays it,
+          // including the lanes that otherwise ride to the result: a profit
+          // that is on the board is banked, and only the stop stays off.
           const holdsToSettlement = paperPositionHoldsToSettlement(pos);
           const makerArb = paperPositionMakerExit(pos);
           const tpHit =
-            !holdsToSettlement &&
-            (m.yes_bid >= pos.target_exit_cents ||
-              (m.last_price !== null &&
-                m.last_price >= pos.target_exit_cents &&
-                m.yes_bid >= pos.target_exit_cents - 1));
+            m.yes_bid >= pos.target_exit_cents ||
+            (m.last_price !== null &&
+              m.last_price >= pos.target_exit_cents &&
+              m.yes_bid >= pos.target_exit_cents - 1);
           const tpExitPrice = Math.max(m.yes_bid, pos.target_exit_cents);
           const tpFeeSaved = calcKalshiTakerFeeCents(pos.contracts, tpExitPrice);
           const tpMakerProceeds = pos.contracts * tpExitPrice;
@@ -4995,7 +4995,6 @@ async function paperTradingTickCore(
         // stored bid. A board market with no quote must go to the result check.
         const storedTp =
           !liveEntry &&
-          !paperPositionHoldsToSettlement(pos) &&
           storedBid > 0 &&
           storedBid >= pos.target_exit_cents;
         const storedSl =
@@ -5086,8 +5085,7 @@ async function paperTradingTickCore(
             const exitFee = calcKalshiTakerFeeCents(pos.contracts, norm.yes_bid);
             const netLiquidation = pos.contracts * norm.yes_bid - exitFee;
             pos.unrealized_pnl_cents = netLiquidation - pos.total_cost_cents;
-            const tpHit =
-              !paperPositionHoldsToSettlement(pos) && norm.yes_bid >= pos.target_exit_cents;
+            const tpHit = norm.yes_bid >= pos.target_exit_cents;
             const stopHit =
               !paperPositionHoldsToSettlement(pos) &&
               norm.yes_bid <= pos.stop_loss_cents;

@@ -57,9 +57,10 @@ function formatUsdCents(cents: number, signed = false): string {
   return `$${absDollars}`;
 }
 
-// A settlement position has no target and no stop: it rides to the result.
-// The server marks every such lane with exit_style 'settlement', so one check
-// keeps the page from showing a stop that the exit engine will never use.
+// A settlement position takes its target when the bid pays it and has no stop:
+// it rides to the result only while the target is unmet. The server marks every
+// such lane with exit_style 'settlement', so one check keeps the page from
+// showing a stop that the exit engine will never use.
 function holdsToResult(pos: PaperPosition): boolean {
   return pos.exit_style === 'settlement';
 }
@@ -994,7 +995,9 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
                                 {pos.current_bid_cents !== null ? `${pos.current_bid_cents}¢` : '—'}
                               </span>{' '}
                               {holdsToResult(pos) ? (
-                                <span className="text-slate-500">/ hold to result</span>
+                                <span className="text-slate-500">
+                                  / take profit {pos.target_exit_cents}¢ / no stop
+                                </span>
                               ) : (
                                 <>
                                   <span className="text-slate-400">/</span>{' '}
@@ -1174,7 +1177,7 @@ Gate from 11 Dec: the entry price must be at least 40¢, the model must rate the
                                       <div className="text-slate-500">Target / Stop-Loss</div>
                                       <div className="font-mono font-semibold text-slate-900">
                                         {holdsToResult(pos)
-                                          ? 'none — holds to the result'
+                                          ? `${pos.target_exit_cents}¢ / none — no stop-loss`
                                           : `${pos.target_exit_cents}¢ / ${pos.stop_loss_cents}¢`}
                                       </div>
                                     </div>
