@@ -80,3 +80,21 @@ time field. A backfilled time rule is not safe to ship.
 The exact clock is `market_history` rows whose `market_ticker` also appears in
 a closed paper fill with `opened_at` after the market's first snapshot. Query
 that count from the live history endpoint and the archive.
+
+## Signal tables, one command
+
+```
+python3 scripts/market-history-signals.py data/market_history.jsonl data/paper_portfolio.json
+```
+
+It joins each closed fill to the newest snapshot at least 15 minutes before
+entry and prints four tables: price drift, spread change, bought-side depth
+change and time to the expected expiry. Every table shows the fit and test
+halves of the fills in entry order (70/30), for all fills and for the accepted
+book. It writes `out/market-history-signals-<day>.json` and says when no fill is
+eligible yet.
+
+The script reads JSONL, a JSON array, or a saved response from
+`/api/kalshi/tennis/market-history`. The live route returns only the newest 200
+rows, about one scan. For the full join, give the script the complete history:
+the JSONL file of a local run, or a D1 export saved as JSONL.
