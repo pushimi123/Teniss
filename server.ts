@@ -4511,7 +4511,7 @@ function buildPaperPortfolioResponse(_compact = false, includeHistory = true) {
     series_activity: paperPortfolio.series_activity ?? {},
     futures_board: paperPortfolio.futures_board ?? null,
     gate_win_rate: {
-      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on the value and arb lanes${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less. The buy-now lane buys at the ask when the model beats the ask plus the taker fee by ${PAPER_RULES.instant_min_net_ev_cents}c, inside the same ${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.price_range_cents[1]}c band, with no edge floor, edge cap or fair floor. DOUBLES series are skipped because the model writes no prediction row for them`,
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on the value and arb lanes${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less. The buy-now lane buys at the ask when the model beats the ask plus the taker fee by ${PAPER_RULES.instant_min_net_ev_cents}c, inside the same ${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.price_range_cents[1]}c band, with no edge floor, edge cap or fair floor. DOUBLES series are skipped because the model writes no prediction row for them; only one position may be open per event`,
       execution_note:
         'Every new entry is a market buy at the ask and pays the taker fee. The old resting bid is gone.',
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
@@ -5545,6 +5545,12 @@ async function paperTradingTickCore(
                 })
               : strictIssues;
           if (filterIssues.length > 0) continue;
+
+          // One open position per event, on every lane. Holding both sides of a
+          // match cannot pay after fees: 24 events in the closed book ran both
+          // sides, and a few markets were bought two to four times. The arb lane
+          // already had this rule; the value, buy-now and any-time lanes did not.
+          if (openEventTickers.has(ev.event_ticker)) continue;
 
           // The cooldown applies to every bet, not only momentum bets.
           if (lastClosedMs !== null) {
