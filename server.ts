@@ -3074,8 +3074,9 @@ const PAPER_RULES = {
   // Any profitable bet can re-enter a closed event after this wait.
   reentry_cooldown_ms: 2 * 60 * 1000,
   // The buy-now lane needs two cents of net profit per contract after the
-  // taker fee (Balanced keeps a buffer for model error). It applies no price
-  // band, edge floor, edge cap or fair floor.
+  // taker fee (Balanced keeps a buffer for model error). It applies no edge
+  // floor, edge cap or fair floor, but it keeps the shared price band. The
+  // closed book lost 833c over 221 fills under 40c, so the floor is 40c.
   instant_min_net_ev_cents: 2,
   // Favourite lane. The recorded 75-100c favourites won 22 of 22 (+282c,
   // +12.7% ROI) and the 55-85c book made +16.7% over 42 fills. The price needs
@@ -3224,8 +3225,18 @@ function paperEntryFilterIssues(input: {
   // proved the band, spread, fair and stale-quote cap.
   if (input.isFavoriteLane) return reasons;
   // Buy-now lane: the caller has already proved a positive net edge over the
-  // ask after the taker fee. Every pricing rule below is skipped on purpose.
-  if (input.isInstantLane) return reasons;
+  // ask after the taker fee. Every pricing rule below is skipped on purpose,
+  // except the shared price floor. That lane read no floor, so it bought 8-25c
+  // contracts all day: the closed book lost 833c over 221 fills under 40c, and
+  // the buy-now lane alone lost 152c over its 15 cheap fills.
+  if (input.isInstantLane) {
+    const floor = PAPER_RULES.min_entry_price_cents;
+    const top = PAPER_RULES.price_range_cents[1];
+    if (input.entryPriceCents < floor || input.entryPriceCents > top) {
+      reasons.push(`entry-price-${input.entryPriceCents}-outside-${floor}-${top}`);
+    }
+    return reasons;
+  }
   // The any-time-profit lane is a live win or a live surge. It skips every
   // pricing rule below, because the price edge is not why it is taken. The
   // call site must prove the trigger, the positive edge over the bid and the
@@ -4500,7 +4511,7 @@ function buildPaperPortfolioResponse(_compact = false, includeHistory = true) {
     series_activity: paperPortfolio.series_activity ?? {},
     futures_board: paperPortfolio.futures_board ?? null,
     gate_win_rate: {
-      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on the value and arb lanes${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less. The buy-now lane buys at the ask when the model beats the ask plus the taker fee by ${PAPER_RULES.instant_min_net_ev_cents}c, with no price band, edge floor, edge cap or fair floor. DOUBLES series are skipped because the model writes no prediction row for them`,
+      rule: `entry price at or above ${PAPER_RULES.min_entry_price_cents}c, model fair at or above ${PAPER_RULES.min_model_fair_prob}%, and model edge at or below ${PAPER_RULES.max_model_edge_cents}c on the value and arb lanes${PAPER_RULES.min_entry_margin_cents > 0 ? `, with the model fair at least ${PAPER_RULES.min_entry_margin_cents}c above the entry price` : ''}; under ${PAPER_BAND_EDGE_CAP.below_price_cents}c the model edge must be ${PAPER_BAND_EDGE_CAP.max_edge_cents}c or less. The buy-now lane buys at the ask when the model beats the ask plus the taker fee by ${PAPER_RULES.instant_min_net_ev_cents}c, inside the same ${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.price_range_cents[1]}c band, with no edge floor, edge cap or fair floor. DOUBLES series are skipped because the model writes no prediction row for them`,
       execution_note:
         'Every new entry is a market buy at the ask and pays the taker fee. The old resting bid is gone.',
       settlement_note: `New arb and value fills at ${PAPER_MIN_ENTRY_PRICE_CENTS}c and up hold to the match result, so their recorded win is the settled win.`,
@@ -10417,9 +10428,23 @@ async function startServer() {
       tourGroup: 'ITF',
       topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
     });
-    // Buy-now lane: no price band, no edge floor and no fair floor. The only
-    // remaining block is a series the model does not cover.
+    // Buy-now lane: the shared price band, and no edge floor or fair floor.
+    // The only other block is a series the model does not cover.
     const instantNoCap = paperEntryFilterIssues({
+      entryPriceCents: 55,
+      fairProb: 26,
+      edgeCents: 8,
+      isBigEdge: false,
+      isMarginal: false,
+      isSurgeOverride: false,
+      isAnytimeProfit: false,
+      isInstantLane: true,
+      tourGroup: 'ITF',
+      topAngle: 'Kalshi W-L Form (3W-1L vs 2W-2L)',
+      seriesTicker: 'KXITFMATCH-26DEC11SELFTEST',
+    });
+    // The same lane under the shared 40c floor: a cheap contract is refused.
+    const instantBelowFloor = paperEntryFilterIssues({
       entryPriceCents: 18,
       fairProb: 26,
       edgeCents: 8,
@@ -10781,9 +10806,17 @@ async function startServer() {
         expect: 'accept',
       },
       {
-        name: 'instant-lane-no-price-or-edge-cap',
+        name: 'instant-lane-in-band-no-edge-cap',
         reasons: instantNoCap,
         expect: 'accept',
+      },
+      {
+        name: 'instant-lane-below-floor-rejected',
+        reasons: instantBelowFloor,
+        expect: 'reject',
+        must_include: [
+          `entry-price-18-outside-${PAPER_RULES.min_entry_price_cents}-${PAPER_RULES.price_range_cents[1]}`,
+        ],
       },
       {
         name: 'instant-lane-doubles-no-model-row',

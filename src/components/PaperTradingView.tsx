@@ -603,7 +603,7 @@ export const PaperTradingView: React.FC<PaperTradingViewProps> = ({
               <dt className="text-slate-500">Price & Spread Gate</dt>
               <dd className="font-mono font-semibold text-slate-900">
                 {portfolio.rules.price_range_cents[0]}¢–{portfolio.rules.price_range_cents[1]}¢ (≤
-                {portfolio.rules.max_spread_cents}¢) · buy-now lane: no price cap · favourite lane:
+                {portfolio.rules.max_spread_cents}¢) · buy-now lane: same price band · favourite lane:
                 75¢–92¢, ≤3¢ spread, no edge or EV floor
               </dd>
             </div>
