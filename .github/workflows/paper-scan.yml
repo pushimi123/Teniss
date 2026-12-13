@@ -7,17 +7,14 @@
 # fetch to its own hostname (HTTP 522), so the deployed Worker cannot schedule
 # itself. This workflow is the external trigger.
 #
-# Three ways in, so a run never depends on a hand click:
-#   schedule: the fifteen-minute cron. GitHub runs it only from the default branch.
+# Two ways in, so a run never depends on a hand click:
 #   push: a push to main runs one scan, so the workflow proves itself at once.
 #   workflow_dispatch: a manual run from the Actions tab.
+# paper-loop.yml holds the only cron: each scan writes database rows, and three
+# schedules in the same quarter hour spent the day's write limit.
 name: paper-scan
 
 on:
-  schedule:
-    # Every fifteen minutes, not five: rows written per day must stay under the
-    # host limit, or the site pauses.
-    - cron: "4,19,34,49 * * * *"
   push:
     branches: [main]
   workflow_dispatch:

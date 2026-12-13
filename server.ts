@@ -54,11 +54,14 @@ const LEDGER_PATH = path.resolve(DATA_DIR, 'prediction_ledger.json');
 const PAPER_PORTFOLIO_PATH = path.resolve(DATA_DIR, 'paper_portfolio.json');
 const PAPER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'paper_archive.jsonl');
 const LEDGER_ARCHIVE_PATH = path.resolve(DATA_DIR, 'prediction_archive.jsonl');
-// Per-market quote history. One row per market per scan (about five minutes).
-// A rule that needs price drift, spread or depth change before entry has no
-// input without this, so every scan appends here and never blocks on it.
+// Per-market quote history. One row per market per write, at most every fifteen
+// minutes. A rule that needs price drift, spread or depth change before entry
+// has no input without this, so every scan may append here and never blocks on
+// it. The host meters rows written per day and pauses the site when the limit
+// runs out, so the cadence and the cap below keep this file small.
 const MARKET_HISTORY_PATH = path.resolve(DATA_DIR, 'market_history.jsonl');
-const MARKET_HISTORY_CADENCE_MS = 4.5 * 60_000;
+const MARKET_HISTORY_CADENCE_MS = 15 * 60_000;
+const MARKET_HISTORY_ROWS_PER_WRITE = 40;
 // Pre-match odds per settled event. The candlestick read samples only a few
 // events per run, so without this file an older match loses its pre-match
 // price and swing the next time the calibration curve is built. Every sampled
@@ -9330,8 +9333,8 @@ async function startServer() {
     const now = Date.now();
     // The hosting plan meters every database row written per day. A scan every
     // few minutes at 200-400 rows each burned that budget and paused the site.
-    // One write per five minutes, capped at 120 rows, keeps the history useful
-    // and the site online.
+    // One write per fifteen minutes, capped at 40 rows, keeps the history
+    // useful and the site online.
     const lastHistorySave = Date.parse(paperPortfolio.market_history_saved_at ?? '') || 0;
     if (now - lastHistorySave < MARKET_HISTORY_CADENCE_MS) return 0;
     paperPortfolio.market_history_saved_at = new Date(now).toISOString();
@@ -9353,9 +9356,9 @@ async function startServer() {
         if (prev && prev.key === key && now - prev.at < MARKET_HISTORY_CADENCE_MS) continue;
         marketHistorySeen.set(m.ticker, { at: now, key });
         rows.push(buildMarketHistoryRow(ev, m, now));
-        if (rows.length >= 120) break;
+        if (rows.length >= MARKET_HISTORY_ROWS_PER_WRITE) break;
       }
-      if (rows.length >= 120) break;
+      if (rows.length >= MARKET_HISTORY_ROWS_PER_WRITE) break;
     }
     if (!rows.length) return 0;
     try {

@@ -1,35 +1,33 @@
 # Unattended scan loop for the deployed paper bot.
 #
-# GitHub's `schedule:` trigger has produced no runs for this repository at all,
-# so this workflow does not depend on it. Each run:
-#   1. scans the live site four times, five minutes apart, and proves each scan
-#      wrote its row to the book before moving on;
-#   2. in a final `if: always()` step, queues the next run of itself with the
-#      repository token. workflow_dispatch is the one event GitHub still creates
-#      when the token makes the call.
+# One run does one scan, then waits thirteen minutes before it queues the next
+# run. The chain can therefore never scan more often than once every fifteen
+# minutes, and it holds that pace when a scan fails too.
 #
-# Why the row check: the scan route appends its scan_history row and saves the
-# book outside the paper lock. At a handover the parent can still be saving, so a
-# child's first scan could return HTTP 200 and leave no row. Each scan now reads
-# the book back through ?no_scan=1 and repeats the scan once after 15 seconds if
-# the row is missing. No scan is skipped and the lock is untouched.
+# Why the wait: on 13 December the first scan of a run began to fail (the host
+# answered 429), so every run ended in about two minutes and queued its
+# successor at once. About 130 runs fired in the afternoon, each one a request
+# to a site that was already out of allowance. The fixed wait stops that.
 #
-# The dispatch sits at the end on purpose. GitHub keeps one running and one
-# pending run per concurrency group, and a pending run is dropped when another
-# enters the group, so a successor queued at the start can be cancelled by the
-# next push. One successor, queued as the run ends, is enough.
+# Why the chain at all: GitHub's `schedule:` trigger has fired only a few times
+# on this repository, so the self-queued run is the main trigger and the cron is
+# the backup. Two runs never overlap: the concurrency group keeps one running
+# and one pending.
 #
-# `if: always()` keeps the chain alive when a scan step fails. Disable the
-# workflow to stop the chain.
+# The row check: the scan route appends its scan_history row and saves the book
+# outside the paper lock. At a handover the parent can still be saving, so a
+# child's first scan could return HTTP 200 and leave no row. Each scan reads the
+# book back through ?no_scan=1 and repeats the scan once after 15 seconds if the
+# row is missing. The lock is untouched.
 name: paper-loop
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Third arm. This one has never fired here, but it costs nothing.
+  # Backup only. The self-queued run carries the fifteen-minute pace.
   schedule:
-    - cron: "6,11,16,21,26,31,36,41,46,51,56,1 * * * *"
+    - cron: "6,21,36,51 * * * *"
 
 permissions:
   contents: read
@@ -42,9 +40,9 @@ concurrency:
 jobs:
   loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
-      - name: Scan the live book every fifteen minutes
+      - name: Scan the live book
         run: |
           set -euo pipefail
           BOOK="https://court-tape-teafu1.freebuff.site/api/kalshi/tennis/paper"
@@ -84,27 +82,29 @@ jobs:
             '
           }
 
-          for i in 1 2 3; do
-            prev=$(latest_scan_at)
-            run_scan "run$i (prev row $prev)"
+          prev=$(latest_scan_at)
+          run_scan "run (prev row $prev)"
+          sleep 5
+          now=$(latest_scan_at)
+          if [ "$now" = "$prev" ]; then
+            echo "  book row missing after the scan (prev=$prev now=$now); retry in 15s"
+            sleep 15
+            run_scan "run retry"
             sleep 5
             now=$(latest_scan_at)
-            if [ "$now" = "$prev" ]; then
-              echo "  book row missing after the scan (prev=$prev now=$now); retry in 15s"
-              sleep 15
-              run_scan "run$i retry"
-              sleep 5
-              now=$(latest_scan_at)
-              test "$now" != "$prev"
-              echo "  retry wrote book row $now"
-            else
-              echo "  book row $now"
-            fi
-            # Fifteen minutes between scans, not five: each scan writes rows to
-            # the database, and the host pauses the site when the day's row
-            # limit runs out. Slower scans keep the site up.
-            if [ "$i" -lt 3 ]; then sleep 900; fi
-          done
+            test "$now" != "$prev"
+            echo "  retry wrote book row $now"
+          else
+            echo "  book row $now"
+          fi
+
+      # Thirteen minutes here, plus about two minutes of run time, puts the next
+      # scan fifteen minutes after this one. This step runs even when the scan
+      # failed, so a failing site is called once per fifteen minutes, not once
+      # per two minutes.
+      - name: Wait before the next run
+        if: always()
+        run: sleep 780
 
       - name: Queue the next run of this workflow
         if: always()

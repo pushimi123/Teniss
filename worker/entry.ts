@@ -85,7 +85,8 @@ async function ensureTable(env: any): Promise<void> {
 // under the statement limit, and INSERT OR IGNORE so a retried scan cannot make
 // duplicate rows.
 async function recordMarketHistory(env: any, rows: Array<Record<string, any>>): Promise<number> {
-  const capped = rows.slice(0, 500);
+  // Hard cap, whatever the caller sent: each row is a metered database write.
+  const capped = rows.slice(0, 60);
   if (!capped.length) return 0;
   const statement = env.DB.prepare(
     `INSERT OR IGNORE INTO market_history
